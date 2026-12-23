@@ -1,0 +1,58 @@
+/* Copied unchanged from the old templates/Learner/welcome.html. Do not edit by hand: run tools/port_public.py */
+
+/* ======================================================================
+   WELCOME (new learners, straight after sign-up)
+   Step 1 grade · Step 2 dream career · Step 3 your badge picture.
+   Each step saves to the profile (POST /api/profile/details); every step
+   can be skipped and changed later in Settings.
+   ====================================================================== */
+:root { --a: #4361ee; --a2: #7209b7; --t: #0f172a; --t2: #475569; --t3: #64748b; --b: #e5e7eb; --bg: #f1f5f9; --ok: #059669; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 10% 0%, #e0e7ff, transparent 40%), radial-gradient(circle at 100% 100%, #f3e8ff, transparent 45%), var(--bg);
+       font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--t); display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+h1, h2, p { margin: 0; }
+.wl { width: 100%; max-width: 760px; background: #fff; border-radius: 26px; box-shadow: 0 30px 70px -25px rgba(15,23,42,.3); overflow: hidden; }
+.wl-top { padding: 22px 28px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wl-brand { font-family: Poppins, sans-serif; font-weight: 700; font-size: 1.3rem; background: linear-gradient(90deg, #4361ee, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wl-steps { display: flex; gap: 6px; }
+.wl-steps i { width: 34px; height: 6px; border-radius: 99px; background: var(--b); transition: background .3s; }
+.wl-steps i.on { background: linear-gradient(90deg, var(--a), var(--a2)); }
+.wl-body { padding: 26px 28px 8px; min-height: 380px; }
+.wl-kick { font-size: .75rem; font-weight: 800; letter-spacing: .08em; color: var(--a); text-transform: uppercase; }
+.wl-body h1 { font-family: Poppins, sans-serif; font-size: 1.7rem; margin: 6px 0 8px; letter-spacing: -.01em; }
+.wl-body > p, .wl-step > p { color: var(--t2); line-height: 1.55; font-size: .95rem; }
+.wl-step[hidden] { display: none; }
+.wl-grades { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 20px; }
+.wl-opt { border: 1.5px solid var(--b); background: #fff; border-radius: 14px; padding: 14px 10px; font: inherit; font-weight: 600; color: var(--t); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.wl-opt:hover { border-color: var(--a); transform: translateY(-1px); }
+.wl-opt[aria-pressed="true"] { border-color: var(--a); background: #eef2ff; color: #3730a3; box-shadow: 0 0 0 3px rgba(67,97,238,.15); }
+.wl-careers { margin-top: 18px; max-height: 330px; overflow-y: auto; padding-right: 4px; }
+.wl-group { font-size: .72rem; font-weight: 700; color: var(--t3); letter-spacing: .06em; text-transform: uppercase; margin: 14px 0 8px; }
+.wl-group:first-child { margin-top: 0; }
+.wl-cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+.wl-career { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; }
+.wl-career .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--cc); background: color-mix(in srgb, var(--cc) 13%, #fff); }
+.wl-badge { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: center; margin-top: 18px; }
+.wl-badge img { width: 170px; height: auto; filter: drop-shadow(0 16px 26px rgba(15,23,42,.25)); }
+.wl-list { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.wl-list li { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; color: var(--t2); line-height: 1.5; }
+.wl-list li i { color: var(--a); margin-top: 4px; width: 16px; text-align: center; }
+.wl-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 28px 24px; border-top: 1px solid #f1f5f9; flex-wrap: wrap; }
+.wl-skip { background: none; border: 0; color: var(--t3); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 4px; }
+.wl-skip:hover { color: var(--t); }
+.wl-btn { border: 0; border-radius: 12px; padding: 12px 22px; font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.wl-btn.p { background: linear-gradient(90deg, var(--a), #5b6ef5); color: #fff; box-shadow: 0 12px 24px -10px rgba(67,97,238,.6); }
+.wl-btn.p:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.wl-btn.o { background: #fff; color: var(--a); border: 1.5px solid var(--a); }
+.wl-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.wl-err { color: #dc2626; font-size: .85rem; min-height: 1.2em; margin-top: 10px; }
+.wl-note { margin-top: 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 10px 12px; font-size: .86rem; color: #78350f; }
+:focus-visible { outline: 3px solid rgba(67,97,238,.45); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .wl-top, .wl-body, .wl-foot { padding-left: 18px; padding-right: 18px; }
+  .wl-body h1 { font-size: 1.4rem; }
+  .wl-badge { grid-template-columns: 1fr; justify-items: center; text-align: left; }
+  .wl-badge img { width: 140px; }
+  .wl-careers { max-height: 50vh; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

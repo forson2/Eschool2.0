@@ -1,0 +1,9 @@
+{
+  "name": "@eschool/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types, API client and rules shared by the Eschool website and mobile app",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "sideEffects": false
+}

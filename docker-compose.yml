@@ -1,0 +1,64 @@
+# Runs the whole stack on one computer:  docker compose up --build
+#   website  -> http://localhost:3000
+#   API docs -> http://localhost:8000/docs
+# The mobile app runs separately with Expo (see README).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: eschool
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: eschool
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: only the real server listens on TCP, not the temporary one used while setting up
+      test: ["CMD-SHELL", "pg_isready -U eschool -h 127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      # a brand-new database sets itself up first; on slower computers that takes a few minutes
+      start_period: 180s
+
+  api:
+    restart: unless-stopped
+    build: ./backend
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://eschool:${POSTGRES_PASSWORD}@db:5432/eschool
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8081}
+      # the website container passes on each visitor's real IP
+      TRUSTED_PROXIES: 127.0.0.1,172.16.0.0/12
+      # email for the contact form and password-reset links (same settings as the old app; empty = off)
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SERVER: ${MAIL_SERVER:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+    volumes:
+      # files people send in messages: kept when the backend is rebuilt
+      - uploads:/app/app/legacy/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      API_URL: http://api:8000
+      # 1 = cookies only over https (a real site). 0 = also over plain http, to open the site from a phone on
+      # your Wi-Fi at http://<computer's IP>:3000. Set COOKIE_SECURE=1 in .env when the site is online with https.
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  uploads:

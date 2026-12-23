@@ -1,0 +1,112 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { ApiError, createApi, ROLE_HOME, type Role, type TokenPair } from "@eschool/shared";
+import { redirectTo } from "./lib/redirect";
+
+/**
+ * Runs before each page, and keeps the old site's addresses and behaviour:
+ *  - the forms still post to /Login and /register: those posts are handed to /web-auth/*
+ *  - /login (small l) goes to /Login, and /login/google answers like the old site without Google set up
+ *  - signed-in pages need a sign-in, otherwise -> /Login
+ *  - /, /Login and /register send signed-in people to their own home page (old redirect_if_logged_in)
+ *  - when the short-lived access token has expired, quietly gets a new one with the refresh token
+ *  - a message for the next page (es_flash) is handed to that page once, then deleted
+ * The real permission checks happen in the API; this only routes people.
+ */
+
+const ACCESS = "es_at";
+const REFRESH = "es_rt";
+const KEEP = "es_keep";
+const FLASH = "es_flash";
+const PROTECTED = ["/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard", "/welcome", "/courses", "/messages", "/settings", "/progres", "/progress"];
+const GUEST_ONLY = ["/", "/Login", "/register"];
+
+/** Reads the role from the token without checking it: only used to pick a page, never for access. */
+function roleFromToken(token: string | undefined): Role | null {
+  try {
+    const payload = JSON.parse(atob(token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return ["student", "parent", "teacher", "admin"].includes(payload.role) ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+function setTokens(res: NextResponse, tokens: TokenPair, keep: boolean) {
+  const base = { httpOnly: true, secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "1" : process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
+  const long = keep ? { maxAge: 30 * 86400 } : {};
+  res.cookies.set({ name: ACCESS, value: tokens.access_token, ...base, maxAge: tokens.expires_in });
+  res.cookies.set({ name: REFRESH, value: tokens.refresh_token, ...base, ...long });
+  res.cookies.set({ name: KEEP, value: keep ? "1" : "0", ...base, ...long });
+}
+
+export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+
+  // the old addresses that are now handled elsewhere
+  if (request.method === "POST" && (path === "/Login" || path === "/register")) {
+    return NextResponse.rewrite(new URL(path === "/Login" ? "/web-auth/login" : "/web-auth/register", request.url));
+  }
+  if (path === "/login") {
+    return redirectTo("/Login" + request.nextUrl.search, 302, request);
+  }
+  if (path === "/login/google") {
+    // Google sign-in comes with Part 2; until then the answer the old site gave without Google set up
+    const msg = "Google sign-in isn't available right now. Please sign in with your email and password.";
+    return redirectTo("/Login?" + new URLSearchParams({ message: msg }).toString(), 302, request);
+  }
+
+  let access = request.cookies.get(ACCESS)?.value;
+  const refresh = request.cookies.get(REFRESH)?.value;
+  const keep = request.cookies.get(KEEP)?.value === "1";
+  let fresh: TokenPair | null = null;
+  let refreshFailed = false;
+
+  // access cookie gone (it expires with the token) but still signed in -> renew
+  if (!access && refresh && process.env.API_URL) {
+    try {
+      const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+      const api = createApi({
+        baseUrl: process.env.API_URL,
+        headers: { ...(ip ? { "X-Forwarded-For": ip } : {}), "User-Agent": request.headers.get("user-agent") ?? "" },
+      });
+      fresh = await api.refresh(refresh);
+      access = fresh.access_token;
+    } catch (e) {
+      // only a real "no" from the API ends the sign-in; if the API is briefly down, keep the cookies
+      refreshFailed = e instanceof ApiError && (e.status === 401 || e.status === 403);
+    }
+  }
+
+  const signedIn = Boolean(access);
+  const flash = request.cookies.get(FLASH)?.value;
+  let res: NextResponse;
+
+  if (PROTECTED.includes(path) && !signedIn) {
+    res = redirectTo("/Login", 302, request);
+  } else if (GUEST_ONLY.includes(path) && signedIn && request.method === "GET") {
+    const role = roleFromToken(access);
+    res = redirectTo(role ? ROLE_HOME[role] : "/dashboard", 302, request);
+  } else {
+    const headers = new Headers(request.headers);
+    if (fresh) {
+      // let this same request's page see the new access token
+      request.cookies.set(ACCESS, fresh.access_token);
+      headers.set("cookie", request.cookies.toString());
+    }
+    if (flash) headers.set("x-eschool-flash", flash);
+    else headers.delete("x-eschool-flash"); // only this proxy may set it
+    res = NextResponse.next({ request: { headers } });
+    if (flash) res.cookies.delete(FLASH);
+  }
+
+  if (fresh) setTokens(res, fresh, keep);
+  else if (refreshFailed) for (const n of [ACCESS, REFRESH, KEEP]) res.cookies.delete(n);
+  return res;
+}
+
+export const config = {
+  matcher: [
+    "/", "/Login", "/login", "/login/google", "/register", "/welcome",
+    "/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard",
+    "/api/:path*", "/badge-dp/:path*", "/notifications/:path*", "/courses", "/messages", "/messages/:path*", "/settings", "/progres", "/progress", "/static/uploads/:path*",
+  ],
+};

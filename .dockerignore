@@ -1,0 +1,30 @@
+# Used when Docker builds the website (its build starts from the project folder).
+# "**/" means "in any folder": without it only the top folder was skipped, and Docker was sent
+# the app's and the website's package folders (over 1 GB) on every build.
+
+# secrets: never send these
+**/.env
+**/.env.*
+!**/.env.example
+
+# not needed to build the website
+mobile/
+backend/
+e2e/
+tools/
+.git/
+
+# Node / Next.js
+**/node_modules/
+**/.next/
+**/dist/
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Python, databases and uploads
+**/__pycache__/
+**/*.pyc
+**/.venv/
+**/*.db
+**/*.sqlite
+**/uploads/
