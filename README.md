@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 71 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 75 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -107,6 +107,9 @@ python e2e/parity/settings_steps.py               # every section of the setting
 python e2e/test_mobile_settings.py                # the app's Settings: details, career, privacy, a parent link, devices, new password
 python e2e/parity/progress_steps.py               # the progress page with real progress, every tab, old vs new (PHONE=1 for phone)
 python e2e/test_mobile_progress.py                # the app's Progress: the same numbers as the website, the weekly EP goal
+python e2e/test_mobile_leaderboard.py             # the app's Leaderboard (podium, your place, search, tabs) and Achievements
+python e2e/test_mobile_points.py                  # the app's Eschool Points: balance, redeem a title, wear it, history
+python e2e/test_mobile_schedule.py                # the app's Schedule: events, done, repeating, marked days, plans, a goal
 ```
 
 ## Moving users from the old app
@@ -300,6 +303,21 @@ Run `python tools/port_public.py /path/to/old/templates` again if an old templat
 - Home is the old dashboard in its order: welcome and quote, the three numbers, Getting started, Quick Actions
   (Profile, Leaderboard, Achievements, Eschool Points, Teachers, Plans), My Courses, the score numbers (total score,
   overall grade, assessments, quiz streak), Recent Activity, this month's calendar with Schedule events, and Friends.
+- Leaderboard (from Quick Actions, or your rank on Progress): this month's EP ranks for all learners, your friends
+  or learners with your dream career, a podium for the top three, your own place and how much EP moves you up,
+  search by name, last month's winners. Others' names are shortened (e.g. "Zawadi K."), as on the website.
+- Achievements (from Quick Actions): all of them by category, with the badges and legendary ones counted, the closest
+  one to unlock next, filters (Earned, In progress) and each one's details (progress, when unlocked, how many have it).
+- Eschool Points (from Quick Actions, or "How to earn EP" on the Leaderboard): your EP to spend, total earned,
+  spent and this month; the rewards (subscription days, profile titles, avatar frames) with a check before each
+  redeem (balance, cost, balance after); wear or take off what you own; how to earn EP; the EP history (all, earned,
+  spent). Redeeming sends a request id, so a retry after a dropped connection is charged once (the old rule).
+- Schedule (from Menu, or "Full calendar" on the Dashboard): a week strip or the month, with your events, lessons and
+  live classes, goal study time and marked days; add or edit an event (once, every day, weekdays or every week), mark
+  a day done or missed, remove one day of a repeating event, mark a day, make study plans and show one plan; and your
+  goals (set one: EP, quizzes, module tests, a course, learning days or a quiz streak, by a date). The schedule is kept
+  in the account (the old site's `/api/teacher/schedule` endpoints), so the website and the app show the same; the
+  Dashboard calendar shows it too. Getting started steps now open the screen where each step is done.
 - Parts that are on the website but not in the app yet open a "coming soon" page and are marked "Soon" in the Menu
   (`mobile/src/lib/pages.ts`).
 

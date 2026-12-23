@@ -17,6 +17,10 @@ export default function AppLayout() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="friends" />
       <Stack.Screen name="soon/[page]" />
+      <Stack.Screen name="leaderboard" />
+      <Stack.Screen name="achievements" />
+      <Stack.Screen name="points" />
+      <Stack.Screen name="schedule" />
         {/* Settings and the pages inside it */}
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/profile" />

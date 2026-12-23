@@ -1224,6 +1224,10 @@ def _plan_key_of(conn, uid):
     return _current_plan(r[0], r[1], r[2])['key'] if r else 'free'
 
 
+TUTOR_SUBJECTS = ['Mathematics', 'English', 'Kiswahili', 'CSL', 'Physics', 'Chemistry',
+                  'Biology', 'Business', 'Computer Studies', 'Other']
+
+
 COURSE_SUBJECT = {'math': 'Mathematics', 'english': 'English', 'kiswahili': 'Kiswahili', 'csl': 'CSL'}
 
 
@@ -1441,6 +1445,16 @@ TZ_SCRIPT = ('<script>try{(function(){var z=Intl.DateTimeFormat().resolvedOption
              'body:JSON.stringify({tz:z})})})()}catch(e){}</script>')
 
 
+LESSON_OUTCOME_TEXT = {
+    'taught': 'Taught (proved by the Eschool call)',
+    'learner_absent': 'Learner absent (teacher waited)',
+    'review': 'Being checked by Eschool',
+    'not_taught': 'Not taught (lesson given back)',
+    'cancelled': 'Cancelled',
+    'scheduled': 'Upcoming',
+}
+
+
 def _lesson_columns(conn):
     cols = {r[1] for r in conn.execute('PRAGMA table_info(tutoring_sessions)').fetchall()}
     for col, typ in (('outcome', 'TEXT'), ('proof', 'TEXT'), ('together_seconds', 'INTEGER'),
@@ -1448,6 +1462,35 @@ def _lesson_columns(conn):
                      ('decided_by', 'INTEGER'), ('decided_at', 'TEXT'), ('decision_note', 'TEXT')):
         if col not in cols:
             conn.execute(f'ALTER TABLE tutoring_sessions ADD COLUMN {col} {typ}')
+
+
+def _lesson_rows(conn, where, args):
+    return conn.execute(f'''SELECT s.*, t.teacher_id, t.student_id, t.parent_id, t.subject, t.mode,
+                               tu.firstname AS t_first, tu.lastname AS t_last, su.firstname AS s_first, su.lastname AS s_last
+                               FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                               LEFT JOIN users tu ON tu.id = t.teacher_id LEFT JOIN users su ON su.id = t.student_id
+                               WHERE {where} ORDER BY s.starts_at''', args).fetchall()
+
+
+def _lesson_json(s, for_role):
+    start = _parse_any(s['starts_at'])
+    outcome = s['outcome'] or ('scheduled' if s['status'] == 'scheduled' else s['status'])
+    try:
+        proof = json.loads(s['proof']) if s['proof'] else None
+    except (TypeError, ValueError):
+        proof = None
+    out = {'id': s['id'], 'subject': s['subject'], 'topic': s['topic'] or '', 'mode': s['mode'],
+           'starts_at': _iso(start) if start else s['starts_at'], 'minutes': s['minutes'],
+           'status': s['status'], 'outcome': outcome, 'outcome_text': LESSON_OUTCOME_TEXT.get(outcome, outcome),
+           'teacher': _full_name(s['t_first'], s['t_last'], 'Teacher'), 'teacher_id': s['teacher_id'],
+           'learner': _full_name(s['s_first'], s['s_last'], 'Learner'), 'learner_id': s['student_id'],
+           'homework': s['homework'] or '', 'together_minutes': round((s['together_seconds'] or 0) / 60),
+           'evidence': (proof or {}).get('why', ''), 'decision_note': s['decision_note'] or ''}
+    if for_role in ('parent', 'admin', 'teacher'):
+        out['proof'] = proof
+        out['teacher_notes'] = s['teacher_notes'] or ''
+        out['parent_report'] = s['parent_report'] or ''
+    return out
 
 
 CONTROL_DAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
@@ -1922,6 +1965,49 @@ def _rebuild_progress_summary(conn, sid, sync_courses=None, streaks=None):
     return True
 
 
+GOAL_TYPES = {
+    'points':      {'label': 'Earn Eschool Points', 'unit': 'EP', 'min': 10, 'max': 5000, 'default': 100,
+                    'icon': 'fa-star', 'course': 'none',
+                    'help': 'EP the child earns from module tests, quizzes, finished courses and streak bonuses.'},
+    'quizzes':     {'label': 'Pass quizzes', 'unit': 'quizzes', 'min': 1, 'max': 100, 'default': 5,
+                    'icon': 'fa-clipboard-check', 'course': 'none',
+                    'help': 'Course quizzes and the Daily Quiz Test both count.'},
+    'modules':     {'label': 'Pass module tests', 'unit': 'module tests', 'min': 1, 'max': 100, 'default': 3,
+                    'icon': 'fa-layer-group', 'course': 'optional',
+                    'help': 'Each module test passed (60% or more). Pick a course or leave it open.'},
+    'course':      {'label': 'Finish a course', 'unit': 'modules', 'min': 1, 'max': 100, 'default': 0,
+                    'icon': 'fa-flag-checkered', 'course': 'required',
+                    'help': 'Done when every module in the course is passed.'},
+    'active_days': {'label': 'Learn on different days', 'unit': 'days', 'min': 1, 'max': 60, 'default': 5,
+                    'icon': 'fa-calendar-check', 'course': 'none',
+                    'help': 'A day counts when the child passes at least one module test or quiz.'},
+    'study_time':  {'label': 'Time learning on Eschool', 'unit': 'hours', 'min': 1, 'max': 200, 'default': 5,
+                    'icon': 'fa-clock', 'course': 'none',
+                    'help': 'Time the child spends with Eschool open (the same count as Screen time).'},
+    'quiz_streak': {'label': 'Reach a quiz streak', 'unit': 'days in a row', 'min': 2, 'max': 365, 'default': 7,
+                    'icon': 'fa-fire', 'course': 'none',
+                    'help': 'Days in a row with a quiz passed. Done the moment the streak reaches the target.'},
+    'rank':        {'label': 'Monthly leaderboard place', 'unit': 'place', 'min': 1, 'max': 100, 'default': 10,
+                    'icon': 'fa-ranking-star', 'course': 'none',
+                    'help': 'Done when the child is at this place or higher on this month\'s leaderboard.'},
+    'score':       {'label': 'Average test score', 'unit': '%', 'min': 40, 'max': 100, 'default': 75,
+                    'icon': 'fa-bullseye', 'course': 'optional',
+                    'help': 'Average of the module tests passed in the goal period. Needs at least 3 tests.'},
+}
+
+
+GOAL_SCORE_MIN_TESTS = 3
+
+
+GOAL_MAX_ACTIVE = 10            # active goals per child
+
+
+GOAL_MAX_DAYS = 120             # longest goal period
+
+
+REL_LABEL = {'mother': 'Mum', 'father': 'Dad', 'grandparent': 'Grandparent', 'guardian': 'Your guardian'}
+
+
 def _goals_table(conn):
     conn.execute('''CREATE TABLE IF NOT EXISTS child_goals (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1954,6 +2040,441 @@ def _goals_table(conn):
     _goal_detail_columns(conn)
 
 
+def _goal_course_name(course):
+    return EP_COURSE_NAMES.get(course or '', course or '')
+
+
+def _goal_title(gtype, target, course):
+    cname = _goal_course_name(course)
+    if gtype == 'points':
+        return f'Earn {target} EP'
+    if gtype == 'quizzes':
+        return f"Pass {target} quiz{'zes' if target != 1 else ''}"
+    if gtype == 'modules':
+        return f"Pass {target} {cname + ' ' if cname else ''}module test{'s' if target != 1 else ''}"
+    if gtype == 'course':
+        return f'Finish {cname}'
+    if gtype == 'active_days':
+        return f"Learn on {target} different day{'s' if target != 1 else ''}"
+    if gtype == 'study_time':
+        return f"Spend {target} hour{'s' if target != 1 else ''} learning on Eschool"
+    if gtype == 'quiz_streak':
+        return f'Reach a {target}-day quiz streak'
+    if gtype == 'rank':
+        return 'Reach 1st on the monthly leaderboard' if target == 1 else f'Reach the monthly top {target}'
+    if gtype == 'score':
+        return f"Average {target}% or more in {cname + ' ' if cname else ''}module tests"
+    return 'Goal'
+
+
+def _goal_child_rank(conn, child_id):
+    """(rank, total, ep_month) on this month's leaderboard; rank None if not ranked."""
+    try:
+        hidden = set(_users_with_privacy(conn, 'show_on_leaderboard', 0)) - {child_id}
+        ranked = _ranked_learners(conn, exclude_ids=hidden)
+    except sqlite3.Error:
+        return None, 0, 0
+    for t in ranked:
+        if t[1] == child_id:
+            return t[0], len(ranked), t[5]['ep_month']
+    return None, len(ranked), 0
+
+
+def _goal_measure(conn, g):
+    """(value, pct 0-100, done, text) for a goal, from the child's real activity."""
+    gtype, target, sid = g['type'], g['target'], g['student_id']
+    a, b, course = g['start_day'], g['due_day'], g['course']
+    in_window = 'user_id = ? AND day IS NOT NULL AND day >= ? AND day <= ?'
+    args = [sid, a, b]
+
+    def count_pct(v):
+        return min(100, round(v / target * 100)) if target else 0
+
+    if gtype == 'points':
+        v = conn.execute(f'SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE {in_window}', args).fetchone()[0]
+        return v, count_pct(v), v >= target, f'{v} of {target} EP'
+    if gtype == 'quizzes':
+        v = conn.execute(f"SELECT COUNT(*) FROM ep_events WHERE {in_window} AND kind IN ('quiz', 'daily_quiz')", args).fetchone()[0]
+        return v, count_pct(v), v >= target, f'{v} of {target} quizzes passed'
+    if gtype == 'modules':
+        sql = f"SELECT COUNT(*) FROM ep_events WHERE {in_window} AND kind = 'module'"
+        if course:
+            sql += ' AND ref LIKE ?'
+            args = args + [course + ':%']
+        v = conn.execute(sql, args).fetchone()[0]
+        return v, count_pct(v), v >= target, f'{v} of {target} module tests passed'
+    if gtype == 'course':
+        total = EP_COURSE_MODULES.get(course, target)
+        done = conn.execute("SELECT 1 FROM ep_events WHERE user_id = ? AND kind = 'course' AND ref = ?", (sid, course)).fetchone()
+        v = conn.execute("SELECT COUNT(*) FROM ep_events WHERE user_id = ? AND kind = 'module' AND ref LIKE ?",
+                         (sid, course + ':%')).fetchone()[0]
+        v = min(v, total)
+        finished = bool(done) or v >= total
+        return v, 100 if finished else min(99, round(v / total * 100)), finished, f'{v} of {total} modules passed'
+    if gtype == 'active_days':
+        v = conn.execute(f'SELECT COUNT(DISTINCT day) FROM ep_events WHERE {in_window}', args).fetchone()[0]
+        return v, count_pct(v), v >= target, f"{v} of {target} day{'s' if target != 1 else ''}"
+    if gtype == 'study_time':
+        _controls_tables(conn)
+        secs = conn.execute('SELECT COALESCE(SUM(seconds), 0) FROM child_usage WHERE student_id = ? AND day >= ? AND day <= ?',
+                            (sid, a, b)).fetchone()[0]
+        hours = round(secs / 3600, 1)
+        mins = secs // 60
+        shown = f'{mins // 60} h {mins % 60} min' if mins >= 60 else f'{mins} min'
+        return hours, min(100, round(secs / (target * 3600) * 100)), secs >= target * 3600, f'{shown} of {target} h'
+    if gtype == 'quiz_streak':
+        _progress_summary_table(conn)
+        row = conn.execute('SELECT quiz_streak, quiz_last_date FROM student_progress_summary WHERE student_id = ?', (sid,)).fetchone()
+        v = _live_streak(row['quiz_streak'], row['quiz_last_date']) if row else 0
+        return v, count_pct(v), v >= target, f"{v}-day streak now (target {target})"
+    if gtype == 'rank':
+        rank, total, ep_month = _goal_child_rank(conn, sid)
+        if rank is None:
+            return 0, 0, False, 'Not on the leaderboard yet'
+        done = rank <= target and ep_month > 0
+        pct = 100 if done else (0 if not ep_month else min(99, round(target / rank * 100)))
+        return rank, pct, done, f'#{rank} of {total} this month' + ('' if ep_month else ' (no EP yet this month)')
+    if gtype == 'score':
+        sql = f"SELECT COUNT(*), AVG(pct) FROM ep_events WHERE {in_window} AND kind = 'module' AND pct IS NOT NULL"
+        if course:
+            sql += ' AND ref LIKE ?'
+            args = args + [course + ':%']
+        n, avg = conn.execute(sql, args).fetchone()
+        avg = round(avg or 0)
+        if n == 0:
+            return 0, 0, False, f'No tests yet (needs {GOAL_SCORE_MIN_TESTS})'
+        done = n >= GOAL_SCORE_MIN_TESTS and avg >= target
+        if done:
+            pct = 100
+        elif n < GOAL_SCORE_MIN_TESTS:
+            pct = round(n / GOAL_SCORE_MIN_TESTS * 60)
+        else:
+            pct = min(99, round(avg / target * 100))
+        need = '' if n >= GOAL_SCORE_MIN_TESTS else f', needs {GOAL_SCORE_MIN_TESTS}'
+        return avg, pct, done, f"{avg}% average over {n} test{'s' if n != 1 else ''}{need}"
+    return 0, 0, False, ''
+
+
+def _goal_value_text(gtype, value):
+    if gtype == 'rank':
+        return f'#{int(value)}' if value else '-'
+    if gtype == 'score':
+        return f'{int(value)}%'
+    if gtype == 'study_time':
+        return f'{value:g} h'
+    return str(int(value))
+
+
+def _goal_setter_label(conn, goal_parent_id, student_id):
+    """What the child calls the parent who set a goal: Mum, Dad, or their first name."""
+    r = conn.execute('''SELECT pl.relationship, u.firstname FROM users u
+                        LEFT JOIN parent_links pl ON pl.parent_id = u.id AND pl.student_id = ?
+                        WHERE u.id = ?''', (student_id, goal_parent_id)).fetchone()
+    if not r:
+        return 'Your parent'
+    return REL_LABEL.get((r['relationship'] or '').lower()) or (r['firstname'] or '').strip() or 'Your parent'
+
+
+def _goal_notify_parents(conn, student_id, title, message, icon='fa-bullseye', color='#8b5cf6'):
+    for pid in _child_parents(conn, student_id):
+        create_notification(conn, pid, title, message, icon=icon, color=color, category='goals')
+
+
+def _goals_refresh(conn, student_id, notify=True):
+    """Re-measures a child's active goals; marks them achieved or missed and sends the notices."""
+    _goals_table(conn)
+    _ep_table(conn)
+    today = _nairobi_today()
+    tomorrow = (datetime.strptime(today, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
+    rows = conn.execute("SELECT * FROM child_goals WHERE student_id = ? AND status = 'active'", (student_id,)).fetchall()
+    if not rows:
+        return
+    child = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (student_id,)).fetchone()
+    first = ((child['firstname'] if child else '') or '').strip() or 'Your child'
+    now = _iso(_utc_now())
+    for g in rows:
+        value, pct, done, text = _goal_measure(conn, g)
+        title = _goal_title(g['type'], g['target'], g['course'])
+        own = g['parent_id'] == g['student_id']     # a goal the learner set for themselves
+        if own and g['milestones']:
+            _check_milestones(conn, g, 100 if done else pct, today, notify)
+        if done and own:
+            conn.execute("""UPDATE child_goals SET status = 'achieved', value = ?, pct = 100, progress_text = ?,
+                            achieved_at = ?, checked_at = ? WHERE id = ?""", (value, text, now, now, g['id']))
+            if notify:
+                reward = (g['reward'] or '').strip()
+                create_notification(conn, student_id, 'You reached your goal!',
+                                    f'"{title}" is done ({text}).' + (f' Time for your reward: {reward}.' if reward else ' Well done!'),
+                                    icon='fa-trophy', color='#10b981')
+        elif today > g['due_day'] and own:
+            conn.execute("""UPDATE child_goals SET status = 'missed', value = ?, pct = ?, progress_text = ?,
+                            missed_at = ?, checked_at = ? WHERE id = ?""", (value, pct, text, now, now, g['id']))
+            if notify:
+                create_notification(conn, student_id, 'Goal ended',
+                                    f'Your goal "{title}" ended with {text} ({pct}% of the way). See My goals for what to try next.',
+                                    icon='fa-flag', color='#f59e0b')
+        elif done:
+            conn.execute("""UPDATE child_goals SET status = 'achieved', value = ?, pct = 100, progress_text = ?,
+                            achieved_at = ?, checked_at = ? WHERE id = ?""", (value, text, now, now, g['id']))
+            if notify:
+                reward = (g['reward'] or '').strip()
+                _goal_notify_parents(conn, student_id, f'{first} reached a goal',
+                                     f'"{title}" is done ({text}).' + (f' Reward: {reward}. Mark it given on Goals & rewards.' if reward else ''),
+                                     icon='fa-trophy', color='#10b981')
+                who = _goal_setter_label(conn, g['parent_id'], student_id)
+                create_notification(conn, student_id, 'Goal complete!',
+                                    f'You reached "{title}".' + (f' {who} will give you your reward: {reward}.' if reward else ' Well done!'),
+                                    icon='fa-trophy', color='#10b981')
+        elif today > g['due_day']:
+            conn.execute("""UPDATE child_goals SET status = 'missed', value = ?, pct = ?, progress_text = ?,
+                            missed_at = ?, checked_at = ? WHERE id = ?""", (value, pct, text, now, now, g['id']))
+            if notify:
+                _goal_notify_parents(conn, student_id, f'{first} missed a goal',
+                                     f'"{title}" ended with {text}. You can try it again with a new date.',
+                                     icon='fa-flag', color='#f59e0b')
+                create_notification(conn, student_id, 'Goal ended',
+                                    f'"{title}" ended with {text}. Keep going, you were {pct}% of the way there.',
+                                    icon='fa-flag', color='#f59e0b')
+        else:
+            near = 0
+            if notify and not g['near_alerted'] and g['due_day'] in (today, tomorrow):
+                when = 'today' if g['due_day'] == today else 'tomorrow'
+                create_notification(conn, student_id, 'Goal ends ' + when,
+                                    f'"{title}": {text}. It ends {when}.' + (f" Reward: {g['reward']}." if g['reward'] else ''),
+                                    icon='fa-hourglass-half', color='#f59e0b')
+                near = 1
+            conn.execute('''UPDATE child_goals SET value = ?, pct = ?, progress_text = ?, checked_at = ?,
+                            near_alerted = MAX(near_alerted, ?) WHERE id = ?''', (value, pct, text, now, near, g['id']))
+    conn.commit()
+
+
+def _goal_json(conn, g, viewer_id=None, names=None):
+    t = GOAL_TYPES.get(g['type'], {})
+    today = _nairobi_today()
+    try:
+        days_left = (datetime.strptime(g['due_day'], '%Y-%m-%d') - datetime.strptime(today, '%Y-%m-%d')).days
+    except ValueError:
+        days_left = 0
+    names = names if names is not None else {}
+    if g['parent_id'] not in names:
+        r = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (g['parent_id'],)).fetchone()
+        names[g['parent_id']] = _full_name(r['firstname'], r['lastname'], 'A parent') if r else 'A parent'
+    rewarded_by = None
+    if g['rewarded_by']:
+        if g['rewarded_by'] not in names:
+            r = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (g['rewarded_by'],)).fetchone()
+            names[g['rewarded_by']] = _full_name(r['firstname'], r['lastname'], 'A parent') if r else 'A parent'
+        rewarded_by = names[g['rewarded_by']]
+    target = g['target']
+    if g['type'] == 'course':
+        target = EP_COURSE_MODULES.get(g['course'], target)
+    return {
+        'id': g['id'], 'child_id': g['student_id'], 'type': g['type'], 'type_label': t.get('label', g['type']),
+        'icon': t.get('icon', 'fa-bullseye'), 'unit': t.get('unit', ''), 'target': target,
+        'course': g['course'], 'course_name': _goal_course_name(g['course']) or None,
+        'title': _goal_title(g['type'], g['target'], g['course']),
+        'start_day': g['start_day'], 'due_day': g['due_day'], 'days_left': days_left,
+        'days_total': max(1, (datetime.strptime(g['due_day'], '%Y-%m-%d') - datetime.strptime(g['start_day'], '%Y-%m-%d')).days + 1),
+        'status': g['status'], 'value': g['value'], 'value_text': _goal_value_text(g['type'], g['value']),
+        'pct': g['pct'], 'progress_text': g['progress_text'] or '',
+        'reward': g['reward'] or '', 'bonus_points': g['bonus_points'] or 0, 'bonus_minutes': g['bonus_minutes'] or 0,
+        'note': g['note'] or '', 'reward_message': g['reward_message'] or '',
+        'created_at': g['created_at'], 'achieved_at': g['achieved_at'], 'missed_at': g['missed_at'],
+        'cancelled_at': g['cancelled_at'], 'rewarded_at': g['rewarded_at'], 'rewarded_by': rewarded_by,
+        'checked_at': g['checked_at'], 'retry_of': g['retry_of'],
+        'set_by': {'id': g['parent_id'], 'name': names[g['parent_id']], 'you': viewer_id == g['parent_id']},
+    }
+
+
+def _goal_stats(goals):
+    by = {}
+    for g in goals:
+        by[g['status']] = by.get(g['status'], 0) + 1
+    reached = by.get('achieved', 0) + by.get('rewarded', 0)
+    finished = reached + by.get('missed', 0)
+    best = None
+    per_type = {}
+    for g in goals:
+        if g['status'] in ('achieved', 'rewarded', 'missed'):
+            d = per_type.setdefault(g['type'], [0, 0])
+            d[1] += 1
+            d[0] += g['status'] != 'missed'
+    ranked = sorted(((v[0] / v[1], v[1], k) for k, v in per_type.items() if v[1] >= 2), reverse=True)
+    if ranked:
+        best = {'type': ranked[0][2], 'label': GOAL_TYPES[ranked[0][2]]['label'], 'rate': round(ranked[0][0] * 100), 'count': ranked[0][1]}
+    return {
+        'active': by.get('active', 0), 'waiting': by.get('achieved', 0), 'rewarded': by.get('rewarded', 0),
+        'reached': reached, 'missed': by.get('missed', 0), 'cancelled': by.get('cancelled', 0),
+        'hit_rate': round(reached / finished * 100) if finished else None, 'finished': finished,
+        'best_type': best,
+    }
+
+
+def _goal_validate(conn, child_id, d, existing=None):
+    """Cleans a create/edit body. Returns (fields, error)."""
+    today = _nairobi_today()
+    gtype = existing['type'] if existing else d.get('type')
+    if gtype not in GOAL_TYPES:
+        return None, 'Choose what the goal is about.'
+    t = GOAL_TYPES[gtype]
+    out = {'type': gtype}
+    if not existing:
+        course = (d.get('course') or '').strip() or None
+        if t['course'] == 'none':
+            course = None
+        elif course and course not in EP_COURSE_MODULES:
+            return None, 'Choose one of the courses in the list.'
+        elif t['course'] == 'required' and not course:
+            return None, 'Choose the course to finish.'
+        out['course'] = course
+        if gtype == 'course':
+            target = EP_COURSE_MODULES[course]
+        else:
+            try:
+                target = int(d.get('target'))
+            except (TypeError, ValueError):
+                return None, f"Enter a number for the target ({t['min']} to {t['max']})."
+            if not t['min'] <= target <= t['max']:
+                return None, f"The target must be between {t['min']} and {t['max']} {t['unit']}."
+        out['target'] = target
+    due = str(d.get('due') or (existing['due_day'] if existing else '')).strip()[:10]
+    try:
+        due_dt = datetime.strptime(due, '%Y-%m-%d')
+    except ValueError:
+        return None, 'Choose an end date.'
+    start = existing['start_day'] if existing else today
+    if due < today:
+        return None, 'The end date must be today or later.'
+    if (due_dt - datetime.strptime(start, '%Y-%m-%d')).days > GOAL_MAX_DAYS:
+        return None, f'A goal can last at most {GOAL_MAX_DAYS} days.'
+    out['due_day'] = due
+    def pick(key, col):
+        v = d.get(key) if key in d else (existing[col] if existing else None)
+        return '' if v is None else v
+    reward = re.sub(r'\s+', ' ', str(pick('reward', 'reward'))).strip()
+    if len(reward) > 120:
+        return None, 'Keep the reward under 120 characters.'
+    out['reward'] = reward
+    if not reward:
+        return None, 'Write the reward your child will get.'
+    out['bonus_points'], out['bonus_minutes'] = 0, 0     # no longer offered; columns kept for old rows
+    note = str(pick('note', 'note')).strip()
+    if len(note) > 300:
+        return None, 'Keep the note to the child under 300 characters.'
+    out['note'] = note
+    return out, None
+
+
+MY_GOAL_HELP = {
+    'points': 'Eschool Points from module tests, quizzes, finished courses and streak bonuses.',
+    'quizzes': 'Course quizzes and the Daily Quiz Test both count.',
+    'modules': 'Each module test you pass (60% or more). Pick a course or leave it open.',
+    'course': 'Done when every module in the course is passed.',
+    'active_days': 'A day counts when you pass at least one module test or quiz.',
+    'study_time': 'Time you spend with Eschool open.',
+    'quiz_streak': 'Days in a row with a quiz passed.',
+    'rank': "Your place on this month's leaderboard.",
+    'score': 'Average of the module tests you pass in the goal period (needs at least 3 tests).',
+}
+
+
+_COUNT_GOALS = ('points', 'quizzes', 'modules', 'course', 'active_days', 'study_time')
+
+
+def _my_goal_analysis(g):
+    """Pace, forecast and a plain-language tip for one goal (from _goal_json)."""
+    today = datetime.strptime(_nairobi_today(), '%Y-%m-%d')
+    start = datetime.strptime(g['start_day'], '%Y-%m-%d')
+    due = datetime.strptime(g['due_day'], '%Y-%m-%d')
+    total = max(1, (due - start).days + 1)
+    elapsed = max(1, min(total, (today - start).days + 1))
+    days_left = max(0, (due - today).days + 1)            # today counts
+    time_pct = round(elapsed / total * 100)
+    out = {'time_pct': time_pct, 'days_left': days_left, 'days_total': total}
+    if g['status'] != 'active':
+        if g['status'] in ('achieved', 'rewarded'):
+            took = None
+            if g.get('achieved_at'):
+                took = max(1, (datetime.strptime(g['achieved_at'][:10], '%Y-%m-%d') - start).days + 1)
+            out.update(pace='done', tip=f"Reached{f' in {took} day' + ('s' if took != 1 else '') if took else ''}"
+                                        f"{' (' + str(total - took) + ' days early)' if took and total - took > 0 else ''}.")
+        elif g['status'] == 'missed':
+            out.update(pace='missed', tip=f"Ended at {g['pct']}%. Next time try a smaller target or more days.")
+        else:
+            out.update(pace='cancelled', tip='Removed.')
+        return out
+    pct = g['pct'] or 0
+    if g['type'] in _COUNT_GOALS:
+        target = float(g['target'] or 0)
+        value = float(g['value'] or 0)
+        unit = g['unit']
+        remaining = max(0.0, target - value)
+        rate = value / elapsed
+        projected = round(min(999, rate * total / target * 100)) if target else 0
+        per_day = remaining / days_left if days_left else remaining
+        out.update(per_day=round(per_day, 1), rate=round(rate, 1), projected_pct=projected)
+        if pct >= time_pct + 15 or (projected >= 120 and pct >= time_pct):
+            pace = 'ahead'
+        elif pct >= time_pct - 10 and (projected >= 90 or elapsed < 2):
+            pace = 'on_track'          # close to where they should be, and the current pace gets there
+        else:
+            pace = 'behind'
+        need = (f"{per_day:.1f}".rstrip('0').rstrip('.') if per_day < 10 else str(round(per_day))) or '0'
+        rate_txt = f"{rate:.1f}".rstrip('0').rstrip('.') or '0'
+        if pace == 'behind':
+            tip = f"Behind: about {need} {unit} a day from now on reaches it (so far {rate_txt} a day)."
+        elif pace == 'ahead':
+            tip = f"Ahead of schedule. At this pace you'll reach about {min(projected, 999)}% by the end."
+        else:
+            tip = f"On track. Keep doing about {need} {unit} a day."
+        if remaining <= 0:
+            tip = 'Target reached: Eschool will mark it done at the next check.'
+        out.update(pace=pace, tip=tip)
+    else:
+        out.update(pace='on_track' if pct >= 60 else 'behind', tip=g['progress_text'] or '')
+    return out
+
+
+def _my_goals_overview(goals):
+    st = _goal_stats(goals)
+    finished = [g for g in goals if g['status'] in ('achieved', 'rewarded', 'missed')]
+    avg_reach = round(sum(100 if g['status'] != 'missed' else (g['pct'] or 0) for g in finished) / len(finished)) if finished else None
+    streak = 0
+    for g in sorted(finished, key=lambda x: x.get('achieved_at') or x.get('missed_at') or '', reverse=True):
+        if g['status'] == 'missed':
+            break
+        streak += 1
+    active = [g for g in goals if g['status'] == 'active']
+    behind = sum(1 for g in active if g['analysis'].get('pace') == 'behind')
+    if st['hit_rate'] is None:
+        advice = 'Set a goal you can check: Eschool tracks it for you and tells you if you are on track.'
+    elif st['hit_rate'] >= 80:
+        advice = 'You reach most of your goals. Try a bigger target or a shorter time next.'
+    elif st['hit_rate'] >= 50:
+        advice = 'Good balance. Goals with a few days to spare work best for you.'
+    else:
+        advice = 'Many goals ended early. Smaller targets or more days make the next one easier to reach.'
+    if behind:
+        advice = f"{behind} goal{'s are' if behind != 1 else ' is'} behind: check the daily amount needed. " + advice
+    ms = [m for g in goals for m in (g.get('milestones') or [])]
+    on_track = sum(1 for g in active if g['analysis'].get('pace') in ('on_track', 'ahead'))
+    return {**st, 'avg_reach': avg_reach, 'streak': streak, 'behind': behind, 'on_track': on_track, 'advice': advice,
+            'milestones_hit': sum(1 for m in ms if m.get('hit')), 'milestones_total': len(ms)}
+
+
+GOAL_PRIORITIES = ('high', 'medium', 'low')
+
+
+PLAN_COLORS = ('#4361ee', '#8b5cf6', '#14b8a6', '#f59e0b', '#ec4899', '#0ea5e9')
+
+
+WEEKDAY_NAMES = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+
+
+DAY_PARTS = (('morning', 'in the morning (5 am–12 pm)', 5, 12), ('afternoon', 'in the afternoon (12–5 pm)', 12, 17),
+             ('evening', 'in the evening (5–9 pm)', 17, 21), ('night', 'at night (9 pm–5 am)', 21, 29))
+
+
 def _goal_detail_columns(conn):
     """Extra details for goals a learner sets for themselves."""
     cols = {r[1] for r in conn.execute('PRAGMA table_info(child_goals)').fetchall()}
@@ -1962,6 +2483,425 @@ def _goal_detail_columns(conn):
                      ('last_reminded', 'TEXT'), ('plan_id', 'INTEGER')):
         if col not in cols:
             conn.execute(f'ALTER TABLE child_goals ADD COLUMN {col} {typ}')
+
+
+def _jlist_ints(v):
+    try:
+        x = json.loads(v or '[]')
+        return sorted({int(i) for i in x if str(i).isdigit() and 0 <= int(i) <= 6}) if isinstance(x, list) else []
+    except (TypeError, ValueError):
+        return []
+
+
+def _milestones(v):
+    try:
+        x = json.loads(v or '[]')
+        return x if isinstance(x, list) else []
+    except (TypeError, ValueError):
+        return []
+
+
+def _check_milestones(conn, g, pct, today, notify=True):
+    """Marks each milestone reached (progress got there in time) or missed (its day passed)."""
+    ms, changed = _milestones(g['milestones']), False
+    title = _goal_title(g['type'], g['target'], g['course'])
+    for m in ms:
+        if m.get('hit') or m.get('missed'):
+            continue
+        if pct >= int(m.get('pct') or 0):
+            m['hit'] = today
+            changed = True
+            if notify:
+                create_notification(conn, g['student_id'], 'Milestone reached',
+                                    f'"{title}": {m["pct"]}% done{" before " + m["day"] if m.get("day") else ""}. Keep going!',
+                                    icon='fa-flag-checkered', color='#10b981', category='goals')
+        elif m.get('day') and today > m['day']:
+            m['missed'] = today
+            changed = True
+            if notify:
+                create_notification(conn, g['student_id'], 'Milestone missed',
+                                    f'"{title}" was meant to be {m["pct"]}% done by {m["day"]}. It\'s at {pct}% now; you can still catch up.',
+                                    icon='fa-flag', color='#f59e0b', category='goals')
+    if changed:
+        conn.execute('UPDATE child_goals SET milestones = ? WHERE id = ?', (json.dumps(ms), g['id']))
+
+
+def _clean_goal_details(conn, uid, d, start_day, due_day):
+    """why, priority, study days/time, milestones, reminder, plan. Returns (values, error)."""
+    out = {'why': re.sub(r'\s+', ' ', str(d.get('why') or '')).strip()[:200] or None,
+           'priority': d.get('priority') if d.get('priority') in GOAL_PRIORITIES else 'medium',
+           'reminder': 1 if d.get('reminder') else 0}
+    days = d.get('study_days') or []
+    out['study_days'] = json.dumps(sorted({int(x) for x in days if str(x).isdigit() and 0 <= int(x) <= 6})) if isinstance(days, list) else '[]'
+    tm = str(d.get('study_time') or '').strip()[:5]
+    if json.loads(out['study_days']):
+        if not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', tm):
+            return None, 'Choose the time you plan to study.'
+        try:
+            mins = int(d.get('study_minutes') or 45)
+        except (TypeError, ValueError):
+            mins = 45
+        out['study_time'], out['study_minutes'] = tm, max(10, min(300, mins))
+    else:
+        out['study_time'], out['study_minutes'] = None, None
+        if out['reminder']:
+            return None, 'Pick your study days to get reminders on them.'
+    ms = []
+    for m in (d.get('milestones') or [])[:4]:
+        try:
+            pct = int(m.get('pct'))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        day = str(m.get('day') or '')[:10]
+        if not 1 <= pct <= 99:
+            return None, 'A milestone must be between 1% and 99%.'
+        if not _d(day) or not (start_day <= day <= due_day):
+            return None, 'Each milestone date must be between today and the goal\'s end date.'
+        ms.append({'pct': pct, 'day': day})
+    ms.sort(key=lambda m: (m['day'], m['pct']))
+    for a, b in zip(ms, ms[1:]):
+        if b['pct'] <= a['pct']:
+            return None, 'Later milestones need a higher percentage.'
+    out['milestones'] = json.dumps(ms) if ms else None
+    plan = d.get('plan_id')
+    out['plan_id'] = None
+    if plan not in (None, '', 0, '0'):
+        try:
+            plan = int(plan)
+        except (TypeError, ValueError):
+            plan = None
+        if plan and conn.execute('SELECT 1 FROM study_plans WHERE id = ? AND user_id = ?', (plan, uid)).fetchone():
+            out['plan_id'] = plan
+    return out, None
+
+
+def _goal_history(conn, g):
+    """Day-by-day progress for a goal, next to the steady pace that reaches it on time.
+    None for goals that aren't a running count (rank, streak)."""
+    gtype, sid, course = g['type'], g['student_id'], g['course']
+    start, due = _d(g['start_day']), _d(g['due_day'])
+    end = min(due, _d(_nairobi_today()))
+    if not start or not due or end < start or gtype in ('rank', 'quiz_streak'):
+        return None
+    a, b = start.isoformat(), end.isoformat()
+    per_day, base, target = {}, 0.0, float(g['target'] or 0)
+    if gtype in ('points', 'quizzes', 'modules', 'active_days', 'course'):
+        if gtype == 'points':
+            sql, args = 'SELECT day, SUM(ep) FROM ep_events WHERE user_id = ? AND day >= ? AND day <= ? GROUP BY day', (sid, a, b)
+        elif gtype == 'quizzes':
+            sql, args = "SELECT day, COUNT(*) FROM ep_events WHERE user_id = ? AND day >= ? AND day <= ? AND kind IN ('quiz', 'daily_quiz') GROUP BY day", (sid, a, b)
+        elif gtype == 'active_days':
+            sql, args = 'SELECT day, 1 FROM ep_events WHERE user_id = ? AND day >= ? AND day <= ? GROUP BY day', (sid, a, b)
+        else:
+            sql = "SELECT day, COUNT(*) FROM ep_events WHERE user_id = ? AND day >= ? AND day <= ? AND kind = 'module'"
+            args = [sid, a, b]
+            if course:
+                sql += ' AND ref LIKE ?'
+                args.append(course + ':%')
+            sql += ' GROUP BY day'
+            if gtype == 'course':
+                target = float(EP_COURSE_MODULES.get(course, g['target']) or 0)
+                base = conn.execute("SELECT COUNT(*) FROM ep_events WHERE user_id = ? AND kind = 'module' AND ref LIKE ? AND day < ?",
+                                    (sid, course + ':%', a)).fetchone()[0]
+        per_day = {r[0]: float(r[1] or 0) for r in conn.execute(sql, args).fetchall()}
+    elif gtype == 'study_time':
+        _controls_tables(conn)
+        per_day = {r[0]: round((r[1] or 0) / 3600, 2) for r in conn.execute(
+            'SELECT day, SUM(seconds) FROM child_usage WHERE student_id = ? AND day >= ? AND day <= ? GROUP BY day', (sid, a, b)).fetchall()}
+    total_days = (due - start).days + 1
+    days, actual, ideal, daily = [], [], [], []
+    run, n, avg_sum = base, 0, 0.0
+    day = start
+    while day <= end:
+        k = day.isoformat()
+        i = (day - start).days + 1
+        if gtype == 'score':
+            row = conn.execute("""SELECT COUNT(*), SUM(pct) FROM ep_events WHERE user_id = ? AND day = ? AND kind = 'module' AND pct IS NOT NULL"""
+                               + (' AND ref LIKE ?' if course else ''), (sid, k) + ((course + ':%',) if course else ())).fetchone()
+            n += row[0] or 0
+            avg_sum += row[1] or 0
+            actual.append(round(avg_sum / n) if n else None)
+            ideal.append(target)
+            daily.append(row[0] or 0)
+        else:
+            run += per_day.get(k, 0)
+            actual.append(round(run, 2))
+            ideal.append(round(base + (target - base) * i / total_days, 2))
+            daily.append(per_day.get(k, 0))
+        days.append(k)
+        day += timedelta(days=1)
+    return {'days': days, 'actual': actual, 'ideal': ideal, 'daily': daily, 'target': target,
+            'unit': GOAL_TYPES.get(gtype, {}).get('unit', ''), 'due': g['due_day'], 'kind': 'average' if gtype == 'score' else 'total'}
+
+
+def _learner_habits(conn, uid):
+    """When a learner gets the most done: passes of module tests and quizzes by weekday and time of day (last 90 days)."""
+    since = _iso(_utc_now() - timedelta(days=90))
+    rows = conn.execute("""SELECT created_at, pct FROM ep_events WHERE user_id = ? AND created_at >= ?
+                           AND kind IN ('module', 'quiz', 'daily_quiz')""", (uid, since)).fetchall()
+    by_day, by_part, pct_day = [0] * 7, {p[0]: 0 for p in DAY_PARTS}, [[] for _ in range(7)]
+    for r in rows:
+        t = _parse_any(r[0])
+        if not t:
+            continue
+        local = t + timedelta(hours=3)
+        by_day[local.weekday()] += 1
+        h = local.hour if local.hour >= 5 else local.hour + 24
+        for key, _, lo, hi in DAY_PARTS:
+            if lo <= h < hi:
+                by_part[key] += 1
+        if r[1] is not None:
+            pct_day[local.weekday()].append(r[1])
+    total = sum(by_day)
+    out = {'total': total, 'by_day': by_day, 'by_part': by_part,
+           'avg_by_day': [round(sum(x) / len(x)) if x else None for x in pct_day]}
+    if total < 5:
+        out['text'] = 'Pass a few more module tests and quizzes and Eschool will show when you learn best.'
+        return out
+    bd = max(range(7), key=lambda i: by_day[i])
+    bp = max(DAY_PARTS, key=lambda p: by_part[p[0]])
+    quiet = [WEEKDAY_NAMES[i] for i in range(7) if by_day[i] == 0]
+    scores = [(v, i) for i, v in enumerate(out['avg_by_day']) if v is not None and len(pct_day[i]) >= 2]
+    out.update(best_day=WEEKDAY_NAMES[bd], best_part=bp[0])
+    text = f"You get the most done on {WEEKDAY_NAMES[bd]}s, mostly {bp[1]}."
+    if scores:
+        top = max(scores)
+        text += f" Your best test scores are on {WEEKDAY_NAMES[top[1]]}s ({top[0]}% on average)."
+    if quiet and len(quiet) <= 4:
+        text += f" You haven't passed any tests on {', '.join(quiet)}: a good day to plan study time."
+    out['text'] = text
+    return out
+
+
+def _my_goal_extra(g_row, j):
+    """Details and milestone summary added to a learner's own goal."""
+    ms = _milestones(g_row['milestones'])
+    nxt = next((m for m in ms if not m.get('hit') and not m.get('missed')), None)
+    j['why'] = g_row['why'] or ''
+    j['priority'] = g_row['priority'] or 'medium'
+    j['study_days'] = _jlist_ints(g_row['study_days'])
+    j['study_time'] = g_row['study_time'] or ''
+    j['study_minutes'] = g_row['study_minutes'] or 0
+    j['reminder'] = bool(g_row['reminder'])
+    j['plan_id'] = g_row['plan_id']
+    j['milestones'] = ms
+    j['next_milestone'] = nxt
+    j['milestones_hit'] = sum(1 for m in ms if m.get('hit'))
+    return j
+
+
+@app.route('/api/learner/goals/<int:goal_id>/history')
+def api_learner_goal_history(goal_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please log in again.'}), 401
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _goals_table(conn)
+        _ep_table(conn)
+        g = conn.execute('SELECT * FROM child_goals WHERE id = ? AND student_id = ? AND parent_id = ?', (goal_id, uid, uid)).fetchone()
+        if not g:
+            return jsonify({'success': False, 'message': 'Goal not found.'}), 404
+        return jsonify({'success': True, 'history': _goal_history(conn, g)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/learner/plans', methods=['GET', 'POST'])
+def api_learner_plans():
+    if 'user_id' not in session or session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Plans are for learners.'}), 403
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            name = re.sub(r'\s+', ' ', str(d.get('name') or '')).strip()[:50]
+            if not name:
+                return jsonify({'success': False, 'message': 'Give your plan a name.'}), 400
+            if conn.execute('SELECT COUNT(*) FROM study_plans WHERE user_id = ?', (uid,)).fetchone()[0] >= 12:
+                return jsonify({'success': False, 'message': 'You can have up to 12 plans.'}), 400
+            color = d.get('color') if d.get('color') in PLAN_COLORS else PLAN_COLORS[
+                conn.execute('SELECT COUNT(*) FROM study_plans WHERE user_id = ?', (uid,)).fetchone()[0] % len(PLAN_COLORS)]
+            cur = conn.execute('INSERT INTO study_plans (user_id, name, color, created_at) VALUES (?, ?, ?, ?)',
+                               (uid, name, color, _iso(_utc_now())))
+            conn.commit()
+            return jsonify({'success': True, 'id': cur.lastrowid})
+        return jsonify({'success': True, 'plans': [dict(r) for r in conn.execute(
+            'SELECT id, name, color FROM study_plans WHERE user_id = ? ORDER BY id', (uid,)).fetchall()], 'colors': PLAN_COLORS})
+    finally:
+        conn.close()
+
+
+@app.route('/api/learner/plans/<int:plan_id>', methods=['PATCH', 'DELETE'])
+def api_learner_plan(plan_id):
+    if 'user_id' not in session or session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Plans are for learners.'}), 403
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        _goals_table(conn)
+        if not conn.execute('SELECT 1 FROM study_plans WHERE id = ? AND user_id = ?', (plan_id, uid)).fetchone():
+            return jsonify({'success': False, 'message': 'Plan not found.'}), 404
+        if request.method == 'DELETE':
+            # the plan's events and goals stay; they just move to "No plan"
+            conn.execute('UPDATE teacher_events SET plan_id = NULL WHERE plan_id = ? AND teacher_id = ?', (plan_id, uid))
+            conn.execute('UPDATE child_goals SET plan_id = NULL WHERE plan_id = ? AND student_id = ?', (plan_id, uid))
+            conn.execute('DELETE FROM study_plans WHERE id = ?', (plan_id,))
+            conn.commit()
+            return jsonify({'success': True, 'message': 'Plan removed. Its events and goals are kept.'})
+        d = request.get_json(silent=True) or {}
+        name = re.sub(r'\s+', ' ', str(d.get('name') or '')).strip()[:50]
+        if not name:
+            return jsonify({'success': False, 'message': 'Give your plan a name.'}), 400
+        color = d.get('color') if d.get('color') in PLAN_COLORS else None
+        conn.execute('UPDATE study_plans SET name = ?, color = COALESCE(?, color) WHERE id = ?', (name, color, plan_id))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+def _set_event_plan(conn, eid, d):
+    """Learners: put an event in one of their plans (or none)."""
+    if session.get('role') != 'student' or 'plan_id' not in d:
+        return
+    plan = d.get('plan_id')
+    try:
+        plan = int(plan) if plan not in (None, '', 0, '0') else None
+    except (TypeError, ValueError):
+        plan = None
+    if plan and not conn.execute('SELECT 1 FROM study_plans WHERE id = ? AND user_id = ?', (plan, session['user_id'])).fetchone():
+        plan = None
+    conn.execute('UPDATE teacher_events SET plan_id = ? WHERE id = ?', (plan, eid))
+
+
+@app.route('/api/learner/goals/<int:goal_id>', methods=['PATCH'])
+def api_learner_goal_edit(goal_id):
+    """Change a running goal's details: why, priority, study days/time, milestones, reminder, plan, end date."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please log in again.'}), 401
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _goals_table(conn)
+        _sched_tables(conn)
+        g = conn.execute("SELECT * FROM child_goals WHERE id = ? AND student_id = ? AND parent_id = ? AND status = 'active'",
+                         (goal_id, uid, uid)).fetchone()
+        if not g:
+            return jsonify({'success': False, 'message': 'Only running goals can be changed.'}), 404
+        d = request.get_json(silent=True) or {}
+        due = g['due_day']
+        if d.get('due') and d['due'] != g['due_day']:
+            f, err = _goal_validate(conn, uid, {'due': d['due'], 'reward': 'x', 'note': ''}, existing=g)
+            if err:
+                return jsonify({'success': False, 'message': err}), 400
+            due = f['due_day']
+        det, err = _clean_goal_details(conn, uid, d, g['start_day'], due)
+        if err:
+            return jsonify({'success': False, 'message': err}), 400
+        old = {(m['pct'], m['day']): m for m in _milestones(g['milestones'])}
+        if det['milestones']:      # keep what was already reached
+            det['milestones'] = json.dumps([old.get((m['pct'], m['day']), m) for m in json.loads(det['milestones'])])
+        reward = re.sub(r'\s+', ' ', str(d.get('reward', g['reward']) or '')).strip()[:120] or None
+        conn.execute("""UPDATE child_goals SET due_day = ?, why = ?, priority = ?, study_days = ?, study_time = ?, study_minutes = ?,
+                        milestones = ?, reminder = ?, plan_id = ?, reward = ? WHERE id = ?""",
+                     (due, det['why'], det['priority'], det['study_days'], det['study_time'], det['study_minutes'],
+                      det['milestones'], det['reminder'], det['plan_id'], reward, goal_id))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/learner/goals', methods=['GET', 'POST'])
+def api_learner_goals():
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please log in again.'}), 401
+    if session.get('role', 'student') != 'student':
+        return jsonify({'success': False, 'message': 'Goals are for learners.'}), 403
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _goals_table(conn)
+        _ep_table(conn)
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            active = conn.execute("SELECT COUNT(*) FROM child_goals WHERE student_id = ? AND parent_id = student_id AND status = 'active'",
+                                  (uid,)).fetchone()[0]
+            if active >= GOAL_MAX_ACTIVE:
+                return jsonify({'success': False, 'message': f'You already have {GOAL_MAX_ACTIVE} goals running. Finish or remove one first.'}), 400
+            reward = re.sub(r'\s+', ' ', str(d.get('reward') or '')).strip()[:120]
+            f, err = _goal_validate(conn, uid, {**d, 'reward': reward or 'personal goal', 'note': str(d.get('note') or '')[:300]})
+            if err:
+                return jsonify({'success': False, 'message': err.replace('your child', 'you').replace('the child', 'you')}), 400
+            if f['type'] == 'course' and conn.execute("SELECT 1 FROM ep_events WHERE user_id = ? AND kind = 'course' AND ref = ?",
+                                                      (uid, f['course'])).fetchone():
+                return jsonify({'success': False, 'message': f"You have already finished {_goal_course_name(f['course'])}."}), 400
+            today = _nairobi_today()
+            probe = {'type': f['type'], 'target': f['target'], 'student_id': uid, 'start_day': today,
+                     'due_day': f['due_day'], 'course': f['course']}
+            value, pct, done, text = _goal_measure(conn, probe)
+            if done:
+                return jsonify({'success': False, 'message': f'You have already reached this ({text}). Set a bigger target.'}), 400
+            _sched_tables(conn)
+            det, err = _clean_goal_details(conn, uid, d, today, f['due_day'])
+            if err:
+                return jsonify({'success': False, 'message': err}), 400
+            now = _iso(_utc_now())
+            conn.execute('''INSERT INTO child_goals (student_id, parent_id, type, target, course, start_day, due_day,
+                                reward, note, status, value, pct, progress_text, created_at, checked_at,
+                                why, priority, study_days, study_time, study_minutes, milestones, reminder, plan_id)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                         (uid, uid, f['type'], f['target'], f['course'], today, f['due_day'], reward or None,
+                          f['note'] or None, value, pct, text, now, now,
+                          det['why'], det['priority'], det['study_days'], det['study_time'], det['study_minutes'],
+                          det['milestones'], det['reminder'], det['plan_id']))
+            conn.commit()
+        _goals_refresh(conn, uid)
+        rows = conn.execute("""SELECT * FROM child_goals WHERE student_id = ? AND parent_id = student_id
+                               ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, due_day, id DESC LIMIT 200""",
+                            (uid,)).fetchall()
+        goals = []
+        for g in rows:
+            j = _goal_json(conn, g, uid)
+            j.pop('set_by', None)
+            j['analysis'] = _my_goal_analysis(j)
+            goals.append(_my_goal_extra(g, j))
+        types = [{'key': k, 'help': MY_GOAL_HELP.get(k, ''),
+                  **{x: v[x] for x in ('label', 'unit', 'min', 'max', 'default', 'icon', 'course')}}
+                 for k, v in GOAL_TYPES.items()]
+        courses = [{'key': k, 'name': EP_COURSE_NAMES.get(k, k), 'modules': n} for k, n in EP_COURSE_MODULES.items()]
+        _sched_tables(conn)
+        plans = [dict(r) for r in conn.execute('SELECT id, name, color FROM study_plans WHERE user_id = ? ORDER BY id', (uid,)).fetchall()]
+        return jsonify({'success': True, 'goals': goals, 'overview': _my_goals_overview(goals),
+                        'habits': _learner_habits(conn, uid), 'plans': plans,
+                        'types': types, 'courses': courses, 'today': _nairobi_today(), 'max_days': GOAL_MAX_DAYS})
+    finally:
+        conn.close()
+
+
+@app.route('/api/learner/goals/<int:goal_id>', methods=['DELETE'])
+def api_learner_goal_remove(goal_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please log in again.'}), 401
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _goals_table(conn)
+        g = conn.execute('SELECT * FROM child_goals WHERE id = ? AND student_id = ? AND parent_id = ?', (goal_id, uid, uid)).fetchone()
+        if not g:
+            return jsonify({'success': False, 'message': 'Goal not found.'}), 404
+        if g['status'] == 'active':
+            conn.execute("UPDATE child_goals SET status = 'cancelled', cancelled_at = ? WHERE id = ?", (_iso(_utc_now()), goal_id))
+        else:
+            conn.execute('DELETE FROM child_goals WHERE id = ?', (goal_id,))   # clear a finished one from the list
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
 
 
 @app.route('/api/whoami')
@@ -2625,6 +3565,28 @@ def courses():
                            courses_ready=code in COURSES_READY,
                            courses_coming=code in COURSES_COMING,
                            course_scripts=_course_scripts(code) if code in COURSES_READY else [])
+
+
+@app.route('/schedule')
+def schedule():
+    # The "Goals from your parents" card is only shown to learners whose
+    # parent has set them a goal (running, reached, or rewarded in the last 3 weeks).
+    has_parent_goals = False
+    uid = session.get('user_id')
+    if uid and session.get('role', 'student') == 'student':
+        try:
+            conn = _links_db()
+            try:
+                _goals_table(conn)
+                has_parent_goals = conn.execute(
+                    """SELECT 1 FROM child_goals WHERE student_id = ? AND parent_id != student_id
+                       AND (status IN ('active', 'achieved') OR (status = 'rewarded' AND rewarded_at >= ?)) LIMIT 1""",
+                    (uid, _iso(_utc_now() - timedelta(days=21)))).fetchone() is not None
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            has_parent_goals = False
+    return render_template('Learner/schedule.html', has_parent_goals=has_parent_goals)
 
 
 @app.route('/progress')
@@ -3775,6 +4737,11 @@ def _live_reminders_table(conn):
             UNIQUE (user_id, class_id)
         )
     ''')
+
+
+def my_live_reminder_ids(conn, user_id):
+    _live_reminders_table(conn)
+    return {r[0] for r in conn.execute('SELECT class_id FROM live_reminders WHERE user_id = ?', (user_id,)).fetchall()}
 
 
 def fire_live_reminders(conn, user_id):
@@ -5540,6 +6507,15 @@ EP_REWARDS = [
 ]
 
 
+EP_REWARD_GROUPS = [('plans', 'Subscriptions'), ('titles', 'Profile titles'), ('frames', 'Avatar frames')]
+
+
+EP_PLAN_DAYS_PER_30 = 14
+
+
+_IDEM_RE = re.compile(r'^[A-Za-z0-9-]{8,64}$')
+
+
 EP_REWARDS_BY_KEY = {r['key']: r for r in EP_REWARDS}
 
 
@@ -5576,6 +6552,12 @@ def _points_tables(conn):
             frame_key TEXT
         )
     ''')
+
+
+def _ep_balance(conn, uid):
+    earned = conn.execute('SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE user_id = ?', (uid,)).fetchone()[0]
+    spent = conn.execute('SELECT COALESCE(SUM(cost), 0) FROM ep_redemptions WHERE user_id = ?', (uid,)).fetchone()[0]
+    return earned, spent, earned - spent
 
 
 def _ep_flair(conn, ids):
@@ -5634,6 +6616,254 @@ def _ep_event_label(r):
         c = CAREER_PATHS.get(ref.split(':')[0])
         return 'Full mission week bonus', (c['name'] if c else '')
     return 'EP earned', ''
+
+
+def _ep_plan_days_used(conn, uid):
+    """Plan days this learner got with EP in the last 30 days."""
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    keys = [r['key'] for r in EP_REWARDS if r.get('plan')]
+    rows = conn.execute(f"SELECT reward_key FROM ep_redemptions WHERE user_id = ? AND created_at >= ? "
+                        f"AND reward_key IN ({','.join('?' for _ in keys)})", [uid, since] + keys).fetchall()
+    return sum(EP_REWARDS_BY_KEY[r['reward_key']].get('days', 0) for r in rows if r['reward_key'] in EP_REWARDS_BY_KEY)
+
+
+def _ep_history(conn, uid):
+    """Every EP earned and spent, newest first."""
+    history = []
+    for r in conn.execute('SELECT kind, ref, ep, day, created_at FROM ep_events WHERE user_id = ? '
+                          'ORDER BY COALESCE(day, \'0000\') DESC, id DESC LIMIT 2000', (uid,)).fetchall():
+        text, sub = _ep_event_label(r)
+        history.append({'type': 'earn', 'kind': r['kind'], 'text': text, 'sub': sub, 'amount': r['ep'],
+                        'day': r['day'], 'at': r['created_at'] if r['day'] else None})
+    for r in conn.execute('SELECT reward_key, title, cost, created_at FROM ep_redemptions WHERE user_id = ? '
+                          'ORDER BY id DESC LIMIT 1000', (uid,)).fetchall():
+        try:
+            day = (datetime.fromisoformat(r['created_at']) + timedelta(hours=3)).strftime('%Y-%m-%d')
+        except ValueError:
+            day = None
+        history.append({'type': 'spend', 'kind': r['reward_key'], 'text': f"Redeemed: {r['title']}", 'sub': '',
+                        'amount': -r['cost'], 'day': day, 'at': r['created_at']})
+    # newest first; work from before EP tracking (no date) goes last
+    history.sort(key=lambda h: (h['day'] or '0000-00-00', h['at'] or ''), reverse=True)
+    return history
+
+
+POINTS_HISTORY_PAGE = 30
+
+
+def _points_payload(conn, uid):
+    _points_tables(conn)
+    _ensure_plan_columns(conn)
+    earned, spent, balance = _ep_balance(conn, uid)
+    owned = {r['item_key'] for r in conn.execute('SELECT item_key FROM ep_owned WHERE user_id = ?', (uid,)).fetchall()}
+    eq = conn.execute('SELECT title_key, frame_key FROM ep_equipped WHERE user_id = ?', (uid,)).fetchone()
+    equipped = {'title': eq['title_key'] if eq else None, 'frame': eq['frame_key'] if eq else None}
+    u = conn.execute('SELECT plan, plan_started_at, plan_expires_at FROM users WHERE id = ?', (uid,)).fetchone()
+    plan = _current_plan(u['plan'], u['plan_started_at'], u['plan_expires_at']) if u else _current_plan(None, None, None)
+
+    days_used = _ep_plan_days_used(conn, uid)
+    days_left = max(0, EP_PLAN_DAYS_PER_30 - days_used)
+    rewards = []
+    for r in EP_REWARDS:
+        item = {k: r.get(k) for k in ('key', 'group', 'title', 'cost', 'desc', 'icon', 'color', 'tag', 'plan', 'days')}
+        item['owned'] = r['key'] in owned
+        item['equipped'] = r['key'] in (equipped['title'], equipped['frame'])
+        item['affordable'] = balance >= r['cost']
+        blocked = None
+        if r.get('plan') and plan['key'] in ('basic', 'pro') and plan['key'] != r['plan']:
+            blocked = (f"You're on {plan['name']} right now ({plan['time_left']}). "
+                       f"You can get this once it ends.")
+        elif r.get('plan') and r.get('days', 0) > days_left:
+            blocked = (f"You can get up to {EP_PLAN_DAYS_PER_30} plan days with EP in 30 days"
+                       f"{f' ({days_left} left)' if days_left else ''}. Try again later.")
+        item['blocked'] = blocked
+        rewards.append(item)
+
+    history = _ep_history(conn, uid)
+    avatar = conn.execute('SELECT avatar_filename FROM users WHERE id = ?', (uid,)).fetchone()
+    avatar_url = get_avatar_url(uid, avatar['avatar_filename'] if avatar else None)
+
+    week = _week_start()
+    week_ep = conn.execute('SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE user_id = ? AND day >= ?',
+                           (uid, week)).fetchone()[0]
+    month_ep = conn.execute('SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE user_id = ? AND day >= ?',
+                            (uid, _month_start())).fetchone()[0]
+    return {
+        'success': True,
+        'balance': balance, 'total_earned': earned, 'spent': spent,
+        'week_ep': week_ep, 'month_ep': month_ep, 'level': earned // EP_PER_LEVEL + 1,
+        'plan': plan,
+        'equipped': equipped,
+        'groups': [{'key': k, 'title': t} for k, t in EP_REWARD_GROUPS],
+        'rewards': rewards,
+        'history': history[:POINTS_HISTORY_PAGE],         # more: GET /api/points/history
+        'history_total': len(history),
+        'history_counts': {'earn': sum(h['type'] == 'earn' for h in history), 'spend': sum(h['type'] == 'spend' for h in history)},
+        'plan_days': {'per_30': EP_PLAN_DAYS_PER_30, 'used': days_used, 'left': days_left},
+        'avatar_url': avatar_url,
+        'avatar_kind': 'badge' if avatar_url and avatar_url.startswith('/badge-dp/') else ('photo' if avatar_url else 'none'),
+        'rules': EP_RULES,
+    }
+
+
+@app.route('/api/points/history', methods=['GET'])
+def api_points_history():
+    """A page of EP history: ?type=all|earn|spend&offset=0&limit=30 (30 at most)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Only learners have Eschool Points.'}), 403
+    kind = request.args.get('type') if request.args.get('type') in ('earn', 'spend') else 'all'
+    try:
+        offset = max(0, int(request.args.get('offset') or 0))
+        limit = max(1, min(POINTS_HISTORY_PAGE, int(request.args.get('limit') or POINTS_HISTORY_PAGE)))
+    except ValueError:
+        offset, limit = 0, POINTS_HISTORY_PAGE
+    conn = _links_db()
+    try:
+        _points_tables(conn)
+        rows = [h for h in _ep_history(conn, session['user_id']) if kind == 'all' or h['type'] == kind]
+    finally:
+        conn.close()
+    return jsonify({'success': True, 'type': kind, 'offset': offset, 'total': len(rows),
+                    'items': rows[offset:offset + limit], 'has_more': offset + limit < len(rows)})
+
+
+@app.route('/api/points', methods=['GET'])
+def api_points():
+    """Your spendable EP, total EP, history and the rewards you can exchange EP for."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Only learners have Eschool Points.'}), 403
+    conn = _links_db()
+    try:
+        return jsonify(_points_payload(conn, session['user_id']))
+    finally:
+        conn.close()
+
+
+@app.route('/api/points/redeem', methods=['POST'])
+def api_points_redeem():
+    """Exchange EP for a reward: {"reward": "basic_2d"}."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Only learners can redeem Eschool Points.'}), 403
+    uid = session['user_id']
+    body = request.get_json(silent=True) or {}
+    reward = EP_REWARDS_BY_KEY.get(str(body.get('reward') or ''))   # the cost always comes from the server's own list
+    if not reward:
+        return jsonify({'success': False, 'message': 'That reward does not exist.'}), 400
+    req_id = str(request.headers.get('Idempotency-Key') or body.get('request_id') or '')
+    req_id = req_id if _IDEM_RE.match(req_id) else None
+    if _reset_rate_limited(f'redeem:{uid}', 10, 60):
+        return jsonify({'success': False, 'message': 'Too many tries. Please wait a minute.'}), 429
+
+    conn = _links_db()
+    try:
+        _points_tables(conn)
+        _ensure_plan_columns(conn)
+        conn.commit()
+        conn.execute('BEGIN IMMEDIATE')          # no double-spending from two taps at once
+        if req_id and conn.execute('SELECT 1 FROM ep_redemptions WHERE user_id = ? AND request_id = ?', (uid, req_id)).fetchone():
+            conn.rollback()                      # this exact request already went through (e.g. a retry after a dropped connection)
+            data = _points_payload(conn, uid)
+            data['message'] = 'Already redeemed. You were only charged once.'
+            data['duplicate'] = True
+            return jsonify(data)
+        _, _, balance = _ep_balance(conn, uid)
+        if balance < reward['cost']:
+            conn.rollback()
+            return jsonify({'success': False,
+                            'message': f"You need {reward['cost'] - balance:,} more EP for this."}), 400
+
+        message = ''
+        if reward.get('plan'):
+            row = conn.execute('SELECT plan, plan_started_at, plan_expires_at FROM users WHERE id = ?', (uid,)).fetchone()
+            current = _current_plan(row['plan'], row['plan_started_at'], row['plan_expires_at'])
+            if current['key'] in ('basic', 'pro') and current['key'] != reward['plan']:
+                conn.rollback()
+                return jsonify({'success': False,
+                                'message': f"You're on {current['name']} right now ({current['time_left']}). "
+                                           f"You can redeem this once it ends."}), 409
+            left = EP_PLAN_DAYS_PER_30 - _ep_plan_days_used(conn, uid)
+            if reward.get('days', 0) > left:
+                conn.rollback()
+                return jsonify({'success': False,
+                                'message': f"You can get up to {EP_PLAN_DAYS_PER_30} plan days with EP in 30 days "
+                                           f"({max(0, left)} left right now)."}), 409
+            now = _utc_now()
+            running_end = _parse_iso(row['plan_expires_at']) if current['key'] == reward['plan'] else None
+            start = (_parse_iso(row['plan_started_at']) or now) if running_end else now
+            end = (running_end or now) + timedelta(days=reward['days'])
+            conn.execute('UPDATE users SET plan = ?, plan_started_at = ?, plan_expires_at = ? WHERE id = ?',
+                         (reward['plan'], _iso(start), _iso(end), uid))
+            message = (f"🎉 You now have Eschool {PLAN_NAMES[reward['plan']]} until "
+                       f"{_when_for(uid, end, '%b %d, %Y %I:%M %p')}.")
+        else:
+            if conn.execute('SELECT 1 FROM ep_owned WHERE user_id = ? AND item_key = ?', (uid, reward['key'])).fetchone():
+                conn.rollback()
+                return jsonify({'success': False, 'message': 'You already own this.'}), 409
+            conn.execute('INSERT INTO ep_owned (user_id, item_key) VALUES (?, ?)', (uid, reward['key']))
+            col = 'title_key' if reward['group'] == 'titles' else 'frame_key'   # wear it straight away
+            conn.execute(f'''INSERT INTO ep_equipped (user_id, {col}) VALUES (?, ?)
+                             ON CONFLICT(user_id) DO UPDATE SET {col} = excluded.{col}''', (uid, reward['key']))
+            message = f"🎉 {reward['title']} is yours and is now showing on your profile."
+
+        conn.execute('INSERT INTO ep_redemptions (user_id, reward_key, title, cost, created_at, request_id, ip) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                     (uid, reward['key'], reward['title'], reward['cost'], datetime.now(timezone.utc).isoformat(),
+                      req_id, (request.remote_addr or '')[:64]))
+        conn.commit()
+        app.logger.info('EP redeem: user %s reward %s cost %s ip %s', uid, reward['key'], reward['cost'], request.remote_addr)
+        data = _points_payload(conn, uid)
+        data['message'] = message
+        return jsonify(data)
+    except sqlite3.Error as e:
+        conn.rollback()
+        app.logger.exception('Redeem failed')
+        return jsonify({'success': False, 'message': "Couldn't redeem right now. No EP was taken. Please try again."}), 500
+    finally:
+        conn.close()
+
+
+@app.route('/api/points/equip', methods=['POST'])
+def api_points_equip():
+    """Wear an owned title/frame, or take it off: {"slot": "title"|"frame", "item": "title_scholar"|null}."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'student':
+        return jsonify({'success': False, 'message': 'Only learners can do this.'}), 403
+    uid = session['user_id']
+    data = request.get_json(silent=True) or {}
+    slot, item = data.get('slot'), data.get('item')
+    if slot not in ('title', 'frame'):
+        return jsonify({'success': False, 'message': 'Unknown slot.'}), 400
+    conn = _links_db()
+    try:
+        _points_tables(conn)
+        if item is not None:
+            reward = EP_REWARDS_BY_KEY.get(str(item))
+            if not reward or reward['group'] != ('titles' if slot == 'title' else 'frames'):
+                return jsonify({'success': False, 'message': 'That item does not fit here.'}), 400
+            if not conn.execute('SELECT 1 FROM ep_owned WHERE user_id = ? AND item_key = ?', (uid, item)).fetchone():
+                return jsonify({'success': False, 'message': "You don't own this yet."}), 403
+        col = 'title_key' if slot == 'title' else 'frame_key'
+        conn.execute(f'''INSERT INTO ep_equipped (user_id, {col}) VALUES (?, ?)
+                         ON CONFLICT(user_id) DO UPDATE SET {col} = excluded.{col}''', (uid, item))
+        conn.commit()
+        return jsonify(_points_payload(conn, uid))
+    finally:
+        conn.close()
+
+
+@app.route('/points')
+def points_page():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'student':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Learner/points.html')
 
 
 ACCOUNT_DEFAULTS = {'loginNotifications': True, 'sessionTimeoutMinutes': 30, 'autoSignOutMinutes': 0}
@@ -6470,6 +7700,648 @@ def api_call_incoming():
         conn.close()
 
 
+def _td_day(ts):
+    """'YYYY-MM-DD' in Nairobi time for a stored UTC timestamp, or None."""
+    d = _parse_any(ts)
+    return (d + timedelta(hours=3)).strftime('%Y-%m-%d') if d else None
+
+
+SCHED_KINDS = {
+    'class': ('Class', '#4361ee'), 'practical': ('Practical / lab', '#0ea5e9'), 'exam': ('Exam / test', '#ef4444'),
+    'deadline': ('Assignment due', '#f59e0b'), 'marking': ('Marking', '#8b5cf6'), 'meeting': ('Meeting', '#14b8a6'),
+    'office': ('Office hours', '#22c55e'), 'personal': ('Personal', '#64748b'),
+    'study': ('Study / revision', '#06b6d4'),
+}
+
+
+LEARNER_SCHED_KINDS = ('class', 'study', 'exam', 'deadline', 'meeting', 'personal')
+
+
+SCHED_REPEATS = ('none', 'daily', 'weekdays', 'weekly')
+
+
+MARK_COLORS = ('#ec4899', '#ef4444', '#8b5cf6', '#10b981', '#f59e0b', '#3b82f6')
+
+
+def _sched_tables(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS teacher_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, teacher_id INTEGER NOT NULL, title TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'class', subject TEXT, grade TEXT, day TEXT NOT NULL, start_time TEXT NOT NULL,
+        minutes INTEGER NOT NULL DEFAULT 60, location TEXT, link TEXT, notes TEXT,
+        repeat TEXT NOT NULL DEFAULT 'none', repeat_until TEXT, created_at TEXT, updated_at TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS teacher_event_days (
+        event_id INTEGER NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL, at TEXT,
+        PRIMARY KEY (event_id, day))""")          # done | missed | skipped (one day removed from a repeat)
+    conn.execute("""CREATE TABLE IF NOT EXISTS teacher_day_marks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, teacher_id INTEGER NOT NULL, day TEXT NOT NULL, label TEXT NOT NULL,
+        color TEXT, yearly INTEGER NOT NULL DEFAULT 0, created_at TEXT)""")
+    # learners can keep several named study plans ("Exam revision", "Holiday study" ...)
+    conn.execute("""CREATE TABLE IF NOT EXISTS study_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL,
+        color TEXT, created_at TEXT)""")
+    if 'plan_id' not in {r[1] for r in conn.execute('PRAGMA table_info(teacher_events)').fetchall()}:
+        conn.execute('ALTER TABLE teacher_events ADD COLUMN plan_id INTEGER')
+
+
+def _d(s):
+    try:
+        return datetime.strptime(str(s)[:10], '%Y-%m-%d').date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _event_days(ev, start, end):
+    """Every day (date) this event happens on between start and end, inclusive."""
+    first = _d(ev['day'])
+    if not first:
+        return []
+    rep = ev['repeat'] or 'none'
+    if rep == 'none':
+        return [first] if start <= first <= end else []
+    until = min(_d(ev['repeat_until']) or first + timedelta(days=365), end)
+    out, day = [], max(first, start)
+    while day <= until:
+        delta = (day - first).days
+        if rep == 'daily' or (rep == 'weekdays' and day.weekday() < 5) or (rep == 'weekly' and delta % 7 == 0):
+            out.append(day)
+        day += timedelta(days=1)
+    return out
+
+
+def _own_events(conn, me, start, end):
+    """The teacher's own events, one item per day they happen, between two dates."""
+    _sched_tables(conn)
+    rows = conn.execute('SELECT * FROM teacher_events WHERE teacher_id = ? AND day <= ?', (me, end.isoformat())).fetchall()
+    ids = [r['id'] for r in rows] or [-1]
+    marks = {}
+    for x in conn.execute(f"SELECT event_id, day, status FROM teacher_event_days WHERE event_id IN ({','.join('?' * len(ids))})", ids):
+        marks[(x[0], x[1])] = x[2]
+    out = []
+    for r in rows:
+        for day in _event_days(r, start, end):
+            key = day.isoformat()
+            st = marks.get((r['id'], key))
+            if st == 'skipped':
+                continue
+            hh, mm = (r['start_time'] or '08:00').split(':')[:2]
+            local = datetime(day.year, day.month, day.day, int(hh), int(mm))
+            label, color = SCHED_KINDS.get(r['kind'], SCHED_KINDS['class'])
+            out.append({'type': 'event', 'id': r['id'], 'title': r['title'], 'kind': r['kind'], 'kind_label': label, 'color': color,
+                        'subject': r['subject'] or '', 'grade': r['grade'] or '', 'start': _iso(local - timedelta(hours=3)),
+                        'minutes': r['minutes'] or 60, 'day': key, 'time': f'{int(hh):02d}:{int(mm):02d}',
+                        'location': r['location'] or '', 'link': r['link'] or '', 'notes': r['notes'] or '',
+                        'repeat': r['repeat'] or 'none', 'repeat_until': r['repeat_until'] or '', 'first_day': r['day'],
+                        'status': st or '', 'plan_id': r['plan_id'] if 'plan_id' in r.keys() else None})
+    return out
+
+
+def _share_tables(conn):
+    """Events a teacher shares with learners they teach privately (and so with those learners' parents)."""
+    _sched_tables(conn)
+    conn.execute("""CREATE TABLE IF NOT EXISTS teacher_event_shares (
+        event_id INTEGER NOT NULL, student_id INTEGER NOT NULL, PRIMARY KEY (event_id, student_id))""")
+
+
+def _my_share_learners(conn, teacher_id):
+    """Learners a teacher can share events with: the ones they teach privately (accepted or active)."""
+    _tutor_tables(conn)
+    out = {}
+    for r in conn.execute("""SELECT t.student_id, u.firstname, u.lastname FROM tutoring t LEFT JOIN users u ON u.id = t.student_id
+                             WHERE t.teacher_id = ? AND t.status IN ('active', 'accepted') ORDER BY t.id DESC""", (teacher_id,)).fetchall():
+        out.setdefault(r['student_id'], {'id': r['student_id'], 'name': _full_name(r['firstname'], r['lastname'], 'Learner')})
+    return out
+
+
+def _event_shares(conn, event_ids):
+    _share_tables(conn)
+    ids = list(event_ids) or [-1]
+    out = {}
+    for r in conn.execute(f"SELECT event_id, student_id FROM teacher_event_shares WHERE event_id IN ({','.join('?' * len(ids))})", ids):
+        out.setdefault(r[0], []).append(r[1])
+    return out
+
+
+def _event_when(ev, uid, day=None):
+    """'Fri Nov 20, 17:00 EAT' for one day of an event, in this person's own time zone, plus how it repeats."""
+    d0 = _d(day or ev['day'])
+    if not d0:
+        return ''
+    hh, mm = (ev['start_time'] or '08:00').split(':')[:2]
+    start_utc = datetime(d0.year, d0.month, d0.day, int(hh), int(mm), tzinfo=timezone.utc) - timedelta(hours=3)
+    text = _when_for(uid, start_utc)
+    rep = ev['repeat'] or 'none'
+    if not day and rep != 'none':
+        text += {'daily': ', every day', 'weekdays': ', every weekday', 'weekly': ', every week'}.get(rep, '')
+        until = _d(ev['repeat_until'])
+        if until:
+            text += f" until {until.strftime('%b %d')}"
+    return text
+
+
+def _notify_event(conn, ev, student_ids, what, day=None):
+    """Tells learners an event was shared with them, and the parents who hired this teacher for them.
+    what: new | changed | removed | cancelled"""
+    if not student_ids:
+        return
+    t = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (ev['teacher_id'],)).fetchone()
+    teacher = _full_name(t['firstname'], t['lastname'], 'Your teacher') if t else 'Your teacher'
+    title = ev['title']
+    for sid in student_ids:
+        kid = conn.execute('SELECT firstname FROM users WHERE id = ?', (sid,)).fetchone()
+        kid_name = (kid['firstname'] if kid and kid['firstname'] else 'your child')
+        parents = [r[0] for r in conn.execute("""SELECT DISTINCT parent_id FROM tutoring WHERE teacher_id = ? AND student_id = ?
+                                                 AND status IN ('active', 'accepted', 'ended')""", (ev['teacher_id'], sid)).fetchall()]
+        for uid in dict.fromkeys([sid] + parents):
+            is_kid = uid == sid
+            whose = 'your' if is_kid else f"{kid_name}'s"
+            where = 'Open your Schedule to see it.' if is_kid else 'See it in the Timetable on your Teachers page.'
+            when = _event_when(ev, uid, day)
+            if what == 'new':
+                head, msg, icon, color = 'New on the schedule', f"{teacher} added “{title}” to {whose} schedule: {when}. {where}", 'fa-calendar-plus', '#4361ee'
+            elif what == 'changed':
+                head, msg, icon, color = 'Schedule changed', f"{teacher} changed “{title}” on {whose} schedule. It is now {when}. {where}", 'fa-calendar-day', '#f59e0b'
+            elif what == 'removed':
+                head, msg, icon, color = 'Removed from the schedule', f"{teacher} removed “{title}” from {whose} schedule.", 'fa-calendar-minus', 'orange'
+            else:
+                head, msg, icon, color = 'Cancelled', (f"{teacher} cancelled “{title}” on {when}. The other days stay on {whose} schedule." if day
+                                                       else f"{teacher} cancelled “{title}”. It is off {whose} schedule."), 'fa-calendar-xmark', 'orange'
+            create_notification(conn, uid, head, msg, icon=icon, color=color, category='tutoring')
+
+
+def _clean_share(conn, teacher_id, raw):
+    """The learner ids a teacher picked, keeping only learners they teach. None if nothing was sent."""
+    if raw is None:
+        return None
+    mine = _my_share_learners(conn, teacher_id)
+    out = []
+    for x in (raw if isinstance(raw, list) else [])[:100]:
+        try:
+            x = int(x)
+        except (TypeError, ValueError):
+            continue
+        if x in mine and x not in out:
+            out.append(x)
+    return out
+
+
+def _save_shares(conn, eid, ids):
+    conn.execute('DELETE FROM teacher_event_shares WHERE event_id = ?', (eid,))
+    conn.executemany('INSERT INTO teacher_event_shares (event_id, student_id) VALUES (?, ?)', [(eid, x) for x in ids])
+
+
+def _shared_events(conn, pairs, start, end):
+    """Events teachers shared, one item per day, for (teacher_id, student_id) pairs, or for
+    pairs = ('student', id) meaning every teacher who shared with that learner."""
+    _share_tables(conn)
+    if pairs and pairs[0] == 'student':
+        rows = conn.execute("""SELECT e.*, s.student_id, u.firstname AS tf, u.lastname AS tl FROM teacher_event_shares s
+                               JOIN teacher_events e ON e.id = s.event_id LEFT JOIN users u ON u.id = e.teacher_id
+                               WHERE s.student_id = ? AND e.day <= ?""", (pairs[1], end.isoformat())).fetchall()
+    else:
+        pairs = list(pairs)
+        if not pairs:
+            return []
+        cond = ' OR '.join(['(e.teacher_id = ? AND s.student_id = ?)'] * len(pairs))
+        rows = conn.execute(f"""SELECT e.*, s.student_id, u.firstname AS tf, u.lastname AS tl FROM teacher_event_shares s
+                                JOIN teacher_events e ON e.id = s.event_id LEFT JOIN users u ON u.id = e.teacher_id
+                                WHERE e.day <= ? AND ({cond})""", [end.isoformat()] + [v for p in pairs for v in p]).fetchall()
+    ids = list({r['id'] for r in rows}) or [-1]
+    skipped = {(x[0], x[1]) for x in conn.execute(
+        f"SELECT event_id, day FROM teacher_event_days WHERE status = 'skipped' AND event_id IN ({','.join('?' * len(ids))})", ids)}
+    out = []
+    for r in rows:
+        for day in _event_days(r, start, end):
+            key = day.isoformat()
+            if (r['id'], key) in skipped:
+                continue
+            hh, mm = (r['start_time'] or '08:00').split(':')[:2]
+            local = datetime(day.year, day.month, day.day, int(hh), int(mm))
+            label, color = SCHED_KINDS.get(r['kind'], SCHED_KINDS['class'])
+            out.append({'type': 'teacher', 'id': r['id'], 'title': r['title'], 'kind': r['kind'], 'kind_label': label, 'color': color,
+                        'teacher': _full_name(r['tf'], r['tl'], 'Teacher'), 'teacher_id': r['teacher_id'], 'student_id': r['student_id'],
+                        'subject': r['subject'] or '', 'grade': r['grade'] or '', 'start': _iso(local - timedelta(hours=3)),
+                        'minutes': r['minutes'] or 60, 'day': key, 'time': f'{int(hh):02d}:{int(mm):02d}',
+                        'location': r['location'] or '', 'link': r['link'] or '', 'notes': r['notes'] or '',
+                        'repeat': r['repeat'] or 'none', 'repeat_until': r['repeat_until'] or '', 'first_day': r['day'], 'status': ''})
+    return out
+
+
+def _marks_between(conn, me, start, end):
+    _sched_tables(conn)
+    out = []
+    for r in conn.execute('SELECT * FROM teacher_day_marks WHERE teacher_id = ? ORDER BY day', (me,)).fetchall():
+        d0 = _d(r['day'])
+        if not d0:
+            continue
+        days = [d0] if start <= d0 <= end else []
+        if r['yearly']:
+            days = []
+            for y in range(start.year, end.year + 1):
+                try:
+                    dd = d0.replace(year=y)
+                except ValueError:          # 29 Feb in a normal year
+                    dd = d0.replace(year=y, day=28)
+                if dd >= d0 and start <= dd <= end:
+                    days.append(dd)
+        for dd in days:
+            out.append({'id': r['id'], 'day': dd.isoformat(), 'label': r['label'], 'color': r['color'] or '#ec4899',
+                        'yearly': bool(r['yearly']), 'first_day': r['day']})
+    return out
+
+
+def _sched_guard():
+    """Teachers and learners each keep their own schedule (events + marked days) on the server."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') not in ('teacher', 'student'):
+        return jsonify({'success': False, 'message': 'Teachers and learners only'}), 403
+    return None
+
+
+def _clean_event(d, old=None):
+    """Checks a new or edited event. Returns (values, errors)."""
+    old = dict(old) if old else {}
+    v, err = {}, {}
+
+    def take(k, default=None):
+        return d[k] if k in d else old.get(k, default)
+    title = str(take('title', '') or '').strip()[:120]
+    if not title:
+        err['title'] = 'Give it a title.'
+    kind = take('kind', 'class')
+    if kind not in SCHED_KINDS:
+        kind = 'class'
+    day = str(take('day', '') or '')[:10]
+    if not _d(day):
+        err['day'] = 'Choose a date.'
+    tm = str(take('start_time', '') or '')[:5]
+    if not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', tm):
+        err['start_time'] = 'Choose a start time.'
+    try:
+        minutes = int(take('minutes', 60))
+    except (TypeError, ValueError):
+        minutes = 0
+    if not 5 <= minutes <= 720:
+        err['minutes'] = 'Length must be between 5 minutes and 12 hours.'
+    rep = take('repeat', 'none')
+    rep = rep if rep in SCHED_REPEATS else 'none'
+    until = str(take('repeat_until', '') or '')[:10] if rep != 'none' else ''
+    if rep != 'none':
+        if not _d(until):
+            err['repeat_until'] = 'Choose the last day it repeats.'
+        elif _d(day) and not (_d(day) <= _d(until) <= _d(day) + timedelta(days=366)):
+            err['repeat_until'] = 'The last day must be on or after the first day, and within a year.'
+    link = str(take('link', '') or '').strip()[:300]
+    if link and not re.match(r'^https?://', link, re.I):
+        err['link'] = 'Paste a full link starting with https://'
+    grade = str(take('grade', '') or '')
+    v.update(title=title, kind=kind, day=day, start_time=tm, minutes=minutes, repeat=rep, repeat_until=until or None, link=link,
+             subject=str(take('subject', '') or '').strip()[:40], grade=grade if re.fullmatch(r'Grade (?:[1-9]|1[01])', grade) else '',
+             location=str(take('location', '') or '').strip()[:80], notes=str(take('notes', '') or '').strip()[:1000])
+    return v, err
+
+
+@app.route('/api/teacher/schedule')
+def api_teacher_schedule():
+    guard = _sched_guard()
+    if guard:
+        return guard
+    me = session['user_id']
+    today = _d(_nairobi_today())
+    start = _d(request.args.get('from')) or today - timedelta(days=35)
+    end = _d(request.args.get('to')) or today + timedelta(days=42)
+    if end < start or (end - start).days > 400:
+        return jsonify({'success': False, 'message': 'Choose a shorter range.'}), 400
+    lo = _iso(datetime.combine(start, datetime.min.time()) - timedelta(hours=3))
+    hi = _iso(datetime.combine(end + timedelta(days=1), datetime.min.time()) - timedelta(hours=3))
+    conn = _links_db()
+    if session.get('role') == 'student':
+        try:
+            return _learner_schedule(conn, me, today, start, end, lo, hi)
+        finally:
+            conn.close()
+    try:
+        _sched_tables(conn)
+        items = _own_events(conn, me, start, end)
+        for r in conn.execute("SELECT id, title, subject, grade, description, start_time, duration_min, platform, COALESCE(state, 'scheduled') AS state, "
+                              "'/teacher-live/studio/' || id AS stream_url "
+                              'FROM live_classes WHERE teacher_id = ?', (me,)).fetchall():
+            st = _parse_any(r['start_time'])
+            if st and lo <= _iso(st) < hi:
+                items.append({'type': 'live', 'id': r['id'], 'title': r['title'], 'subject': r['subject'] or '', 'grade': r['grade'] or '',
+                              'start': _iso(st), 'minutes': r['duration_min'] or 60, 'day': _td_day(_iso(st)),
+                              'link': r['stream_url'], 'location': 'Eschool Live', 'notes': r['description'] or '',
+                              'color': '#e11d48', 'kind_label': 'Live class',
+                              'status': 'completed' if r['state'] == 'ended' else ''})
+        try:
+            _tutor_tables(conn)
+            for r in conn.execute("""SELECT s.*, t.subject, su.firstname, su.lastname FROM tutoring_sessions s
+                                     JOIN tutoring t ON t.id = s.tutoring_id LEFT JOIN users su ON su.id = t.student_id
+                                     WHERE t.teacher_id = ? AND s.status != 'cancelled'""", (me,)).fetchall():
+                st = _parse_any(r['starts_at'])
+                if st and lo <= _iso(st) < hi:
+                    items.append({'type': 'lesson', 'id': r['id'], 'title': f"{r['subject']} lesson", 'subject': r['subject'] or '',
+                                  'student': _full_name(r['firstname'], r['lastname'], 'Learner'), 'start': _iso(st),
+                                  'minutes': r['minutes'] or 60, 'day': _td_day(_iso(st)), 'link': r['link'] or '',
+                                  'notes': r['topic'] or '', 'status': r['status'], 'color': '#10b981', 'kind_label': 'Private lesson'})
+        except sqlite3.OperationalError:
+            pass
+        marks = _marks_between(conn, me, start, end)
+        shares = _event_shares(conn, {x['id'] for x in items if x['type'] == 'event'})
+        for x in items:
+            if x['type'] == 'event':
+                x['shared_with'] = shares.get(x['id'], [])
+        learners = list(_my_share_learners(conn, me).values())
+    finally:
+        conn.close()
+    items.sort(key=lambda x: x['start'])
+    return jsonify({'success': True, 'today': today.isoformat(), 'from': start.isoformat(), 'to': end.isoformat(),
+                    'items': items, 'marks': marks, 'learners': learners,
+                    'kinds': {k: {'label': v[0], 'color': v[1]} for k, v in SCHED_KINDS.items()},
+                    'subjects': TUTOR_SUBJECTS, 'mark_colors': MARK_COLORS})
+
+
+def _learner_schedule(conn, me, today, start, end, lo, hi):
+    """A learner's schedule: their own events, lessons with teachers their parent
+    hired, live classes they asked to be reminded about, and marked days."""
+    _sched_tables(conn)
+    items = _own_events(conn, me, start, end)
+    try:
+        wanted = my_live_reminder_ids(conn, me)
+        if wanted:
+            for r in conn.execute(f"""SELECT lc.id, lc.title, lc.subject, lc.grade, lc.description, lc.start_time, lc.duration_min,
+                                      COALESCE(lc.state, 'scheduled') AS state, u.firstname, u.lastname
+                                      FROM live_classes lc LEFT JOIN users u ON u.id = lc.teacher_id
+                                      WHERE lc.id IN ({','.join('?' * len(wanted))})""", list(wanted)).fetchall():
+                st = _parse_any(r['start_time'])
+                if st and lo <= _iso(st) < hi:
+                    items.append({'type': 'live', 'id': r['id'], 'title': r['title'], 'subject': r['subject'] or '', 'grade': r['grade'] or '',
+                                  'start': _iso(st), 'minutes': r['duration_min'] or 60, 'day': _td_day(_iso(st)),
+                                  'link': f"/live/watch/{r['id']}", 'location': 'Eschool Live', 'notes': r['description'] or '',
+                                  'teacher': _full_name(r['firstname'], r['lastname'], 'Teacher'),
+                                  'color': '#e11d48', 'kind_label': 'Live class',
+                                  'status': 'completed' if r['state'] == 'ended' else ''})
+    except sqlite3.OperationalError:
+        pass
+    try:
+        _tutor_tables(conn)
+        for r in _lesson_rows(conn, "t.student_id = ? AND s.status != 'cancelled'", (me,)):
+            st = _parse_any(r['starts_at'])
+            if not st or not (lo <= _iso(st) < hi):
+                continue
+            j = _lesson_json(r, 'student')
+            items.append({'type': 'lesson', 'id': r['id'], 'title': f"{r['subject']} lesson", 'subject': r['subject'] or '',
+                          'teacher': j['teacher'], 'start': _iso(st), 'minutes': r['minutes'] or 60, 'day': _td_day(_iso(st)),
+                          'link': '', 'location': 'In person' if r['mode'] == 'in-person' else 'Online: an Eschool call',
+                          'notes': (f"Topic: {r['topic']}" if r['topic'] else ''), 'homework': j['homework'],
+                          'status': r['status'], 'outcome': j['outcome'], 'outcome_text': j['outcome_text'],
+                          'evidence': j['evidence'], 'color': '#10b981', 'kind_label': 'Lesson with a teacher'})
+    except sqlite3.OperationalError:
+        pass
+    try:
+        items += _shared_events(conn, ('student', me), start, end)
+    except sqlite3.OperationalError:
+        pass
+    marks = _marks_between(conn, me, start, end)
+    # goals: planned study sessions and the day each goal ends
+    try:
+        _goals_table(conn)
+        for g in conn.execute("""SELECT * FROM child_goals WHERE student_id = ? AND parent_id = student_id
+                                 AND status IN ('active', 'achieved', 'missed')""", (me,)).fetchall():
+            title = _goal_title(g['type'], g['target'], g['course'])
+            due = _d(g['due_day'])
+            if due and start <= due <= end:
+                marks.append({'id': f"goal-{g['id']}", 'goal_id': g['id'], 'day': g['due_day'], 'label': f"Goal ends: {title}",
+                              'color': '#8b5cf6', 'yearly': False, 'goal': True})
+            days = _jlist_ints(g['study_days'])
+            if g['status'] != 'active' or not days or not g['study_time']:
+                continue
+            hh, mm = (g['study_time'] or '17:00').split(':')[:2]
+            day = max(_d(g['start_day']) or start, start)
+            while due and day <= min(due, end):
+                if day.weekday() in days:
+                    local = datetime(day.year, day.month, day.day, int(hh), int(mm))
+                    items.append({'type': 'goal', 'id': g['id'], 'title': f"Goal: {title}", 'start': _iso(local - timedelta(hours=3)),
+                                  'minutes': g['study_minutes'] or 45, 'day': day.isoformat(), 'link': '', 'location': '',
+                                  'notes': g['why'] or '', 'status': '', 'color': '#8b5cf6', 'kind_label': 'Goal study time',
+                                  'plan_id': g['plan_id'], 'priority': g['priority'] or 'medium'})
+                day += timedelta(days=1)
+    except sqlite3.OperationalError:
+        pass
+    items.sort(key=lambda x: x['start'])
+    plans = [dict(r) for r in conn.execute('SELECT id, name, color FROM study_plans WHERE user_id = ? ORDER BY id', (me,)).fetchall()]
+    return jsonify({'success': True, 'today': today.isoformat(), 'from': start.isoformat(), 'to': end.isoformat(),
+                    'items': items, 'marks': marks, 'plans': plans, 'plan_colors': PLAN_COLORS,
+                    'kinds': {k: {'label': SCHED_KINDS[k][0], 'color': SCHED_KINDS[k][1]} for k in LEARNER_SCHED_KINDS},
+                    'subjects': TUTOR_SUBJECTS, 'mark_colors': MARK_COLORS})
+
+
+@app.route('/api/teacher/events', methods=['POST'])
+def api_teacher_event_create():
+    guard = _sched_guard()
+    if guard:
+        return guard
+    v, err = _clean_event(request.get_json(silent=True) or {})
+    if not err and _d(v['day']) < _d(_nairobi_today()):
+        err['day'] = "You can't add an event on a day that has passed."
+    if err:
+        return jsonify({'success': False, 'message': next(iter(err.values())), 'errors': err}), 400
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        now = _iso(_utc_now())
+        cur = conn.execute("""INSERT INTO teacher_events (teacher_id, title, kind, subject, grade, day, start_time, minutes, location,
+                              link, notes, repeat, repeat_until, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                           (session['user_id'], v['title'], v['kind'], v['subject'], v['grade'], v['day'], v['start_time'], v['minutes'],
+                            v['location'], v['link'], v['notes'], v['repeat'], v['repeat_until'], now, now))
+        _set_event_plan(conn, cur.lastrowid, request.get_json(silent=True) or {})
+        shared = []
+        if session.get('role') == 'teacher':
+            _share_tables(conn)
+            shared = _clean_share(conn, session['user_id'], (request.get_json(silent=True) or {}).get('share_with')) or []
+            _save_shares(conn, cur.lastrowid, shared)
+            _notify_event(conn, conn.execute('SELECT * FROM teacher_events WHERE id = ?', (cur.lastrowid,)).fetchone(), shared, 'new')
+        conn.commit()
+        return jsonify({'success': True, 'id': cur.lastrowid, 'shared': len(shared)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/events/<int:eid>', methods=['PATCH', 'DELETE'])
+def api_teacher_event_change(eid):
+    guard = _sched_guard()
+    if guard:
+        return guard
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        row = conn.execute('SELECT * FROM teacher_events WHERE id = ? AND teacher_id = ?', (eid, session['user_id'])).fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'Event not found.'}), 404
+        _share_tables(conn)
+        old_shared = _event_shares(conn, [eid]).get(eid, [])
+        if request.method == 'DELETE':
+            day = str(request.args.get('day') or '')[:10]
+            if request.args.get('scope') == 'one' and (row['repeat'] or 'none') != 'none' and _d(day):
+                conn.execute('INSERT OR REPLACE INTO teacher_event_days (event_id, day, status, at) VALUES (?, ?, ?, ?)',
+                             (eid, day, 'skipped', _iso(_utc_now())))
+                msg = 'Removed from that day. The other days stay.'
+                if _d(day) >= _d(_nairobi_today()):
+                    _notify_event(conn, row, old_shared, 'cancelled', day=day)
+            else:
+                conn.execute('DELETE FROM teacher_event_days WHERE event_id = ?', (eid,))
+                conn.execute('DELETE FROM teacher_event_shares WHERE event_id = ?', (eid,))
+                conn.execute('DELETE FROM teacher_events WHERE id = ?', (eid,))
+                msg = 'Event deleted.'
+                last = _d(row['repeat_until']) if (row['repeat'] or 'none') != 'none' else _d(row['day'])
+                if last and last >= _d(_nairobi_today()):
+                    _notify_event(conn, row, old_shared, 'cancelled')
+            if old_shared:
+                msg += ' The learners and their parents have been told.'
+            conn.commit()
+            return jsonify({'success': True, 'message': msg})
+        v, err = _clean_event(request.get_json(silent=True) or {}, old=row)
+        if err:
+            return jsonify({'success': False, 'message': next(iter(err.values())), 'errors': err}), 400
+        conn.execute("""UPDATE teacher_events SET title=?, kind=?, subject=?, grade=?, day=?, start_time=?, minutes=?, location=?, link=?,
+                        notes=?, repeat=?, repeat_until=?, updated_at=? WHERE id = ?""",
+                     (v['title'], v['kind'], v['subject'], v['grade'], v['day'], v['start_time'], v['minutes'], v['location'], v['link'],
+                      v['notes'], v['repeat'], v['repeat_until'], _iso(_utc_now()), eid))
+        _set_event_plan(conn, eid, request.get_json(silent=True) or {})
+        new = conn.execute('SELECT * FROM teacher_events WHERE id = ?', (eid,)).fetchone()
+        if session.get('role') == 'teacher':
+            picked = _clean_share(conn, session['user_id'], (request.get_json(silent=True) or {}).get('share_with'))
+            shared = old_shared if picked is None else picked
+            # learners who were shared before but no longer teach with this teacher keep seeing it until removed here
+            if picked is not None:
+                _save_shares(conn, eid, shared)
+            moved = any(str(row[k] or '') != str(new[k] or '') for k in ('title', 'day', 'start_time', 'minutes', 'location', 'link', 'repeat', 'repeat_until'))
+            _notify_event(conn, new, [x for x in shared if x not in old_shared], 'new')
+            _notify_event(conn, row, [x for x in old_shared if x not in shared], 'removed')
+            if moved:
+                _notify_event(conn, new, [x for x in shared if x in old_shared], 'changed')
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/events/<int:eid>/status', methods=['POST'])
+def api_teacher_event_status(eid):
+    """Mark one day of an event done or missed ('' clears it)."""
+    guard = _sched_guard()
+    if guard:
+        return guard
+    d = request.get_json(silent=True) or {}
+    day, status = str(d.get('day') or '')[:10], d.get('status') or ''
+    if not _d(day) or status not in ('done', 'missed', ''):
+        return jsonify({'success': False, 'message': 'Choose done or missed.'}), 400
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        row = conn.execute('SELECT * FROM teacher_events WHERE id = ? AND teacher_id = ?', (eid, session['user_id'])).fetchone()
+        if not row or _d(day) not in _event_days(row, _d(day), _d(day)):
+            return jsonify({'success': False, 'message': 'That event isn’t on this day.'}), 404
+        if status:
+            conn.execute('INSERT OR REPLACE INTO teacher_event_days (event_id, day, status, at) VALUES (?, ?, ?, ?)',
+                         (eid, day, status, _iso(_utc_now())))
+        else:
+            conn.execute("DELETE FROM teacher_event_days WHERE event_id = ? AND day = ? AND status != 'skipped'", (eid, day))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/marks', methods=['POST'])
+def api_teacher_mark_create():
+    guard = _sched_guard()
+    if guard:
+        return guard
+    d = request.get_json(silent=True) or {}
+    day, label = str(d.get('day') or '')[:10], str(d.get('label') or '').strip()[:60]
+    color = d.get('color') if d.get('color') in MARK_COLORS else MARK_COLORS[0]
+    if not _d(day):
+        return jsonify({'success': False, 'message': 'Choose a date.', 'errors': {'day': 'Choose a date.'}}), 400
+    if not label:
+        return jsonify({'success': False, 'message': 'Give the day a name.', 'errors': {'label': 'Give the day a name.'}}), 400
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        cur = conn.execute('INSERT INTO teacher_day_marks (teacher_id, day, label, color, yearly, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                           (session['user_id'], day, label, color, 1 if d.get('yearly') else 0, _iso(_utc_now())))
+        conn.commit()
+        return jsonify({'success': True, 'id': cur.lastrowid})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/marks/<int:mid>', methods=['DELETE'])
+def api_teacher_mark_delete(mid):
+    guard = _sched_guard()
+    if guard:
+        return guard
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        n = conn.execute('DELETE FROM teacher_day_marks WHERE id = ? AND teacher_id = ?', (mid, session['user_id'])).rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({'success': bool(n), 'message': '' if n else 'Not found.'}), (200 if n else 404)
+
+
+@app.route('/api/teacher/schedule/import', methods=['POST'])
+def api_teacher_schedule_import():
+    """Moves events and marked days the old schedule page kept in the browser into the account."""
+    guard = _sched_guard()
+    if guard:
+        return guard
+    d = request.get_json(silent=True) or {}
+    kind_of = {'lecture': 'class', 'lab': 'practical', 'assignment': 'deadline', 'exam': 'exam', 'break': 'personal'}
+    ev_n = mk_n = 0
+    conn = _links_db()
+    try:
+        _sched_tables(conn)
+        now = _iso(_utc_now())
+        for e in (d.get('events') or [])[:500]:
+            try:
+                day = datetime(int(e['year']), int(e['month']) + 1, int(e['day'])).date().isoformat()
+                tm = str(e.get('time') or '08:00').split('-')[0].strip()[:5]
+                minutes = max(5, min(720, int(e.get('duration') or 60)))
+            except (KeyError, TypeError, ValueError):
+                continue
+            title = str(e.get('title') or '').strip()[:120]
+            if not title or not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', tm):
+                continue
+            loc = str(e.get('location') or '').strip()
+            if conn.execute('SELECT 1 FROM teacher_events WHERE teacher_id = ? AND title = ? AND day = ? AND start_time = ?',
+                            (session['user_id'], title, day, tm)).fetchone():
+                continue                    # already moved (e.g. the page was open in two tabs)
+            cur = conn.execute("""INSERT INTO teacher_events (teacher_id, title, kind, day, start_time, minutes, location, notes,
+                                  repeat, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                               (session['user_id'], title, kind_of.get(e.get('type'), 'class'), day, tm, minutes,
+                                '' if loc == 'Not specified' else loc[:80], str(e.get('description') or '')[:1000], 'none', now, now))
+            if e.get('status') == 'completed':
+                conn.execute('INSERT OR REPLACE INTO teacher_event_days (event_id, day, status, at) VALUES (?, ?, ?, ?)',
+                             (cur.lastrowid, day, 'done', now))
+            ev_n += 1
+        for m in (d.get('marks') or [])[:200]:
+            if not _d(m.get('date')) or not str(m.get('label') or '').strip():
+                continue
+            if conn.execute('SELECT 1 FROM teacher_day_marks WHERE teacher_id = ? AND day = ? AND label = ?',
+                            (session['user_id'], str(m['date'])[:10], str(m['label']).strip()[:60])).fetchone():
+                continue
+            conn.execute('INSERT INTO teacher_day_marks (teacher_id, day, label, color, yearly, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                         (session['user_id'], str(m['date'])[:10], str(m['label']).strip()[:60],
+                          m.get('color') if m.get('color') in MARK_COLORS else MARK_COLORS[0], 1 if m.get('yearly') else 0, now))
+            mk_n += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({'success': True, 'events': ev_n, 'marks': mk_n})
+
+
 GROUP_CALL_MAX = 8                 # people in one call, including the host
 
 
@@ -6598,6 +8470,17 @@ ACHIEVEMENT_TIERS = {
 
 
 BADGE_TIERS = ('gold', 'platinum', 'diamond', 'legendary')
+
+
+ACHIEVEMENT_CATEGORIES = [
+    ('start', 'Getting Started'),
+    ('learning', 'Modules & Courses'),
+    ('quizzes', 'Quizzes & Scores'),
+    ('streaks', 'Streaks'),
+    ('habits', 'Study Habits'),
+    ('ep', 'EP & Levels'),
+    ('leaderboard', 'Leaderboard'),
+]
 
 
 ACHIEVEMENT_DEFS = [
@@ -7005,6 +8888,79 @@ def _achievements_list(conn, uid):
     return out + legend
 
 
+@app.route('/api/achievements', methods=['GET'])
+def api_achievements():
+    """
+    Achievements for a learner: ?user_id=<id> (default: you).
+    Gold, Platinum and Diamond ones are badges.
+    """
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    try:
+        uid = int(request.args.get('user_id') or session['user_id'])
+    except ValueError:
+        return jsonify({'success': False, 'message': 'Bad user id'}), 400
+
+    conn = _links_db()
+    try:
+        _progress_summary_table(conn)
+        user = conn.execute("SELECT id, firstname, lastname, COALESCE(role, 'student') AS role FROM users WHERE id = ?",
+                            (uid,)).fetchone()
+        if not user:
+            return jsonify({'success': False, 'message': 'User not found'}), 404
+        if user['role'] != 'student':
+            return jsonify({'success': False, 'message': 'Only learners have achievements.'}), 400
+        if not can_view_profile(conn, session['user_id'], session.get('role'), uid):
+            return jsonify({'success': False, 'private': True, 'message': 'This learner keeps their profile private.'}), 403
+        if 'achievements' in profile_hidden_parts(conn, session['user_id'], session.get('role'), uid):
+            return jsonify({'success': False, 'private': True, 'message': 'This learner keeps their achievements private.'}), 403
+        items = _achievements_list(conn, uid)
+        ep = _ep_totals(conn, [uid]).get(uid, {})
+        # how many learners hold each achievement (for the detail window)
+        learners = conn.execute("SELECT COUNT(*) FROM users WHERE COALESCE(role, 'student') = 'student'").fetchone()[0] or 1
+        held = {r[0]: r[1] for r in conn.execute('SELECT key, COUNT(*) FROM achievements_unlocked GROUP BY key').fetchall()}
+    finally:
+        conn.close()
+
+    is_me = uid == session['user_id']
+    legend_order = {'starter': 0, 'legend_living_legend': 999}
+    for a in items:
+        if not is_me:
+            a['new'] = False                 # "NEW" is only for the learner themselves
+        if 'holders' not in a:
+            a['holders'] = held.get(a['key'], 0)
+            a['rarity'] = round(a['holders'] / learners * 100, 1)
+        if a.get('legendary'):
+            a['order'] = legend_order.get(a['key'], 10)   # Genesis first, Living Legend last
+
+    total_ep = ep.get('total', 0)
+    return jsonify({
+        'success': True,
+        'user': {'id': uid, 'name': _full_name(user['firstname'], user['lastname'], 'Learner')},
+        'is_me': is_me,
+        'categories': [{'key': k, 'title': t} for k, t in ACHIEVEMENT_CATEGORIES],
+        'tiers': ACHIEVEMENT_TIERS,
+        'achievements': items,
+        'unlocked_count': sum(a['unlocked'] for a in items),
+        'total': len(items),
+        'badges_earned': sum(a['unlocked'] and a['badge'] and not a.get('legendary') for a in items),
+        'badges_total': sum(a['badge'] and not a.get('legendary') for a in items),
+        'legendary_earned': sum(a['unlocked'] for a in items if a.get('legendary')),
+        'legendary_total': sum(1 for a in items if a.get('legendary')),
+        'ep_total': total_ep,
+        'level': total_ep // EP_PER_LEVEL + 1,
+    })
+
+
+@app.route('/achievements')
+def achievements_page():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'student':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Learner/achievements.html')
+
+
 def _short_name(first, last, fallback='Learner'):
     """'Amina W.' - how other learners appear on the leaderboard."""
     first = (first or '').strip()
@@ -7219,6 +9175,15 @@ def api_leaderboard():
         'ep_rules': EP_RULES, 'ep_per_level': EP_PER_LEVEL,
         'ep_earn': [{'key': k, 'label': lbl, 'ep': EP_RULES.get(k, 0)} for k, lbl in EP_EARN if EP_RULES.get(k)],
     })
+
+
+@app.route('/leaderboard')
+def leaderboard_page():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'student':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Learner/leaderboard.html')
 
 
 def _friends_tables(conn):
@@ -8531,4 +10496,4 @@ def api_ep_activity():
         conn.close()
 
 # the endpoints FastAPI serves (other routes above are only here because the code uses them)
-PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_call_incoming', 'api_change_password', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_relationship', 'api_rewards_check', 'api_starter', 'api_storage', 'badge_art_image', 'badge_dp_image', 'clear_read_notifications', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'intro', 'list_conversations', 'list_linked_accounts', 'list_people', 'mark_all_notifications_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'note_password', 'parent_link_permissions', 'parent_quick_link', 'people_follow_stats', 'progres', 'progress_page_alias', 'reset_password', 'search_users', 'send_message', 'send_message_file', 'services', 'settings', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'toggle_follow', 'upload_profile_photo', 'whoami']
+PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_incoming', 'api_change_password', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plans', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_relationship', 'api_rewards_check', 'api_starter', 'api_storage', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_schedule', 'api_teacher_schedule_import', 'badge_art_image', 'badge_dp_image', 'clear_read_notifications', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'intro', 'leaderboard_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'mark_all_notifications_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'note_password', 'parent_link_permissions', 'parent_quick_link', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'reset_password', 'schedule', 'search_users', 'send_message', 'send_message_file', 'services', 'settings', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'toggle_follow', 'upload_profile_photo', 'whoami']

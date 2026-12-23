@@ -26,6 +26,7 @@ import { useSession } from '@/lib/session';
 import { getCourses, stateFrom, type CourseSummary } from '@/lib/courses';
 import { grades as gradesOf, overview } from '@/lib/progress';
 import { nairobiDateKey } from '@/lib/learner';
+import { loadSchedule, type Schedule } from '@/lib/schedule';
 
 type Data = {
   shell: LearnerShell;
@@ -35,6 +36,7 @@ type Data = {
   unread: number;
   people: Person[];
   catalog: CourseSummary[];
+  schedule: Schedule | null;
 };
 
 
@@ -49,7 +51,8 @@ export function LearnerHome() {
   const first = useRef(true);
 
   const fetchAll = useCallback(async (): Promise<Data> => {
-    const [shell, storage, starter, follow, notes, people, list] = await Promise.all([
+    const month = nairobiDateKey().slice(0, 8);
+    const [shell, storage, starter, follow, notes, people, list, schedule] = await Promise.all([
         api.learnerShell(),
         api.old<{ items: Record<string, string | null> }>('/api/storage'),
         api.old<Starter>('/api/starter').catch(() => null),
@@ -57,6 +60,7 @@ export function LearnerHome() {
         api.old<Notification[]>('/api/notifications').catch(() => [] as Notification[]),
         api.old<{ people: Person[] }>('/api/people?type=friends&q=').catch(() => ({ people: [] as Person[] })),
         getCourses(api).catch(() => null),
+        loadSchedule(api, month + '01', month + '31').catch(() => null),
       ]);
     return {
       shell,
@@ -66,6 +70,7 @@ export function LearnerHome() {
       unread: Array.isArray(notes) ? notes.filter((n) => !n.read).length : 0,
       people: (people.people || []).slice(0, 3),
       catalog: list?.courses ?? [],
+      schedule,
     };
   }, [api]);
 
@@ -281,7 +286,7 @@ export function LearnerHome() {
 
                 {data.catalog.length ? <ScoreStats items={data.items} email={shell?.email ?? ''} userId={user?.id ?? 0} catalog={data.catalog} /> : null}
                 <RecentActivity items={data.items} email={shell?.email ?? ''} />
-                <MonthCalendar items={data.items} email={shell?.email ?? ''} />
+                <MonthCalendar items={data.items} email={shell?.email ?? ''} schedule={data.schedule} />
 
                 <SectionTitle title="Friends" action="Find learners" onAction={() => router.push('/friends')} />
                 <Surface style={{ paddingHorizontal: 16 }}>
@@ -375,7 +380,9 @@ function GettingStarted({ starter }: { starter: Starter }) {
           <Bar value={pct} color={palette.teal} height={8} />
         </View>
         {starter.steps.map((s) => {
-          const opensInApp = s.key === 'friend' && !s.done;
+          // where each step is done in the app
+          const to = ({ module: '/courses', friend: '/friends', goal: '/schedule?tab=goals', mission: '/soon/career', parent: '/settings/parents' } as Record<string, string>)[s.key];
+          const opensInApp = !!to && !s.done;
           const row = (
             <View style={styles.step}>
               <IconBadge name={s.done ? 'check' : fromFa(s.icon)} color={s.done ? '#fff' : palette.blue} bg={s.done ? palette.teal : palette.blueSoft} size={38} />
@@ -388,7 +395,7 @@ function GettingStarted({ starter }: { starter: Starter }) {
             </View>
           );
           return opensInApp ? (
-            <Pressable key={s.key} onPress={() => router.push('/friends')} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.7 }}>
+            <Pressable key={s.key} testID={`step-${s.key}`} onPress={() => (s.key === 'module' ? router.navigate('/courses') : router.push(to as never))} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.7 }}>
               {row}
             </Pressable>
           ) : (
@@ -404,9 +411,9 @@ function GettingStarted({ starter }: { starter: Starter }) {
 /** Quick Actions: the old dashboard's six shortcuts, in its order. */
 const QUICK: { key: string; label: string; icon: IconName; bg: string; fg: string; to: string }[] = [
   { key: 'profile', label: 'Profile', icon: 'user', bg: palette.sky, fg: '#2F6FC2', to: '/settings/profile' },
-  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: '#B7791F', to: '/soon/leaderboard' },
-  { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: '#6550C4', to: '/soon/achievements' },
-  { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: '#C8602D', to: '/soon/points' },
+  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: '#B7791F', to: '/leaderboard' },
+  { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: '#6550C4', to: '/achievements' },
+  { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: '#C8602D', to: '/points' },
   { key: 'teachers', label: 'Teachers', icon: 'users', bg: palette.mint, fg: '#1E8E74', to: '/soon/teachers' },
   { key: 'plans', label: 'Plans', icon: 'crown', bg: palette.rose, fg: '#C24A6E', to: '/soon/plans' },
 ];
@@ -602,13 +609,15 @@ function scheduleEvents(items: Record<string, string | null>, email: string): Ev
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The old dashboard's calendar: this month, today ringed, days with Schedule events marked; tap a day to see them. */
-function MonthCalendar({ items, email }: { items: Record<string, string | null>; email: string }) {
+function MonthCalendar({ items, email, schedule }: { items: Record<string, string | null>; email: string; schedule: Schedule | null }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [y, m, today] = nairobiDateKey().split('-').map(Number);
   const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const byDay: Record<number, Ev[]> = {};
-  for (const e of scheduleEvents(items, email)) {
+  // the events in the account (where the Schedule keeps them), and any still only in old saved storage
+  const fromAccount: Ev[] = (schedule?.items ?? []).map((i) => ({ title: i.title, time: i.time ?? '', completed: i.status === 'done', missed: i.status === 'missed', dateKey: i.day }));
+  for (const e of [...fromAccount, ...scheduleEvents(items, email)]) {
     const [ey, em, ed] = e.dateKey.split('-').map(Number);
     if (ey === y && em === m) (byDay[ed] ??= []).push(e);
   }
@@ -617,7 +626,7 @@ function MonthCalendar({ items, email }: { items: Record<string, string | null>;
   const list = picked ? byDay[picked] ?? [] : [];
   return (
     <>
-      <SectionTitle title={`${MONTHS[m - 1]} ${y}`} action="Full calendar" onAction={() => router.push('/soon/schedule' as never)} />
+      <SectionTitle title={`${MONTHS[m - 1]} ${y}`} action="Full calendar" onAction={() => router.push('/schedule')} />
       <Surface style={{ padding: 14 }}>
         <View style={styles.calRow}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (

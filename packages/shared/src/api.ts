@@ -103,7 +103,7 @@ export function createApi(opts: ApiOptions) {
      * An endpoint of the old app at its old address (e.g. "/api/starter"), signed in.
      * The old code runs on the API unchanged, so it answers exactly as it did for the website.
      */
-    old: <T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}) =>
+    old: <T>(path: string, init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown } = {}) =>
       call<T>(path, {
         method: init.method ?? "GET",
         body: init.body === undefined ? undefined : JSON.stringify(init.body),

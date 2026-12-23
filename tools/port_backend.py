@@ -51,6 +51,14 @@ PORTED = [
     "student_unlink_parent", "student_generate_link_code", "parent_quick_link", "parent_link_permissions",
     # Part 6: progress
     "progres", "progress_page_alias", "api_ep_goal", "api_leaderboard",
+    # Part 7: achievements and leaderboard
+    "api_achievements", "achievements_page", "leaderboard_page",
+    # Part 8: Eschool Points
+    "api_points_history", "api_points", "api_points_redeem", "api_points_equip", "points_page",
+    # Part 9: schedule, study plans and goals
+    "schedule", "api_teacher_schedule", "api_teacher_event_create", "api_teacher_event_change", "api_teacher_event_status",
+    "api_teacher_mark_create", "api_teacher_mark_delete", "api_teacher_schedule_import",
+    "api_learner_plans", "api_learner_plan", "api_learner_goals", "api_learner_goal_edit", "api_learner_goal_remove", "api_learner_goal_history",
 ]
 
 # start-up steps the old app ran when it began (top-level calls), kept if the function is ported

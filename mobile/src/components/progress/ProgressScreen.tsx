@@ -189,10 +189,11 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
             <Text style={styles.weekEpUnit}> EP</Text>
           </Text>
           {rank ? (
-            <View style={styles.rank}>
+            <Pressable onPress={() => router.push('/leaderboard')} accessibilityRole="button" accessibilityLabel="Open the leaderboard" style={styles.rank}>
               <Icon name="trophy" size={14} color="#E0A030" />
               <Text style={styles.rankText}>{rank.ep > 0 ? `#${rank.rank} of ${rank.total} this month` : 'Earn EP this month to get a rank'}</Text>
-            </View>
+              <Icon name="chevronRight" size={13} color="#A8701A" stroke={2.4} />
+            </Pressable>
           ) : null}
         </View>
         <View style={{ alignItems: 'flex-end' }}>

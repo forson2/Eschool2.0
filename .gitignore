@@ -28,5 +28,3 @@ mobile/android/
 *.db
 *.sqlite
 uploads/
-node_modules/
-.env

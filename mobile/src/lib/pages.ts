@@ -9,7 +9,7 @@ export type Page = { key: string; label: string; icon: IconName; to: string; web
 export const SIDEBAR: Page[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'family', to: '/', web: '/dashboard' },
   { key: 'courses', label: 'Explore Courses', icon: 'book', to: '/courses', web: '/courses' },
-  { key: 'schedule', label: 'Schedule', icon: 'calendar', to: '/soon/schedule', web: '/schedule', soon: true, blurb: 'Your timetable, events, reminders and the goals your parents set.' },
+  { key: 'schedule', label: 'Schedule', icon: 'calendar', to: '/schedule', web: '/schedule', blurb: 'Your timetable, events, reminders and the goals your parents set.' },
   { key: 'career', label: 'Career growth', icon: 'briefcase', to: '/soon/career', web: '/careerD', soon: true, blurb: 'Your dream career, the subjects that lead there and career tools.' },
   { key: 'progress', label: 'Progress', icon: 'chart', to: '/progress', web: '/progres' },
   { key: 'resources', label: 'Resources', icon: 'layers', to: '/soon/resources', web: '/resourses', soon: true, blurb: 'Notes, past papers and files to learn from, shared by teachers and learners.' },
@@ -22,9 +22,9 @@ export const SIDEBAR: Page[] = [
 
 /** The dashboard's Quick Actions that open pages not built in the app yet. */
 export const OTHER: Page[] = [
-  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', to: '/soon/leaderboard', web: '/leaderboard', soon: true, blurb: 'Monthly ranks by EP, with your friends and learners who share your dream career.' },
-  { key: 'achievements', label: 'Achievements', icon: 'award', to: '/soon/achievements', web: '/achievements', soon: true, blurb: 'Every badge you can earn, and the ones you have.' },
-  { key: 'points', label: 'Eschool Points', icon: 'coins', to: '/soon/points', web: '/points', soon: true, blurb: 'How you earn EP, what you earned and the rewards you can get.' },
+  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', to: '/leaderboard', web: '/leaderboard', blurb: 'Monthly ranks by EP, with your friends and learners who share your dream career.' },
+  { key: 'achievements', label: 'Achievements', icon: 'award', to: '/achievements', web: '/achievements', blurb: 'Every badge you can earn, and the ones you have.' },
+  { key: 'points', label: 'Eschool Points', icon: 'coins', to: '/points', web: '/points', blurb: 'How you earn EP, what you earned and the rewards you can get.' },
   { key: 'teachers', label: 'Teachers', icon: 'users', to: '/soon/teachers', web: '/teachers', soon: true, blurb: 'Find teachers for private lessons and see their reviews.' },
   { key: 'plans', label: 'Plans', icon: 'crown', to: '/soon/plans', web: '/plans', soon: true, blurb: 'Eschool plans and what each one includes.' },
 ];

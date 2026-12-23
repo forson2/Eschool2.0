@@ -13,9 +13,10 @@ export type IconName =
   | 'atom' | 'cross' | 'globe' | 'car' | 'cog' | 'dna' | 'flask' | 'laptop' | 'code' | 'leaf' | 'chip' | 'palette'
   | 'sprout' | 'sqrt' | 'wrench' | 'arrowRight' | 'refresh' | 'list' | 'checkCircle' | 'bolt' | 'layers' | 'paperclip'
   // settings
-  | 'user' | 'mail' | 'eye' | 'pen' | 'copy' | 'download' | 'trash' | 'sliders';
+  | 'user' | 'mail' | 'eye' | 'pen' | 'copy' | 'download' | 'trash' | 'sliders' | 'plus';
 
 const P: Record<IconName, React.ReactNode> = {
+  plus: <Path d="M12 5v14M5 12h14" />,
   user: <><Circle cx={12} cy={8} r={4} /><Path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1" /></>,
   mail: <><Rect x={3} y={5} width={18} height={14} rx={2.5} /><Path d="m3.5 7 8.5 6 8.5-6" /></>,
   eye: <><Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><Circle cx={12} cy={12} r={3} /></>,
@@ -113,6 +114,16 @@ const FA: Record<string, IconName> = {
   'fa-dragon': 'flame', 'fa-mobile-screen': 'device', 'fa-right-to-bracket': 'device', 'fa-layer-group': 'cubes',
   'fa-folder-open': 'book', 'fa-cloud-arrow-up': 'cubes', 'fa-hand': 'hands', 'fa-moon': 'clock', 'fa-bed': 'clock',
   'fa-circle-half-stroke': 'star', 'fa-circle': 'star',
+  // achievements
+  'fa-anchor': 'shield', 'fa-arrow-trend-up': 'chart', 'fa-arrow-up': 'rocket', 'fa-battery-full': 'bolt',
+  'fa-bolt': 'bolt', 'fa-bolt-lightning': 'bolt', 'fa-box-archive': 'layers', 'fa-brain': 'bulb', 'fa-building-columns': 'book',
+  'fa-calendar-days': 'calendar',
+  'fa-chart-column': 'chart', 'fa-chess-king': 'crown', 'fa-chess-rook': 'shield',   'fa-cloud-sun': 'sparkle', 'fa-crosshairs': 'target', 'fa-dumbbell': 'bolt', 'fa-earth-africa': 'globe', 'fa-explosion': 'sparkle',
+  'fa-fire-flame-simple': 'flame', 'fa-forward': 'arrowRight', 'fa-gauge-high': 'chart', 'fa-gears': 'cog',
+  'fa-heart': 'hands', 'fa-list-check': 'list', 'fa-meteor': 'rocket', 'fa-mountain': 'flag',
+  'fa-pen-nib': 'pen', 'fa-person-running': 'bolt', 'fa-repeat': 'refresh', 'fa-road': 'arrowRight', 'fa-scroll': 'book',
+  'fa-shield': 'shield', 'fa-star-and-crescent': 'star', 'fa-star-of-life': 'star', 'fa-sun': 'sparkle',
+  'fa-wand-magic-sparkles': 'sparkle', 'fa-link': 'link',
   // course icons
   'fa-atom': 'atom', 'fa-bible': 'cross', 'fa-calculator': 'calculator', 'fa-car': 'car', 'fa-cogs': 'cog', 'fa-dna': 'dna',
   'fa-flask': 'flask', 'fa-globe-africa': 'globe', 'fa-hands-helping': 'hands', 'fa-language': 'language', 'fa-laptop': 'laptop',
