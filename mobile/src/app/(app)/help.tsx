@@ -10,7 +10,11 @@ import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
 import { font, motion, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
-import { CATEGORIES, PRIORITIES, TOPICS, faq, matchFaq, parseTime, statusOf, when, type EpRules, type Ticket } from '@/lib/support';
+import {
+  CATEGORIES, PRIORITIES, TEACHER_CATEGORIES, TEACHER_FAQ, TEACHER_PRIORITIES, TEACHER_TOPICS, TOPICS, faq, matchFaq, parseTime, statusOf, when,
+  type EpRules, type Ticket,
+} from '@/lib/support';
+import { pageByKey } from '@/lib/pages';
 
 type Tab = 'tickets' | 'faq' | 'new';
 type Filter = 'all' | 'open' | 'answered' | 'resolved';
@@ -32,7 +36,12 @@ function Rich({ text }: { text: string }) {
               {parts.map((p, i) => {
                 if (p.startsWith('**')) return <Text key={i} style={{ fontFamily: font.textBold, color: palette.ink }}>{p.slice(2, -2)}</Text>;
                 const m = p.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-                if (m) return <Text key={i} style={styles.link} onPress={() => router.push(m[2] as Href)} accessibilityRole="link">{m[1]}</Text>;
+                if (m) {
+                  // "@page" is a part of the app by its name (it may still be a "coming soon" page); tabs open as tabs
+                  const to = m[2].startsWith('@') ? pageByKey(m[2].slice(1))?.to ?? '/' : m[2];
+                  const go = () => (['/', '/requests', '/messages', '/courses', '/progress'].includes(to) ? router.navigate(to as Href) : router.push(to as Href));
+                  return <Text key={i} style={styles.link} onPress={go} accessibilityRole="link">{m[1]}</Text>;
+                }
                 return <Fragment key={i}>{p}</Fragment>;
               })}
             </Text>
@@ -43,9 +52,16 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-/** Help & Support: your tickets with the team's replies, common questions, and contacting the team. */
+/**
+ * Help & Support: your tickets with the team's replies, common questions, and contacting the team.
+ * A teacher's (the old /teacher-support) has the teacher questions, topics and urgency.
+ */
 export default function HelpScreen() {
-  const { api } = useSession();
+  const { api, user } = useSession();
+  const teacher = user?.role === 'teacher';
+  const TOPICS_ = teacher ? TEACHER_TOPICS : TOPICS;
+  const CATS = teacher ? TEACHER_CATEGORIES : CATEGORIES;
+  const PRIOS = teacher ? TEACHER_PRIORITIES : PRIORITIES;
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [tab, setTab] = useState<Tab | null>(null);
@@ -71,7 +87,7 @@ export default function HelpScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
 
-  const list = useMemo(() => faq(ep), [ep]);
+  const list = useMemo(() => (teacher ? TEACHER_FAQ : faq(ep)), [ep, teacher]);
 
   const load = useCallback(async () => {
     try {
@@ -90,11 +106,12 @@ export default function HelpScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
-      api
-        .old<{ context?: { ep_rules?: EpRules } }>('/support')
-        .then((d) => d.context?.ep_rules && setEp(d.context.ep_rules))
-        .catch(() => {});
-    }, [api, load]),
+      if (!teacher)
+        api
+          .old<{ context?: { ep_rules?: EpRules } }>('/support')
+          .then((d) => d.context?.ep_rules && setEp(d.context.ep_rules))
+          .catch(() => {});
+    }, [api, load, teacher]),
   );
 
   // nothing sent yet: start on the questions (as the old page did)
@@ -145,7 +162,7 @@ export default function HelpScreen() {
   const followUp = (t: Ticket) => {
     // "Re: #5 Re: #3 …" is never stacked
     setSubject(`Re: #${t.id} ${String(t.subject).replace(/^(Re:\s*#\d+\s*)+/i, '')}`.slice(0, 150));
-    setCategory(CATEGORIES.some((c) => c.v === t.category) ? t.category : 'other');
+    setCategory(CATS.some((c) => c.v === t.category) ? t.category : 'other');
     setPriority(t.priority || 'medium');
     setAutoUrgent(false);
     setMessage('');
@@ -156,7 +173,7 @@ export default function HelpScreen() {
     setCategory(v);
     setErrs((e) => ({ ...e, category: '' }));
     // a report is urgent unless you chose otherwise
-    if (v === 'content') {
+    if (v === 'content' || (teacher && v === 'safety')) {
       if (priority === 'medium') {
         setPriority('urgent');
         setAutoUrgent(true);
@@ -296,7 +313,7 @@ export default function HelpScreen() {
                 const tone = TONE[st.tone];
                 const resolved = t.status === 'resolved';
                 const recent = resolved && loadedAt - parseTime(t.response_date || t.created_at).getTime() < 7 * 86400000;
-                const prio = PRIORITIES.find((p) => p.v === t.priority)?.l ?? 'Normal';
+                const prio = PRIOS.find((p) => p.v === t.priority)?.l ?? 'Normal';
                 return (
                   <View key={t.id} style={[styles.ticket, t.new_reply && { borderColor: '#9FB8FF' }]} testID="ticket">
                     <Pressable
@@ -312,7 +329,7 @@ export default function HelpScreen() {
                       <View style={styles.tIcon}><Icon name={CAT_ICON[t.category] ?? 'alert'} size={17} color={palette.blue} /></View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.tSubject} numberOfLines={2}>{t.subject}</Text>
-                        <Text style={type.small}>#{t.id} · {CATEGORIES.find((c) => c.v === t.category)?.short ?? 'Other'} · {prio} · {when(t.created_at)}</Text>
+                        <Text style={type.small}>#{t.id} · {CATS.find((c) => c.v === t.category)?.short ?? 'Other'} · {prio} · {when(t.created_at)}</Text>
                         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                           {t.new_reply ? <View style={[styles.pill, { backgroundColor: palette.blue }]}><Text style={[styles.pillText, { color: '#fff' }]}>New reply</Text></View> : null}
                           <View style={[styles.pill, { backgroundColor: tone.bg }]}><Text style={[styles.pillText, { color: tone.fg }]}>{st.label}</Text></View>
@@ -368,17 +385,17 @@ export default function HelpScreen() {
 
         {shownTab === 'faq' ? (
           <View style={styles.card} testID="faq">
-            <Text style={styles.h2}>Common questions</Text>
+            <Text style={styles.h2}>{teacher ? 'Questions teachers ask' : 'Common questions'}</Text>
             <Text style={type.small}>Search, or tap a question to see the answer.</Text>
             <View style={styles.search}>
               <Icon name="search" size={18} color={palette.inkMuted} />
-              <TextInput value={q} onChangeText={setQ} placeholder="Search questions, e.g. streak, password, parent" placeholderTextColor={palette.inkFaint} style={styles.searchInput} autoCorrect={false} accessibilityLabel="Search the questions" />
+              <TextInput value={q} onChangeText={setQ} placeholder={teacher ? 'Search the questions, e.g. payout, camera, review' : 'Search questions, e.g. streak, password, parent'} placeholderTextColor={palette.inkFaint} style={styles.searchInput} autoCorrect={false} accessibilityLabel="Search the questions" />
             </View>
             {q.trim() ? <Text style={type.small} accessibilityLiveRegion="polite">{hits!.length ? `${hits!.length} ${hits!.length === 1 ? 'answer' : 'answers'} found` : 'No answers found'}</Text> : null}
             {hits && !hits.length ? (
               <Empty icon="search" title="No answer found" text="Try other words, or ask the team. We’ll put what you searched for in the subject." action="Contact us" onAction={() => { setSubject(q.trim().slice(0, 150)); setTab('new'); }} />
             ) : (
-              TOPICS.map((tp) => {
+              TOPICS_.map((tp) => {
                 const items = list.map((f, i) => ({ f, i })).filter(({ f, i }) => f[0] === tp.key && (!hits || hits.includes(i)));
                 if (!items.length) return null;
                 return (
@@ -409,7 +426,7 @@ export default function HelpScreen() {
             <Text style={type.small}>We answer here and in your notification bell, usually within one working day.</Text>
             {formNote ? <View style={styles.bad}><Text style={[type.small, { color: '#B4382F' }]}>{formNote}</Text></View> : null}
             <Text style={styles.label}>Subject</Text>
-            <TextInput value={subject} onChangeText={(v) => { setSubject(v); setErrs((e) => ({ ...e, subject: '' })); }} maxLength={150} placeholder="e.g. My M-Pesa payment hasn’t been confirmed" placeholderTextColor={palette.inkFaint} style={[styles.input, errs.subject ? styles.inputBad : null]} accessibilityLabel="Subject" />
+            <TextInput value={subject} onChangeText={(v) => { setSubject(v); setErrs((e) => ({ ...e, subject: '' })); }} maxLength={150} placeholder={teacher ? 'e.g. Learners can’t hear me in my live class' : 'e.g. My M-Pesa payment hasn’t been confirmed'} placeholderTextColor={palette.inkFaint} style={[styles.input, errs.subject ? styles.inputBad : null]} accessibilityLabel="Subject" />
             {errs.subject ? <Text style={styles.err}>{errs.subject}</Text> : null}
             {suggest.length ? (
               <View style={styles.suggest}>
@@ -420,14 +437,20 @@ export default function HelpScreen() {
               </View>
             ) : null}
             <Text style={styles.label}>What is it about?</Text>
-            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityLabel={`What is it about? ${CATEGORIES.find((c) => c.v === category)?.l ?? 'Choose a topic'}`} style={[styles.input, styles.select, errs.category ? styles.inputBad : null]}>
-              <Text style={[styles.selectText, !category && { color: palette.inkFaint }]}>{CATEGORIES.find((c) => c.v === category)?.l ?? 'Choose a topic'}</Text>
+            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityLabel={`What is it about? ${CATS.find((c) => c.v === category)?.l ?? 'Choose a topic'}`} style={[styles.input, styles.select, errs.category ? styles.inputBad : null]}>
+              <Text style={[styles.selectText, !category && { color: palette.inkFaint }]}>{CATS.find((c) => c.v === category)?.l ?? 'Choose a topic'}</Text>
               <Icon name="chevronRight" size={14} color={palette.inkFaint} />
             </Pressable>
             {errs.category ? <Text style={styles.err}>{errs.category}</Text> : null}
+            {teacher && category === 'safety' ? (
+              <View style={styles.safety} accessibilityRole="alert">
+                <Icon name="alert" size={15} color={palette.danger} />
+                <Text style={[type.small, { flex: 1, color: palette.ink }]}>If a child is in danger now, call your local emergency number first. In a live class, delete the message or pause the chat, then send this ticket.</Text>
+              </View>
+            ) : null}
             <Text style={styles.label}>How urgent is it?</Text>
             <View style={styles.prios} accessibilityRole="radiogroup">
-              {PRIORITIES.map((p) => {
+              {PRIOS.map((p) => {
                 const on = priority === p.v;
                 return (
                   <Pressable
@@ -454,7 +477,7 @@ export default function HelpScreen() {
               onChangeText={(v) => { setMessage(v); setErrs((e) => ({ ...e, message: '' })); }}
               maxLength={5000}
               multiline
-              placeholder={category === 'content' ? 'Who or what was it (name, page or message), what happened, and when? We keep reports private.' : 'Which page were you on, what did you press, what happened instead, and when? Copy any error message you saw.'}
+              placeholder={teacher ? 'What were you trying to do, what happened instead, and when? For a resource or live class, give its title.' : category === 'content' ? 'Who or what was it (name, page or message), what happened, and when? We keep reports private.' : 'Which page were you on, what did you press, what happened instead, and when? Copy any error message you saw.'}
               placeholderTextColor={palette.inkFaint}
               style={[styles.input, { minHeight: 130 }, errs.message ? styles.inputBad : null]}
               accessibilityLabel="Tell us what happened"
@@ -479,7 +502,7 @@ export default function HelpScreen() {
       </ScrollView>
 
       <Sheet visible={sheet} onClose={() => setSheet(false)} title="What is it about?">
-        {CATEGORIES.map((c) => (
+        {CATS.map((c) => (
           <ChoiceRow key={c.v} title={c.l} selected={category === c.v} onPress={() => { chooseCategory(c.v); setSheet(false); }} />
         ))}
       </Sheet>
@@ -532,6 +555,7 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
+  safety: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: palette.dangerSoft, marginTop: 8 },
   hero: { backgroundColor: palette.mint, borderRadius: 26, padding: 20, marginTop: 4 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },

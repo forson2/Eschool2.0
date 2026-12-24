@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { nairobiDateKey } from '@/lib/learner';
 import {
   addDays,
   blankEvent,
+  eventBody,
   dayNum,
   formFrom,
   lengthText,
@@ -36,9 +37,14 @@ import { useSession } from '@/lib/session';
 
 type Tab = 'calendar' | 'goals';
 
-/** Schedule: your week (or month) with everything on it, events you add, marked days, plans, and your goals. */
+/**
+ * Schedule: your week (or month) with everything on it, events you add, marked days, plans, and your goals.
+ * A teacher's (the old /teacher-schedule): their own event types, a subject, grade and link on an event, sharing it with
+ * the learners they teach, and "Did these happen?"; teachers have no study plans or goals.
+ */
 export default function ScheduleScreen() {
-  const { api } = useSession();
+  const { api, user } = useSession();
+  const teacher = user?.role === 'teacher';
   const insets = useSafeAreaInsets();
   const today = nairobiDateKey();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -64,9 +70,9 @@ export default function ScheduleScreen() {
   const to = addDays(monthStart, 45);
 
   const fetchAll = useCallback(async () => {
-    const [s, g] = await Promise.all([loadSchedule(api, from, to), api.old<Goals>('/api/learner/goals').catch(() => null)]);
+    const [s, g] = await Promise.all([loadSchedule(api, from, to), teacher ? null : api.old<Goals>('/api/learner/goals').catch(() => null)]);
     return { s, g };
-  }, [api, from, to]);
+  }, [api, from, to, teacher]);
 
   useEffect(() => {
     let alive = true;
@@ -144,7 +150,7 @@ export default function ScheduleScreen() {
             onPress={() => {
               tap('light');
               if (tab === 'goals') setGoalOpen(true);
-              else setForm({ edit: null, v: blankEvent(picked < today ? today : picked) });
+              else setForm({ edit: null, v: blankEvent(picked < today ? today : picked, teacher) });
             }}
             accessibilityRole="button"
             accessibilityLabel={tab === 'goals' ? 'Set a goal' : 'Add an event'}
@@ -172,27 +178,30 @@ export default function ScheduleScreen() {
             />
           }
         >
-          <Segmented<Tab>
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'calendar', label: 'Calendar' },
-              { value: 'goals', label: `Goals${goals?.goals.filter((g) => g.status === 'active').length ? ` · ${goals.goals.filter((g) => g.status === 'active').length}` : ''}` },
-            ]}
-          />
+          {teacher ? null : (
+            <Segmented<Tab>
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'calendar', label: 'Calendar' },
+                { value: 'goals', label: `Goals${goals?.goals.filter((g) => g.status === 'active').length ? ` · ${goals.goals.filter((g) => g.status === 'active').length}` : ''}` },
+              ]}
+            />
+          )}
 
           {tab === 'calendar' ? (
             <Animated.View entering={FadeIn.duration(200)}>
+              {teacher ? <Needs items={data.items} today={today} onOpen={setOpen} onStatus={setStatus} /> : null}
               {/* study plans */}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 14 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+              {teacher ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 14 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
                 <Pill label="Everything" selected={plan === 'all'} onPress={() => setPlan('all')} />
-                {data.plans.map((p) => (
+                {(data.plans ?? []).map((p) => (
                   <Pill key={p.id} label={p.name} selected={plan === p.id} onPress={() => setPlan(plan === p.id ? 'all' : p.id)} />
                 ))}
                 <Pressable onPress={() => setPlanOpen(true)} accessibilityRole="button" accessibilityLabel="New study plan" style={({ pressed }) => [styles.newPlan, pressed && { opacity: 0.7 }]}>
                   <Text style={styles.newPlanText}>+ Plan</Text>
                 </Pressable>
-              </ScrollView>
+              </ScrollView>}
 
               <Calendar
                 view={view}
@@ -245,9 +254,9 @@ export default function ScheduleScreen() {
               ) : (
                 <View style={styles.empty}>
                   <Icon name="calendar" size={26} color={palette.inkFaint} />
-                  <Text style={styles.emptyText}>{picked < today ? 'Nothing was planned on this day.' : 'Nothing planned yet. Add a study session, a class or an exam.'}</Text>
+                  <Text style={styles.emptyText}>{picked < today ? 'Nothing was planned on this day.' : teacher ? 'Nothing planned yet. Add a class, a meeting or marking time.' : 'Nothing planned yet. Add a study session, a class or an exam.'}</Text>
                   {picked >= today ? (
-                    <Pressable onPress={() => setForm({ edit: null, v: blankEvent(picked) })} accessibilityRole="button" style={styles.primarySmall}>
+                    <Pressable onPress={() => setForm({ edit: null, v: blankEvent(picked, teacher) })} accessibilityRole="button" style={styles.primarySmall}>
                       <Text style={styles.primarySmallText}>Add an event</Text>
                     </Pressable>
                   ) : null}
@@ -273,6 +282,13 @@ export default function ScheduleScreen() {
             {open.repeat && open.repeat !== 'none' ? <Text style={styles.meta}>Repeats {REPEATS.find((r) => r[0] === open.repeat)?.[1].toLowerCase()} until {open.repeat_until}</Text> : null}
             {open.location ? <Text style={styles.meta}>Where: {open.location}</Text> : null}
             {open.teacher ? <Text style={styles.meta}>Teacher: {open.teacher}</Text> : null}
+            {teacher && (open.subject || open.grade) ? <Text style={styles.meta}>{[open.subject, open.grade].filter(Boolean).join(' · ')}</Text> : null}
+            {open.link ? <Text style={[styles.meta, { color: palette.blue }]} onPress={() => /^https?:\/\//i.test(open.link ?? '') && void Linking.openURL(open.link!)} numberOfLines={1}>{open.link}</Text> : null}
+            {teacher && open.type === 'event' ? (
+              <Text style={styles.meta}>
+                Shared with: {(open.shared_with ?? []).length ? `${open.shared_with!.map((id) => data?.learners?.find((l) => l.id === id)?.name ?? 'A former learner').join(', ')} and their parents` : 'Only you'}
+              </Text>
+            ) : null}
             {open.notes ? <Text style={[type.body, { fontSize: 14.5 }]}>{open.notes}</Text> : null}
             {open.type === 'event' ? (
               <>
@@ -308,6 +324,7 @@ export default function ScheduleScreen() {
         state={form}
         plans={data?.plans ?? []}
         kinds={data?.kinds ?? {}}
+        teacher={teacher ? { subjects: data?.subjects ?? [], learners: data?.learners ?? [] } : null}
         today={today}
         onClose={() => setForm(null)}
         onSaved={(m, day) => {
@@ -433,6 +450,36 @@ function Calendar({ view, setView, picked, setPicked, today, byDay, marksOn }: {
   );
 }
 
+/** "Did these happen?": your own events of the last two weeks that are over and not marked done or missed. */
+function Needs({ items, today, onOpen, onStatus }: { items: Item[]; today: string; onOpen: (it: Item) => void; onStatus: (it: Item, s: 'done' | 'missed') => void }) {
+  const [now] = useState(() => Date.now());
+  const list = items
+    .filter((x) => x.type === 'event' && !x.status && x.day >= addDays(today, -14) && new Date(x.start).getTime() + x.minutes * 60000 <= now)
+    .sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+  if (!list.length) return null;
+  return (
+    <View style={styles.needs} testID="needs">
+      <Text style={styles.needsTitle}>Did these happen? <Text style={styles.meta}>{list.length}</Text></Text>
+      {list.slice(0, 6).map((x) => (
+        <View key={`${x.id}-${x.day}`} style={styles.needRow}>
+          <View style={[styles.needBar, { backgroundColor: x.color }]} />
+          <Pressable onPress={() => onOpen(x)} accessibilityRole="button" style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.needName} numberOfLines={1}>{x.title}</Text>
+            <Text style={styles.meta}>{longDay(x.day, today)} · {x.time}</Text>
+          </Pressable>
+          <Pressable onPress={() => onStatus(x, 'done')} accessibilityRole="button" accessibilityLabel={`Mark ${x.title} done`} hitSlop={6} style={[styles.needBtn, { backgroundColor: palette.tealSoft }]}>
+            <Icon name="check" size={16} color={palette.teal} stroke={2.4} />
+          </Pressable>
+          <Pressable onPress={() => onStatus(x, 'missed')} accessibilityRole="button" accessibilityLabel={`Mark ${x.title} missed`} hitSlop={6} style={[styles.needBtn, { backgroundColor: palette.dangerSoft }]}>
+            <Icon name="x" size={16} color={palette.danger} stroke={2.4} />
+          </Pressable>
+        </View>
+      ))}
+      {list.length > 6 ? <Text style={styles.meta}>+ {list.length - 6} more on the calendar.</Text> : null}
+    </View>
+  );
+}
+
 function EventCard({ it, onPress }: { it: Item; onPress: () => void }) {
   const done = it.status === 'done';
   const missed = it.status === 'missed';
@@ -481,8 +528,9 @@ function StatusBtn({ label, icon, on, color, onPress }: { label: string; icon: '
 const MINUTES = [15, 30, 45, 60, 90, 120];
 const TIMES = ['06:00', '08:00', '10:00', '14:00', '16:00', '18:00', '19:30', '21:00'];
 
-function EventSheet({ state, plans, kinds, today, onClose, onSaved, onDeleteAll }: {
+function EventSheet({ state, plans, kinds, teacher, today, onClose, onSaved, onDeleteAll }: {
   state: { edit: Item | null; v: EventForm } | null; plans: { id: number; name: string }[]; kinds: Record<string, { label: string; color: string }>;
+  teacher: { subjects: string[]; learners: { id: number; name: string }[] } | null;
   today: string; onClose: () => void; onSaved: (msg: string, day: string) => void; onDeleteAll: (it: Item) => void;
 }) {
   const { api } = useSession();
@@ -503,10 +551,14 @@ function EventSheet({ state, plans, kinds, today, onClose, onSaved, onDeleteAll 
     setBusy(true);
     setErrors({});
     try {
-      const body = { ...v, repeat_until: v.repeat === 'none' ? '' : v.repeat_until };
+      if (teacher && v.link.trim() && !/^https?:\/\//i.test(v.link.trim())) {
+        setErrors({ link: 'Paste a full link starting with https://' });
+        return;
+      }
+      const body = eventBody(v, !!teacher);
       if (state.edit) await api.old(`/api/teacher/events/${state.edit.id}`, { method: 'PATCH', body });
       else await api.old('/api/teacher/events', { method: 'POST', body });
-      onSaved(state.edit ? 'Event saved' : 'Added to your schedule', v.day);
+      onSaved(`${state.edit ? 'Event saved' : 'Added to your schedule'}${teacher && v.share_with.length ? '. The learners you shared it with and their parents have been told.' : ''}`, v.day);
     } catch (e) {
       const errs = e instanceof ApiError ? ((e.body as { errors?: Record<string, string> } | null)?.errors ?? {}) : {};
       setErrors(Object.keys(errs).length ? errs : { title: e instanceof Error ? e.message : 'Please try again.' });
@@ -555,7 +607,40 @@ function EventSheet({ state, plans, kinds, today, onClose, onSaved, onDeleteAll 
         {v.repeat !== 'none' ? (
           <FormField label="Last day it repeats" value={v.repeat_until} onChangeText={(t) => set('repeat_until', t.replace(/[^\d-]/g, '').slice(0, 10))} placeholder="YYYY-MM-DD" error={errors.repeat_until} />
         ) : null}
-        <FormField label="Where (optional)" value={v.location} onChangeText={(t) => set('location', t)} placeholder="e.g. Library, Room 4" max={80} />
+        <FormField label="Where (optional)" value={v.location} onChangeText={(t) => set('location', t)} placeholder={teacher ? 'e.g. Room 12, Lab 2, Staffroom' : 'e.g. Library, Room 4'} max={80} />
+        {teacher ? (
+          <>
+            <FormField label="Online link (optional)" value={v.link} onChangeText={(t) => set('link', t)} placeholder="https://" autoCapitalize="none" keyboardType="url" max={300} error={errors.link} />
+            <Text style={kit.fieldLabel}>Subject</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hPills}>
+              <Pill label="None" selected={!v.subject} onPress={() => set('subject', '')} />
+              {[...new Set([...teacher.subjects, ...(v.subject ? [v.subject] : [])])].map((x) => (
+                <Pill key={x} label={x} selected={v.subject === x} onPress={() => set('subject', x)} />
+              ))}
+            </ScrollView>
+            <Text style={kit.fieldLabel}>Grade</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hPills}>
+              <Pill label="None" selected={!v.grade} onPress={() => set('grade', '')} />
+              {Array.from({ length: 11 }, (_, i) => `Grade ${i + 1}`).map((g) => (
+                <Pill key={g} label={g} selected={v.grade === g} onPress={() => set('grade', g)} />
+              ))}
+            </ScrollView>
+            <Text style={kit.fieldLabel}>Share with learners</Text>
+            {teacher.learners.length || v.share_with.length ? (
+              <>
+                <View style={styles.pills}>
+                  {[...teacher.learners, ...v.share_with.filter((id) => !teacher.learners.some((l) => l.id === id)).map((id) => ({ id, name: 'A former learner' }))].map((l) => {
+                    const on = v.share_with.includes(l.id);
+                    return <Pill key={l.id} label={l.name} selected={on} onPress={() => set('share_with', on ? v.share_with.filter((x) => x !== l.id) : [...v.share_with, l.id])} />;
+                  })}
+                </View>
+                <Text style={[type.small, { marginBottom: 14 }]}>The learners you pick and their parents get a notification and see it on their timetable: the title, time, place, link and notes. Leave all unticked to keep it to yourself.</Text>
+              </>
+            ) : (
+              <Text style={[type.small, { marginTop: 6, marginBottom: 14 }]}>Once you teach a learner privately, you can put an event on their schedule and their parent’s timetable from here.</Text>
+            )}
+          </>
+        ) : null}
         <FormField label="Notes (optional)" value={v.notes} onChangeText={(t) => set('notes', t)} multiline max={1000} />
         {plans.length ? (
           <>
@@ -855,6 +940,13 @@ const styles = StyleSheet.create({
   primarySmall: { paddingHorizontal: 16, height: 40, borderRadius: radii.pill, backgroundColor: palette.blue, justifyContent: 'center' },
   primarySmallText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },
+  hPills: { gap: 8, paddingTop: 8, paddingBottom: 14 },
+  needs: { marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: palette.butter, gap: 10 },
+  needsTitle: { fontFamily: font.textBold, fontSize: 15, color: '#6B4A0B' },
+  needRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  needBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
+  needName: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
+  needBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 34, height: 34, borderRadius: 17 },
   swatchOn: { borderWidth: 3, borderColor: palette.surface, boxShadow: `0px 0px 0px 2px ${palette.ink}` },
   goal: { padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },

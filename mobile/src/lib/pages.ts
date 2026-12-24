@@ -43,7 +43,28 @@ export const PARENT_SIDEBAR: Page[] = [
   { key: 'parent-support', label: 'Help & Support', icon: 'message', to: '/parent/support', web: '/parent-support' },
 ];
 
-/** The sidebar for an account's role (the Menu lists it). */
-export const sidebarFor = (role?: string | null) => (role === 'parent' ? PARENT_SIDEBAR : SIDEBAR);
+/** A teacher's sidebar on the old website, in its order. */
+export const TEACHER_SIDEBAR: Page[] = [
+  { key: 'dashboard', label: 'Dashboard', icon: 'family', to: '/', web: '/teacher-dashboard' },
+  { key: 'teacher-rankings', label: 'Rankings', icon: 'trophy', to: '/teacher/rankings', web: '/teacher-rankings',
+    blurb: 'Where you rank among Eschool teachers, your Legends and how to climb.' },
+  { key: 'teacher-profile', label: 'Profile', icon: 'user', to: '/teacher/profile', web: '/teacher-profile',
+    blurb: 'Your public teacher profile: badges, rankings and reviews, as families see them.' },
+  { key: 'teacher-requests', label: 'Lesson requests', icon: 'mail', to: '/requests', web: '/teacher-parent' },
+  { key: 'teacher-schedule', label: 'Schedule', icon: 'calendar', to: '/schedule', web: '/teacher-schedule',
+    blurb: 'Your classes, lessons and events, shared with your learners.' },
+  { key: 'teacher-live', label: 'Create Live', icon: 'video', to: '/teacher/live', web: '/teacher-live',
+    blurb: 'Plan a live class and teach it from the studio, with chat and raised hands.' },
+  { key: 'messages', label: 'Messages', icon: 'message', to: '/messages', web: '/teacher-messages' },
+  { key: 'teacher-progress', label: 'Progress', icon: 'chart', to: '/teacher/progress', web: '/teacher-progress',
+    blurb: 'How your learners are doing, and your own teaching over time.' },
+  { key: 'teacher-settings', label: 'Settings', icon: 'cog', to: '/teacher/settings', web: '/teacher-settings',
+    blurb: 'Your account, teaching profile, fee, earnings and payouts.' },
+  { key: 'teacher-support', label: 'Help & Support', icon: 'message', to: '/help', web: '/teacher-support',
+    blurb: 'Find a quick answer, or send a message to the Eschool team.' },
+];
 
-export const pageByKey = (key: string) => [...SIDEBAR, ...OTHER, ...PARENT_SIDEBAR].find((p) => p.key === key);
+/** The sidebar for an account's role (the Menu lists it). */
+export const sidebarFor = (role?: string | null) => (role === 'parent' ? PARENT_SIDEBAR : role === 'teacher' ? TEACHER_SIDEBAR : SIDEBAR);
+
+export const pageByKey = (key: string) => [...SIDEBAR, ...OTHER, ...PARENT_SIDEBAR, ...TEACHER_SIDEBAR].find((p) => p.key === key);

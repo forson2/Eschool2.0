@@ -112,3 +112,55 @@ export function when(iso?: string | null) {
   if (days < 7) return `${days} days ago`;
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
 }
+
+
+// ---------------------------------------------------------------- a teacher's (templates/Teacher/teacher-support.html)
+
+export const TEACHER_TOPICS = [
+  { key: 'uploads', title: 'Uploads & resources' },
+  { key: 'live', title: 'Live classes' },
+  { key: 'tutoring', title: 'Private teaching' },
+  { key: 'profile', title: 'Profile & reviews' },
+  { key: 'schedule', title: 'Schedule & messages' },
+  { key: 'account', title: 'Your account' },
+] as const;
+/** The old teacher questions, word for word. A link to "@page" opens that part of the app (see lib/pages). */
+export const TEACHER_FAQ: [string, string, string][] = [
+  ["uploads", "Which files can I upload, and how big?", "Documents (PDF, Word, PowerPoint, Excel, text), pictures, videos (MP4, MOV, WEBM and more), audio (MP3, WAV, M4A) and ZIP files, up to 2 GB each. You can add several files at once on Upload; each one gets its own title."],
+  ["uploads", "My upload is slow or stuck.", "Large videos take time on slow connections. Keep the Upload page open until the bar reaches 100%; you can press **Stop** on one file without losing the others. If it stops at the same point every time, try a Wi-Fi connection or compress the video, then send us a ticket with the file type and size."],
+  ["uploads", "Who can see what I upload?", "**Public** resources show on your profile and in Resources for every learner, parent and teacher. **Only me** resources can only be opened by you. Change it any time under Resources > My uploads with the Public / Private button."],
+  ["live", "How do I start a live class?", "On [Live classes](@teacher-live), fill in the title, subject and grade, choose **Now** or a time, and save. Press **Open studio**, allow your camera and microphone, check the list, then press **Go live**. Learners watch inside Eschool on their Live page; no outside link is needed."],
+  ["live", "The studio says it can't use my camera or microphone.", "Your browser has blocked them. Press the camera or lock icon in the address bar, allow camera and microphone for Eschool, then reload the studio. Close other apps that use the camera (Zoom, Meet, WhatsApp calls). On a phone, use Chrome or Safari, not an in-app browser."],
+  ["live", "Are my live classes recorded?", "Yes. From the moment you press **Go live**, Eschool records what you show and say (your camera or shared screen, and your voice). Learners' cameras and voices are never recorded. Only Eschool admins can watch recordings, to settle complaints fairly, and they are deleted after 90 days. You'll see a red **REC** badge in the studio while it records."],
+  ["live", "I closed the studio by mistake. What happens to my class?", "Open it again from [Live classes](@teacher-live) with **Back to studio**, and learners reconnect. If you don't come back, the class ends on its own after 15 minutes. A class whose time passed without going live moves to **Past** as “Not taught”; you can still press **Teach it now** or **Plan again**."],
+  ["tutoring", "Where do I see requests from parents?", "In [Lesson requests](@teacher-requests). Each request shows the child, subject, times that suit them, goals and the parent's message. Accept with your fee per session, or decline with a short reason; the parent is told straight away."],
+  ["tutoring", "How do I get paid for private lessons?", "The family pays Eschool for a pack of lessons. Eschool holds the money until each lesson happens, then pays you once a month, on pay day, for the lessons of the month before, minus Eschool's share. You get a notification with the amount and the transaction code. Make sure Eschool has your **payout number**; if it doesn't, send a ticket under \"Private teaching, payouts and missed lessons\"."],
+  ["tutoring", "What happens when a lesson is missed?", "If the learner didn't come and you waited, Eschool checks it and you are still paid. If you missed it, the family gets that lesson's money back. If you and the family agreed to move it, it goes back to be booked again and nothing is lost. Write what happened in the lesson notes: Eschool reads them, and the parent's note, before deciding."],
+  ["tutoring", "A payout is missing or the amount looks wrong.", "Open [your profile](@teacher-profile) to check your lessons, then send a ticket with the month and the lessons you think are missing. Lessons still being checked are paid on the next pay day once they are decided."],
+  ["profile", "How do I make my profile stand out?", "Add a one-line headline, the subjects and grades you teach, your qualifications and years of experience on [your profile](@teacher-profile). Profiles that are filled in, with public resources, are chosen far more often by parents."],
+  ["profile", "How do badges and rankings work?", "You earn badges by teaching on Eschool: lessons taught, holding lessons as booked, good reviews, live classes and helpful resources. Each badge goes from Bronze up to Diamond, and badges once earned are kept. Your place among teachers is on the **Rankings** tab of [your profile](@teacher-profile)."],
+  ["profile", "Can I change my profile picture?", "No. Profile pictures can't be changed on Eschool, so your initials are shown. Your name, headline, subjects and qualifications are what parents look at."],
+  ["profile", "Can I remove a bad review?", "You can't delete reviews, but you can reply once to each one on your profile. A calm, helpful reply reads well to parents. If a review is abusive, false or about someone else, send us a ticket and we'll look at it."],
+  ["schedule", "How do I plan my week?", "On [Schedule](@teacher-schedule), press **New event** to add classes, private lessons, meetings and marking time. Repeat them weekly, mark them done, and see your live classes alongside. Press **Add to calendar app** to export everything as an .ics file."],
+  ["schedule", "How do I message a parent or learner?", "Open [Messages](/messages), search for the person by name and write. Use the filter chips to see only learners or parents, and save quick replies for things you say often. Some learners only accept messages from people they follow; their parents can always be reached."],
+  ["account", "How do I change my password?", "Go to [Settings > Sign-in & security](/settings/security) and press **Change password**. Your other devices are signed out; this one stays signed in."],
+  ["account", "How do I close my teacher account?", "Send us a ticket under \"My account and sign-in\". We'll confirm the request with you, explain what happens to your resources, reviews and private learners, and close it for you."],
+];
+export const TEACHER_CATEGORIES = [
+  { v: 'uploads', l: 'Uploads and resources', short: 'Uploads' },
+  { v: 'live', l: 'Live classes and the studio', short: 'Live classes' },
+  { v: 'tutoring', l: 'Private teaching, payouts and missed lessons', short: 'Private teaching' },
+  { v: 'profile', l: 'My profile and reviews', short: 'Profile' },
+  { v: 'schedule', l: 'Schedule and messages', short: 'Schedule' },
+  { v: 'safety', l: 'A learner or safety concern', short: 'Safety' },
+  { v: 'account', l: 'My account and sign-in', short: 'Account' },
+  { v: 'technical', l: 'Something isn’t working', short: 'Not working' },
+  { v: 'feature', l: 'An idea or request', short: 'Idea' },
+  { v: 'other', l: 'Something else', short: 'Other' },
+];
+export const TEACHER_PRIORITIES = [
+  { v: 'low', l: 'Low', d: 'A question, no rush', c: '#1F8A6A', bg: '#E3F6EE' },
+  { v: 'medium', l: 'Normal', d: 'Something isn’t right', c: '#2F6FC2', bg: '#E6F3FF' },
+  { v: 'high', l: 'High', d: 'Stopping me teaching', c: '#9A6A10', bg: '#FFF6DA' },
+  { v: 'urgent', l: 'Urgent', d: 'Safety, a live class now, or money', c: '#C4362D', bg: '#FDEDEB' },
+];

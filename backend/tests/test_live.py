@@ -82,3 +82,36 @@ def test_live_class_from_list_to_rating(client, register):
     assert s["info"]["state"] == "ended" and s["my_rating"] == {"stars": 4, "comment": "Clear"} and s["can_rate"]
     assert client.post(f"/api/live/{cid}/leave", headers=h).json()["success"]
     assert client.delete(f"/api/live-classes/{cid}/reminder", headers=h).json()["reminded"] is False
+
+
+def test_teacher_records_a_live_class(client, register, tmp_path, monkeypatch):
+    """The teacher app's studio sends the recording in pieces while the class is live."""
+    from app.legacy import oldapp
+    monkeypatch.setattr(oldapp, "RECORDINGS_DIR", str(tmp_path))
+    t = register(email="rec-teacher@example.com", role="teacher").json()
+    th = auth_header(t)
+    start = (datetime.now(timezone.utc) + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cid = client.post("/api/live-classes", json={"title": "Halves", "subject": "math", "grade": "Grade 6", "description": "",
+                                                 "topics": [], "duration": 30, "start": start}, headers=th).json()["live_class"]["id"]
+    url = f"/api/live/{cid}/recording"
+    webm = {**th, "Content-Type": "video/webm"}
+    assert client.post(url + "?seq=0", content=b"x" * 10, headers=webm).status_code == 409          # not live yet
+
+    assert client.post(f"/api/live/{cid}/start", headers=th).status_code == 428                    # the teacher agrees first
+    client.post("/api/recording/consent", headers=th)
+    assert client.post(f"/api/live/{cid}/start", headers=th).json()["success"]
+
+    assert client.post(url + "?seq=0", content=b"x", headers={**th, "Content-Type": "text/plain"}).status_code == 415
+    first = client.post(url + "?seq=0", content=b"a" * 100, headers=webm).json()
+    rid = first["rid"]
+    assert client.post(url + f"?seq=1&rid={rid}", content=b"b" * 50, headers=webm).json()["success"]
+    client.post(url + f"?seq=1&rid={rid}", content=b"b" * 50, headers=webm)                         # a resent piece is ignored
+    assert client.post(url + f"?seq=2&rid={rid}&final=1", content=b"c" * 25, headers=webm).json()["success"]
+
+    with engine.begin() as c:
+        row = c.execute(text("SELECT bytes, chunks, status, file_name FROM session_recordings WHERE id = :i"), {"i": rid}).one()
+    assert (row.bytes, row.chunks, row.status) == (175, 3, "done")
+    assert (tmp_path / row.file_name).stat().st_size == 175
+
+    learner = register(email="rec-learner@example.com").json()                                     # only the teacher may send it
+    assert client.post(url + "?seq=0", content=b"x", headers={**auth_header(learner), "Content-Type": "video/webm"}).status_code in (403, 404)

@@ -18,6 +18,22 @@ const PARENT_VIS: [Privacy['profile_visibility'], string, string][] = [
   ['teachers', 'Teachers', 'Teachers, plus your own children.'],
   ['private', 'Only my children', 'Nobody else can open your profile.'],
 ];
+/** A teacher's choices, as on the old teacher Settings page. */
+const TEACHER_VIS: [Privacy['profile_visibility'], string, string][] = [
+  ['everyone', 'Everyone', 'Learners, parents and teachers. Recommended.'],
+  ['teachers', 'Teachers only', "Other teachers. Learners and parents can't open it."],
+  ['private', 'Only me', 'Nobody else can open your profile.'],
+];
+const TEACHER_VIS_SAVED: Record<string, string> = {
+  everyone: 'Learners, parents and teachers can see your profile.',
+  teachers: "Only other teachers can see your profile. Parents can't find you to hire you.",
+  private: 'Your profile is hidden from everyone else.',
+};
+const TEACHER_MSG: [Privacy['messages_from'], string, string][] = [
+  ['everyone', 'Everyone', 'Learners, parents and teachers.'],
+  ['following', 'People I follow', 'Plus teachers.'],
+  ['teachers', 'Teachers only', 'Plus people you messaged first.'],
+];
 const PARENT_MSG: [Privacy['messages_from'], string, string][] = [
   ['everyone', 'Everyone', 'Anyone on Eschool.'],
   ['following', 'People I follow', 'Plus teachers and your children.'],
@@ -51,7 +67,22 @@ export default function PrivacySettings() {
   };
 
   const isPrivate = pv?.profile_visibility === 'private';
-  const parent = (q.data?.role ?? user?.role) === 'parent';
+  const role = q.data?.role ?? user?.role;
+  const teacher = role === 'teacher';
+  const parent = role === 'parent' || teacher;   // grown-ups' choices (the teacher's wording below)
+  const copy = teacher
+    ? {
+        lead: "These choices are checked on Eschool's servers and save straight away. Learners in your live classes still see your name while the class runs.",
+        vis: TEACHER_VIS, visFoot: 'Your profile is where parents decide to hire you and learners find your resources.',
+        msg: TEACHER_MSG, msgFoot: 'Other teachers can always message you, and anyone you messaged first can reply.',
+        search: 'Learners and parents can find you by name to follow you or ask about lessons.',
+      }
+    : {
+        lead: "These choices are checked on Eschool's servers and save straight away. Your own children can always see and message you.",
+        vis: PARENT_VIS, visFoot: 'Your linked children can always open it.',
+        msg: PARENT_MSG, msgFoot: 'Teachers and your own children can always reach you.',
+        search: 'Teachers can find you by name to message you about your child.',
+      };
   const exportRow = (
               <NavRow
                 testID="export"
@@ -83,17 +114,17 @@ export default function PrivacySettings() {
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
         ) : parent ? (
           <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
-            <Text style={styles.lead}>These choices are checked on Eschool&apos;s servers and save straight away. Your own children can always see and message you.</Text>
-            <Group title="Who can see your profile" footer="Your linked children can always open it.">
-              {PARENT_VIS.map(([k, label, desc]) => (
-                <ChoiceRow key={k} title={label} desc={desc} selected={pv.profile_visibility === k} onPress={() => change({ profile_visibility: k }, 'Saved.')} />
+            <Text style={styles.lead}>{copy.lead}</Text>
+            <Group title="Who can see your profile" footer={copy.visFoot}>
+              {copy.vis.map(([k, label, desc]) => (
+                <ChoiceRow key={k} title={label} desc={desc} selected={pv.profile_visibility === k} onPress={() => change({ profile_visibility: k }, teacher ? TEACHER_VIS_SAVED[k] : 'Saved.')} />
               ))}
             </Group>
-            <Group title="Who can message and call you" footer="Teachers and your own children can always reach you.">
-              {PARENT_MSG.map(([k, label, desc]) => (
+            <Group title="Who can message and call you" footer={copy.msgFoot}>
+              {copy.msg.map(([k, label, desc]) => (
                 <ChoiceRow key={k} title={label} desc={desc} selected={pv.messages_from === k} onPress={() => change({ messages_from: k }, 'Saved.')} />
               ))}
-              <ToggleRow title="Show me in people search" desc="Teachers can find you by name to message you about your child." value={pv.searchable} onChange={(on) => change({ searchable: on }, 'Saved.')} />
+              <ToggleRow title="Show me in people search" desc={copy.search} value={pv.searchable} onChange={(on) => change({ searchable: on }, 'Saved.')} />
             </Group>
             <Group title="Your data" footer="What Eschool keeps about you, and a copy you can take with you.">
               {exportRow}

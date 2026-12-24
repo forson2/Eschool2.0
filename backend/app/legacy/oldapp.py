@@ -1547,6 +1547,37 @@ def tutoring_teacher_count():
         conn.close()
 
 
+@app.route('/api/tutoring/<int:tid>/teacher-end', methods=['POST'])
+def tutoring_teacher_end(tid):
+    """Teacher stops teaching a family: {"reason": "..."}. Booked lessons are cancelled;
+    sessions paid for but not taught are left for Eschool support to refund."""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    reason = str((request.get_json(silent=True) or {}).get('reason') or '').strip()[:300]
+    if len(reason) < 5:
+        return jsonify({'success': False, 'message': 'Tell the parent why, in a sentence.'}), 400
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        r = _own_tutoring(conn, tid, 'teacher')
+        if not r or r['status'] not in ('accepted', 'active'):
+            return jsonify({'success': False, 'message': 'These lessons are already closed.'}), 404
+        now = _iso(_utc_now())
+        conn.execute("UPDATE tutoring SET status = 'ended', ended_at = ?, teacher_note = ? WHERE id = ?", (now, reason, tid))
+        conn.execute("UPDATE tutoring_sessions SET status = 'cancelled', updated_at = ? WHERE tutoring_id = ? AND status = 'scheduled'", (now, tid))
+        info = _tutoring_json(conn, conn.execute(TUTORING_SELECT + ' WHERE t.id = ?', (tid,)).fetchone(), with_detail=False)
+        left = info['sessions_left']
+        create_notification(conn, r['parent_id'], 'Teacher ended lessons',
+                            f"{_full_name(r['t_first'], r['t_last'], 'The teacher')} ended {r['subject']} lessons for "
+                            f"{_full_name(r['s_first'], r['s_last'], 'your child')}. Reason: {reason}"
+                            + (f" You have {left} paid session{'s' if left != 1 else ''} not taught; contact Help & Support for a refund." if left else ''),
+                            icon='fa-circle-xmark', color='red', category='tutoring')
+        conn.commit()
+        return jsonify({'success': True, 'unused_sessions': left})
+    finally:
+        conn.close()
+
+
 @app.route('/teacher-settings')
 def jsettings():
     """Settings for teacher accounts: profile, teaching, notifications, security,
@@ -11059,6 +11090,15 @@ RECORD_LIVE_CLASSES = True
 RECORDING_KEEP_DAYS = 90
 
 
+RECORDINGS_DIR = 'recordings'                 # not under static/: never served directly
+
+
+RECORDING_MAX_CHUNK = 16 * 1024 * 1024        # one uploaded piece
+
+
+RECORDING_MAX_BYTES = 3 * 1024 * 1024 * 1024  # one class
+
+
 ATTEND_GAP_SECS = 60                          # no check-in for this long = they left, a new row starts if they come back
 
 
@@ -11129,6 +11169,32 @@ def _att_close(conn, cid, uid=None, reason='left'):
     elif conn.execute('SELECT 1 FROM live_attendance WHERE class_id = ? AND user_id = ? AND left_at IS NULL', (cid, uid)).fetchone():
         conn.execute('UPDATE live_attendance SET left_at = ? WHERE class_id = ? AND user_id = ? AND left_at IS NULL', (now, cid, uid))
         _live_event(conn, cid, uid, 'left', reason)
+
+
+def _rec_path(name):
+    return os.path.join(RECORDINGS_DIR, name)
+
+
+def _rec_tidy(path):
+    # Browser recordings don't store their length, so some players can't seek. If ffmpeg
+    # is installed on the server, copy the file once (no re-encoding) to add it.
+    import shutil, subprocess
+    ff = shutil.which('ffmpeg')
+    if not ff or not os.path.isfile(path):
+        return
+    tmp = path + '.tidy' + os.path.splitext(path)[1]
+    try:
+        subprocess.run([ff, '-y', '-loglevel', 'error', '-i', path, '-c', 'copy', tmp], timeout=600, check=True)
+        if os.path.getsize(tmp) > 0:
+            os.replace(tmp, path)
+    except Exception as e:
+        print(f'recording tidy skipped: {e}')
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
 
 def _has_consent(conn, uid):
@@ -17844,6 +17910,63 @@ def api_recording_consent():
         conn.close()
 
 
+@app.route('/api/live/<int:cid>/recording', methods=['POST'])
+def api_live_recording_chunk(cid):
+    """Body: one piece of the recording (video/webm or video/mp4). ?rid= the recording it belongs to
+    (missing on the first piece), ?seq= its number (0, 1, 2...; a resent piece is ignored),
+    ?final=1 on the last one."""
+    if not RECORD_LIVE_CLASSES:
+        return jsonify({'success': False, 'message': 'Recording is off.'}), 410
+    conn = _live_db()
+    try:
+        lc, err = _live_guard(conn, cid, teacher=True)
+        if err:
+            return err
+        ended = _parse_any(lc['ended_at'])
+        late_ok = (lc['state'] or '') == 'ended' and request.args.get('rid') and ended and (_live_now() - ended).total_seconds() <= 120
+        if (lc['state'] or '') != 'live' and not late_ok:      # the last piece may arrive just after the class ends
+            return jsonify({'success': False, 'message': 'The class is not live.'}), 409
+        mime = (request.mimetype or '').lower()
+        if mime not in ('video/webm', 'video/mp4', 'audio/webm'):
+            return jsonify({'success': False, 'message': 'Unsupported recording type.'}), 415
+        if (request.content_length or 0) > RECORDING_MAX_CHUNK:
+            return jsonify({'success': False, 'message': 'Piece too large.'}), 413
+        try:
+            seq = int(request.args.get('seq', '0'))
+            rid = int(request.args.get('rid') or 0)
+        except ValueError:
+            return jsonify({'success': False, 'message': 'Bad piece number.'}), 400
+        data = request.get_data(cache=False)
+        os.makedirs(RECORDINGS_DIR, exist_ok=True)
+        now = _iso(_live_now())
+        if rid:
+            rec = conn.execute("SELECT id, file_name, bytes, last_seq FROM session_recordings WHERE id = ? AND kind = 'live' AND ref_id = ?",
+                               (rid, cid)).fetchone()
+            if not rec:
+                return jsonify({'success': False, 'message': 'Recording not found.'}), 404
+        else:
+            name = f'live_{cid}_{uuid.uuid4().hex}.' + ('mp4' if mime == 'video/mp4' else 'webm')
+            cur = conn.execute('''INSERT INTO session_recordings (kind, ref_id, teacher_id, file_name, mime, started_at, ended_at, status)
+                                  VALUES ('live', ?, ?, ?, ?, ?, ?, 'recording')''', (cid, lc['teacher_id'], name, mime, now, now))
+            rec = (cur.lastrowid, name, 0, -1)
+            _live_event(conn, cid, lc['teacher_id'], 'rec_start')
+        if seq > rec[3] and data:
+            if rec[2] + len(data) > RECORDING_MAX_BYTES:
+                return jsonify({'success': False, 'message': 'This recording reached its size limit.', 'rid': rec[0], 'full': True}), 413
+            with open(_rec_path(rec[1]), 'ab') as f:
+                f.write(data)
+            conn.execute('''UPDATE session_recordings SET bytes = bytes + ?, chunks = chunks + 1, last_seq = ?, ended_at = ?,
+                            status = ? WHERE id = ?''', (len(data), seq, now, 'done' if request.args.get('final') else 'recording', rec[0]))
+        elif request.args.get('final'):
+            conn.execute("UPDATE session_recordings SET status = 'done', ended_at = ? WHERE id = ?", (now, rec[0]))
+        conn.commit()
+        if request.args.get('final'):
+            threading.Thread(target=_rec_tidy, args=(_rec_path(rec[1]),), daemon=True).start()
+        return jsonify({'success': True, 'rid': rec[0]})
+    finally:
+        conn.close()
+
+
 _SUPPORT_SPLIT = re.compile(r'\n*--- (Added|Support replied) ([^()\n]*?) \(Nairobi time\) ---\n')
 
 
@@ -20395,4 +20518,4 @@ def api_career_test_done():
         conn.close()
 
 # the endpoints FastAPI serves (other routes above are only here because the code uses them)
-PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_config', 'api_call_get', 'api_call_incoming', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_rate', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']
+PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_config', 'api_call_get', 'api_call_incoming', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_rate', 'api_live_recording_chunk', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teacher_end', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']

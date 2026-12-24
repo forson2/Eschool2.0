@@ -12,13 +12,15 @@ export type Item = {
   start: string; minutes: number; day: string; time?: string;
   location?: string; link?: string; notes?: string; subject?: string; teacher?: string;
   repeat?: 'none' | 'daily' | 'weekdays' | 'weekly'; repeat_until?: string; first_day?: string;
-  status?: string; plan_id?: number | null; priority?: string;
+  status?: string; plan_id?: number | null; priority?: string; grade?: string; shared_with?: number[];
 };
 export type Mark = { id: number | string; day: string; label: string; color: string; yearly?: boolean; goal?: boolean };
 export type Plan = { id: number; name: string; color: string };
 export type Schedule = {
-  today: string; from: string; to: string; items: Item[]; marks: Mark[]; plans: Plan[];
-  plan_colors: string[]; kinds: Record<string, { label: string; color: string }>; mark_colors: string[];
+  today: string; from: string; to: string; items: Item[]; marks: Mark[]; plans?: Plan[];
+  plan_colors?: string[]; kinds: Record<string, { label: string; color: string }>; mark_colors: string[];
+  /** a teacher's: the subjects to pick from, and the learners they teach privately (an event can be shared with them) */
+  subjects?: string[]; learners?: { id: number; name: string }[];
 };
 
 export type Goal = {
@@ -63,9 +65,23 @@ export function loadSchedule(api: EschoolApi, from: string, to: string) {
   return api.old<Schedule>(`/api/teacher/schedule?from=${from}&to=${to}`);
 }
 
-export type EventForm = { title: string; kind: string; day: string; start_time: string; minutes: number; repeat: Item['repeat']; repeat_until: string; location: string; notes: string; plan_id: number | null };
-export const blankEvent = (day: string): EventForm => ({ title: '', kind: 'study', day, start_time: '16:00', minutes: 60, repeat: 'none', repeat_until: addDays(day, 28), location: '', notes: '', plan_id: null });
+export type EventForm = {
+  title: string; kind: string; day: string; start_time: string; minutes: number; repeat: Item['repeat']; repeat_until: string; location: string; notes: string; plan_id: number | null;
+  /** a teacher's event also has these (the old teacher Schedule page) */
+  subject: string; grade: string; link: string; share_with: number[];
+};
+export const blankEvent = (day: string, teacher = false): EventForm => ({
+  title: '', kind: teacher ? 'class' : 'study', day, start_time: '16:00', minutes: 60, repeat: 'none', repeat_until: addDays(day, 28), location: '', notes: '', plan_id: null,
+  subject: '', grade: '', link: '', share_with: [],
+});
 export const formFrom = (it: Item): EventForm => ({
   title: it.title, kind: it.kind || 'study', day: it.first_day || it.day, start_time: it.time || '16:00', minutes: it.minutes || 60,
   repeat: it.repeat || 'none', repeat_until: it.repeat_until || addDays(it.first_day || it.day, 28), location: it.location || '', notes: it.notes || '', plan_id: it.plan_id ?? null,
+  subject: it.subject || '', grade: it.grade || '', link: it.link || '', share_with: it.shared_with ?? [],
 });
+/** What an event form sends: a learner's event has no subject, grade, link or sharing. */
+export const eventBody = (v: EventForm, teacher: boolean) => {
+  const { subject, grade, link, share_with, ...base } = v;
+  const body = { ...base, repeat_until: v.repeat === 'none' ? '' : v.repeat_until };
+  return teacher ? { ...body, plan_id: null, subject, grade, link: link.trim(), share_with } : body;
+};

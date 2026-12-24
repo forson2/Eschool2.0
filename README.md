@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 92 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 93 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -121,6 +121,10 @@ python e2e/test_mobile_parent_more.py             # parents: settings, privacy, 
 python e2e/parity/teacher_pages.py                # every teacher page, old vs new (PHONE=1 for phone)
 python e2e/parity/teacher_api.py                  # every address the teacher pages read, old vs new
 python e2e/test_web_teacher.py                    # the teacher website: every page, a to-do, accepting a parent's lesson request
+python e2e/test_mobile_teacher.py                 # the app for teachers: dashboard, a task, accept/decline, book a lesson, notes, payments, stop teaching
+python e2e/test_mobile_teacher_more.py            # teachers: schedule (shared class, did these happen), help (safety ticket), settings (lessons, M-Pesa, privacy, policies)
+python e2e/test_mobile_teacher_profile.py         # teachers: rankings (rank, legends, badges, leaderboard), profile (edit About, answer a review)
+python e2e/test_mobile_teacher_live.py            # teachers: progress, plan a live class, go live (fake camera), a learner watches, chat, hands, recording, end
 ```
 
 ## Moving users from the old app
@@ -469,6 +473,83 @@ actions; everything else goes to the same old endpoints (`/api/parent/...`).
   and a new ticket about a child or a payment.
 - Teacher pictures (`/teacher-dp/<id>.svg`) are ported too, so they show on the website and in the app.
 
+### App: the teacher side (part 1)
+
+A teacher's tabs are Dashboard, Lesson requests (with the number waiting for an answer, the old sidebar's badge),
+Messages and Menu; Menu lists the old teacher sidebar in its order (parts not in the app yet say Soon and open a
+page that points to the website).
+- **Dashboard** (`components/teacher/TeacherHome.tsx`, from `/api/teacher/dashboard`): the old dashboard's sections in
+  its order: the greeting and what's left today, Create live class / Schedule / Messages, the four number cards with
+  their 30-day lines, Your week (with the week before and after, and Next up), To do (Eschool's jobs: answer a request,
+  book paid lessons, add lesson notes, unread messages; and your own tasks with a date), Eschool score, My learners,
+  Recent activity, Earnings (six months) and Ratings.
+- **Lesson requests** (`app/(app)/(tabs)/requests.tsx`, the old /teacher-parent page): taking new learners on or off,
+  the numbers, and Requests (accept with a fee and lesson length, decline with a reason, ask the parent), My learners
+  (book a paid lesson, message the parent or the child, stop teaching), Lessons (needs a report, coming up, past;
+  record a lesson, cancel one) and Payments.
+- The forms are shared (`components/teacher/sheets.tsx`). As the old server decides, a lesson is marked taught by the
+  Eschool call itself, not by the teacher: recording a lesson saves the notes and the app shows the server's message
+  saying so (the old page said "Saved. The parent has your report." either way).
+- "Stop teaching" (`/api/tutoring/<id>/teacher-end`) was missing from the port and is ported now.
+
+### App: the teacher side (part 2)
+
+- **Schedule** is the learner's Schedule screen, set up for teachers as the old /teacher-schedule page is: the teacher's
+  event types (class, practical, exam, assignment due, marking, meeting, office hours, personal, study), a subject,
+  grade and online link on an event, sharing it with the learners you teach (they and their parents are told and see it
+  on their timetable), and "Did these happen?" for your own events of the last two weeks. Teachers have no study plans
+  or goals, so those parts don't show.
+- **Help & Support** is the learner's Help screen with the old teacher questions word for word, the teacher topics and
+  urgency, and the safety note. One answer pointed to "Settings > Teaching" for parents' requests; the old site moved
+  them to Lesson requests, so the answer points there.
+- **Settings** (`app/(app)/teacher/settings.tsx`): your account and the old "Profile complete", Personal details,
+  Private lessons (`teacher/teaching.tsx`: requests and learners, taking new learners, fee, where you're based, when
+  you're available, the teaching profile as families see it, what they can and can't see), Earnings
+  (`teacher/earnings.tsx`: this month, waiting to be sent, pay day and Eschool's share, Stripe where Eschool has it,
+  your M-Pesa number, pay history), Notifications, Privacy & data (the teacher's wording), Sign-in & security and the
+  teacher policies word for word (`data/teacherPolicies.json`). The old page's Appearance is the website's look; the
+  app has its own.
+- The old Settings page offered a lesson length and "how you teach", but the server keeps every lesson online on
+  Eschool and 60 minutes long, so those choices were never saved. The app says so instead; a different length can
+  still be set when accepting a request.
+
+### App: the teacher side (part 3)
+
+- **Rankings** (`app/(app)/teacher/rankings.tsx`, the old /teacher-rankings): your Eschool score and place, your level
+  and what the next one needs, how your score is made, the Teacher Legends (their emblems, from /teacher-legend/<key>.svg,
+  locked until earned, with each requirement), your badges and their five tiers, the leaderboard (search, by subject,
+  sorted by rank, learners, lessons, parent reviews, time on Eschool or badges) and how ranking works.
+- **Profile** (`app/(app)/teacher/profile.tsx`, the old /teacher-profile as you see it): the header (counts, level, rank,
+  headline, subjects), and the tabs Overview (level and rank, the numbers, badges, profile strength, About, private
+  lessons, latest reviews), Badges (the Legends, your picture, badges earned and still to earn), Rankings (overall and by
+  subject) and Reviews (the summary, sorting, and answering, editing or removing your answer to each review).
+- Editing About (headline, about you, subjects, grades, fee, qualifications, taking new learners) sends the whole
+  teaching profile. The old page's editor left out where you're based and when you're available, so saving there
+  wiped them; the app keeps them.
+- The badge pieces are shared (`components/teacher/badges.tsx`).
+
+### App: the teacher side (part 4)
+
+- **Progress** (`app/(app)/teacher/progress.tsx`, the old /teacher-progress): 7 days to all time; earnings, lessons,
+  hours and new requests over time against the period before; highlights; the learners you teach; when you teach;
+  who pays you; learners by grade; live classes; reviews; payments; and saving it all as a CSV file.
+- **Create Live** (`app/(app)/teacher/live.tsx`, the old /teacher-live): go live now, plan a class (title, subject,
+  grade, now or a date and time, length, description, topics), your upcoming and past classes, teach a planned
+  class now, plan one again, delete one.
+- **The studio** (`app/(app)/teacher/studio/[id].tsx`): your camera and microphone, with checks before you go live
+  (camera, microphone, the sound bar, connection), mic, camera and flip camera, the time live, who is watching and how
+  well, the class chat (pause it, remove a message), raised hands (lower them) and End class with a summary. It sends
+  your camera to each learner directly (WebRTC) using the same connection messages as the old studio, so learners on
+  the website and in the app see it.
+- The camera runs in a small web page inside the app (`components/live/studioHtml.ts`). That page asks the server
+  from the address `https://eschool.local`, so the API allows that one extra address (`backend/app/main.py`).
+- **Recording**: the server records every live class, and asks the teacher to agree when they press Go live. The
+  old teacher studio never asked or sent the recording (only the admin studio did), so going live failed there; the
+  app asks with the admin studio's words and sends the recording in 10-second pieces the same way. The pieces are
+  kept in the `recordings` Docker volume, never in the website's files.
+- Sharing your screen isn't possible from a phone app, so the studio doesn't offer it (it says so in "How a live
+  class works"). "Copy watch link" is left out because the app doesn't know your website's address.
+
 ## Things that work differently on purpose
 
 - Signed out, the old `/progres` page opened with no name and no data. The new site asks you to sign in first.
@@ -494,7 +575,8 @@ was never created, so two accounts could share one email. The new site refuses i
    public layout, home page, sign-in, sign-up and welcome pages moved over unchanged
 2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard and
    every learner page on the website and in the app, the parent and teacher pages on the website, and in the app
-   the whole parent side; still to do: the teacher side of the app, and admin
+   the whole parent side and the whole teacher side (dashboard, lesson requests, schedule, progress, live classes and
+   the studio, rankings, profile, settings and help); still to do: admin
 3. ◐ **Profile and settings**: ✅ settings page on the website and Settings in the app (details, privacy, password
    and email, devices, parent access); still to do: forgot or reset password by email, Google sign-in
 4. ◐ **Messages and notifications**: ✅ direct messages, files, block, mute and report on the website and in the app,

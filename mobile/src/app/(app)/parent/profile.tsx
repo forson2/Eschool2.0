@@ -14,9 +14,10 @@ const LOCATION = ['country', 'city', 'address', 'timezone'] as const;
 const GENDERS: [string, string][] = [['', 'Prefer not to say'], ['female', 'Female'], ['male', 'Male'], ['other', 'Other']];
 const TIMEZONES = ['Africa/Nairobi', 'Africa/Kampala', 'Africa/Dar_es_Salaam', 'Africa/Kigali', 'Africa/Addis_Ababa', 'Africa/Lagos', 'Africa/Accra', 'Africa/Johannesburg', 'Europe/London', 'America/New_York', 'America/Toronto', 'Asia/Kolkata', 'Australia/Sydney'];
 
-/** A parent's personal details and location, as on the old parent Settings page. */
+/** A parent's (or a teacher's) personal details and location, as on the old parent and teacher Settings pages. */
 export default function ParentProfile() {
-  const { api, reloadUser } = useSession();
+  const { api, reloadUser, user } = useSession();
+  const teacher = user?.role === 'teacher';
   const toast = useToast();
   const [saved, setSaved] = useState<D | null>(null);
   const [v, setV] = useState<D | null>(null);
@@ -82,7 +83,7 @@ export default function ParentProfile() {
           error ? <Text style={styles.err}>{error}</Text> : <ActivityIndicator color={palette.blue} style={{ marginTop: 30 }} />
         ) : (
           <>
-            <Group title="Personal details" footer="Your name is shown to your children's teachers and on goals you set.">
+            <Group title="Personal details" footer={teacher ? 'Your name is shown on your profile, your resources, your live classes and in messages.' : "Your name is shown to your children's teachers and on goals you set."}>
               <View style={{ padding: 14 }}>
                 <FormField label="First name" value={v.firstname} onChangeText={(t) => set('firstname', t)} autoComplete="given-name" maxLength={50} error={errors.firstname} />
                 <FormField label="Last name" value={v.lastname} onChangeText={(t) => set('lastname', t)} autoComplete="family-name" maxLength={50} error={errors.lastname} />
@@ -92,7 +93,7 @@ export default function ParentProfile() {
                 <View style={styles.pills}>
                   {GENDERS.map(([k, l]) => <Pill key={k || 'none'} label={l} selected={v.gender === k} onPress={() => set('gender', k)} />)}
                 </View>
-                <FormField label="About you (optional)" value={v.bio} onChangeText={(t) => set('bio', t)} multiline max={300} maxLength={300} placeholder="e.g. Mum of two. Happy to hear from my children's teachers any time." error={errors.bio} hint="Shown on your profile." />
+                <FormField label="About you (optional)" value={v.bio} onChangeText={(t) => set('bio', t)} multiline max={300} maxLength={300} placeholder={teacher ? 'e.g. Mathematics teacher at a secondary school in Nakuru. I love making hard topics simple.' : "e.g. Mum of two. Happy to hear from my children's teachers any time."} error={errors.bio} hint="Shown on your profile." />
               </View>
             </Group>
             <Group title="Location & time zone" footer="Used for dates and times in your notifications and lesson bookings.">

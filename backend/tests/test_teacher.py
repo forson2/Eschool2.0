@@ -81,3 +81,27 @@ def test_reviews_need_a_lesson(client, register):
     pic = client.get("/teacher-legend/unbreakable.svg?locked=1")
     assert pic.status_code == 200 and pic.headers["content-type"].startswith("image/svg+xml")
     assert client.get("/teacher-legend/nobody.svg").status_code == 404
+
+
+def test_answer_and_stop_teaching(client, register):
+    """Lesson requests from the teacher's side: decline one, accept another with a fee, then stop teaching that family."""
+    t = register(email="t.req@example.com", role="teacher").json()
+    th = auth_header(t)
+    kid = register(email="t.req.kid@example.com", country="KE").json()
+    h = auth_header(kid)
+    ask = {"teacher_id": t["user"]["id"], "child_id": kid["user"]["id"], "subject": "Mathematics", "sessions_per_week": 1,
+           "preferred_times": "Saturdays", "goals": "Fractions", "message": "Hi"}
+    assert client.post("/api/tutoring", json=ask, headers=h).json()["success"]
+    first = client.get("/api/tutoring/teacher", headers=th).json()["engagements"][0]
+    assert client.get("/api/tutoring/teacher/count", headers=th).json()["pending"] == 1
+    assert client.post(f"/api/tutoring/{first['id']}/respond", json={"action": "decline", "note": "My Saturdays are full."}, headers=th).json()["success"]
+    assert client.get("/api/tutoring", headers=h).json()["engagements"][0]["status"] == "declined"
+
+    assert client.post("/api/tutoring", json={**ask, "subject": "Science"}, headers=h).json()["success"]
+    eng = next(e for e in client.get("/api/tutoring/teacher", headers=th).json()["engagements"] if e["status"] == "pending")
+    assert client.post(f"/api/tutoring/{eng['id']}/respond", json={"action": "accept", "rate": 800, "session_minutes": 45, "note": ""}, headers=th).json()["success"]
+    short = client.post(f"/api/tutoring/{eng['id']}/teacher-end", json={"reason": "no"}, headers=th)
+    assert short.status_code == 400 and short.json()["message"] == "Tell the parent why, in a sentence."
+    done = client.post(f"/api/tutoring/{eng['id']}/teacher-end", json={"reason": "I have moved to a full-time job."}, headers=th).json()
+    assert done["success"]
+    assert next(e for e in client.get("/api/tutoring/teacher", headers=th).json()["engagements"] if e["id"] == eng["id"])["status"] == "ended"

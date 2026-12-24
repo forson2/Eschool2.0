@@ -5,18 +5,23 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { tap } from '@/components/auth/Buttons';
 import { Surface } from '@/components/home/parts';
 import { SettingsPage } from '@/components/settings/kit';
-import POLICIES from '@/data/parentPolicies.json';
+import PARENT from '@/data/parentPolicies.json';
+import TEACHER from '@/data/teacherPolicies.json';
+import { useSession } from '@/lib/session';
 import { font, palette, radii, type } from '@/constants/theme';
 
-/** Policies: the privacy policy and the terms of service, word for word from the old parent Settings page. */
+/** Policies: the privacy policy and the terms of service, word for word from the old parent (or teacher) Settings page. */
 export default function Policies() {
+  const { user } = useSession();
+  const teacher = user?.role === 'teacher';
+  const POLICIES = teacher ? TEACHER : PARENT;
   const [doc, setDoc] = useState<'privacy' | 'terms'>('privacy');
   const blocks = POLICIES[doc] as [string, string][];
   return (
     <>
       <StatusBar style="dark" />
       <SettingsPage title="Policies">
-        <Text style={styles.lead}>The rules for using Eschool, and how your family&apos;s data is handled.</Text>
+        <Text style={styles.lead}>{teacher ? 'The rules for teaching on Eschool, and how your data and your learners’ data are handled.' : 'The rules for using Eschool, and how your family’s data is handled.'}</Text>
         <View style={styles.tabs} accessibilityRole="tablist">
           {([['privacy', 'Privacy policy'], ['terms', 'Terms of service']] as const).map(([k, l]) => (
             <Pressable key={k} onPress={() => { tap('select'); setDoc(k); }} accessibilityRole="tab" accessibilityState={{ selected: doc === k }} aria-selected={doc === k} style={[styles.tab, doc === k && styles.tabOn]}>

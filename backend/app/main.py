@@ -20,7 +20,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    # https://eschool.local is the app's live studio page (it runs inside the app and sends the recording of a
+    # live class straight to /api/live/<id>/recording with the teacher's token); no website lives there
+    allow_origins=[*settings.cors_origin_list, "https://eschool.local"],
     allow_credentials=False,  # tokens go in the Authorization header, not cookies
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Eschool-Context"],

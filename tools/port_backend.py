@@ -101,7 +101,7 @@ PORTED = [
     "update_resource", "delete_resource", "notify_followers_of_resources", "upload_file", "delete_live_class",
     "tutoring_for_teacher", "tutoring_teacher_count", "tutoring_update_session", "tutor_profile_api",
     "api_user_ratings", "api_post_user_rating", "api_reply_to_rating", "api_teacher_badges_one",
-    "api_teacher_overview", "api_learner_profile", "teacher_legend_image", "api_call_get",
+    "api_teacher_overview", "api_learner_profile", "teacher_legend_image", "api_call_get", "tutoring_teacher_end", "api_live_recording_chunk",
     # a teacher's picture (their newest Legend, or the numbered Eschool Educator emblem)
     "teacher_dp_image",
     # the old app's shared template values (pages the backend renders for real: templates/Parent)

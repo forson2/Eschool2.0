@@ -28,3 +28,4 @@ mobile/android/
 *.db
 *.sqlite
 uploads/
+recordings/

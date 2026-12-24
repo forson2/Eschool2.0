@@ -9,17 +9,19 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', messages: 'message', menu: 'list' };
+const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', messages: 'message', menu: 'list' };
 /** Each role's tabs: the first items of its old sidebar, Messages, and Menu for the rest. */
 export const TABS: Record<string, string[]> = {
   student: ['index', 'courses', 'progress', 'messages', 'menu'],
   parent: ['index', 'children', 'goals', 'messages', 'menu'],
+  teacher: ['index', 'requests', 'messages', 'menu'],
 };
 
 /**
  * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
  * and Menu (everything else; it shows parent requests waiting for an answer). Parents: Dashboard, Children, Goals
- * (with rewards waiting to be given), Messages and Menu. A soft pill slides to the open tab. Hidden while the welcome
+ * (with rewards waiting to be given), Messages and Menu. Teachers: Dashboard, Lesson requests (with the number waiting
+ * for an answer, the old sidebar's badge), Messages and Menu. A soft pill slides to the open tab. Hidden while the welcome
  * steps show, and for accounts whose screens aren't in the app yet.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
@@ -54,6 +56,11 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         api.old<{ goals?: { status: string }[] }>('/api/parent/goals')
           .then((r) => alive && setRewards((r?.goals ?? []).filter((g) => g.status === 'achieved').length))
           .catch(() => {});
+      } else if (role === 'teacher') {
+        // lesson requests waiting for an answer (the old sidebar's badge)
+        api.old<{ pending?: number }>('/api/tutoring/teacher/count')
+          .then((r) => alive && setWaiting(Number(r?.pending) || 0))
+          .catch(() => {});
       }
       api.old<{ unread: number }[]>('/messages/conversations')
         .then((c) => alive && setUnreadChats(Array.isArray(c) ? c.reduce((s, x) => s + (Number(x.unread) || 0), 0) : 0))
@@ -78,8 +85,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       {routes.map((route, i) => {
         const focused = at === i;
         const label = descriptors[route.key].options.title ?? route.name;
-        const badge = route.name === 'menu' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
-        const badgeWord = route.name === 'messages' ? 'unread' : route.name === 'goals' ? 'rewards to give' : 'waiting';
+        const badge = route.name === 'menu' ? (role === 'student' ? waiting : 0) : route.name === 'requests' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
+        const badgeWord = route.name === 'messages' ? 'unread' : route.name === 'goals' ? 'rewards to give' : route.name === 'requests' ? 'new' : 'waiting';
         return (
           <Pressable
             key={route.key}

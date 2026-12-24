@@ -41,6 +41,14 @@ export default function AppLayout() {
       <Stack.Screen name="parent/profile" />
       <Stack.Screen name="parent/family" />
       <Stack.Screen name="parent/policies" />
+      <Stack.Screen name="teacher/settings" />
+      <Stack.Screen name="teacher/teaching" />
+      <Stack.Screen name="teacher/earnings" />
+      <Stack.Screen name="teacher/rankings" />
+      <Stack.Screen name="teacher/profile" />
+      <Stack.Screen name="teacher/progress" />
+      <Stack.Screen name="teacher/live" />
+      <Stack.Screen name="teacher/studio/[id]" />
         {/* Settings and the pages inside it */}
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/profile" />

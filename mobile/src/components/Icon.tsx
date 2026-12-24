@@ -104,7 +104,7 @@ const P: Record<IconName, React.ReactNode> = {
 };
 
 const FA: Record<string, IconName> = {
-  'fa-cubes': 'cubes', 'fa-user-plus': 'userPlus', 'fa-user-group': 'users', 'fa-users': 'users', 'fa-bullseye': 'target',
+  'fa-rotate': 'refresh', 'fa-cubes': 'cubes', 'fa-user-plus': 'userPlus', 'fa-user-group': 'users', 'fa-users': 'users', 'fa-bullseye': 'target',
   'fa-briefcase': 'briefcase', 'fa-people-roof': 'family', 'fa-key': 'key', 'fa-phone': 'phone', 'fa-phone-slash': 'phone',
   'fa-trophy': 'trophy', 'fa-star': 'star', 'fa-check': 'check', 'fa-circle-check': 'check', 'fa-fire': 'flame',
   'fa-bullhorn': 'megaphone', 'fa-comment': 'message', 'fa-comments': 'message', 'fa-envelope': 'message',

@@ -39,6 +39,8 @@ services:
     volumes:
       # files people send in messages: kept when the backend is rebuilt
       - uploads:/app/app/legacy/uploads
+      # recordings of live classes (only Eschool admins can watch them; deleted after 90 days)
+      - recordings:/app/recordings
     depends_on:
       db:
         condition: service_healthy
@@ -65,3 +67,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  recordings:
