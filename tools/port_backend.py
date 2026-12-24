@@ -92,6 +92,18 @@ PORTED = [
     "api_parent_goals", "api_parent_goal_suggestions", "api_parent_goal_create", "api_parent_goal_edit", "api_parent_goal_cancel", "api_parent_goal_reward",
     "parent_find_students", "parent_links_api", "parent_links_lookup", "parent_link_resend", "parent_link_delete",
     "parent_send_link_code", "parent_send_email_request", "parent_email_request_status",
+    # Part 18: the teacher area (pages; dashboard, to-dos, analytics, rankings, payouts; resources and uploads;
+    # lesson requests and sessions; ratings and replies; a teacher's and a learner's public profile; legends)
+    "teacher_dashboard", "upload", "jmessage", "jresourses", "teacher_rankings_page", "teacher_parent_page",
+    "teacher_tutoring_page", "jsettings", "jsupport", "jschedule", "jlive", "jprofile", "live_studio_page",
+    "teacher_progress_page", "api_teacher_dashboard", "api_teacher_todos", "api_teacher_todo", "teacher_analytics",
+    "api_teacher_rankings", "teacher_payout_info", "teacher_stripe_connect", "teacher_stripe_dashboard",
+    "update_resource", "delete_resource", "notify_followers_of_resources", "upload_file", "delete_live_class",
+    "tutoring_for_teacher", "tutoring_teacher_count", "tutoring_update_session", "tutor_profile_api",
+    "api_user_ratings", "api_post_user_rating", "api_reply_to_rating", "api_teacher_badges_one",
+    "api_teacher_overview", "api_learner_profile", "teacher_legend_image", "api_call_get",
+    # a teacher's picture (their newest Legend, or the numbered Eschool Educator emblem)
+    "teacher_dp_image",
     # the old app's shared template values (pages the backend renders for real: templates/Parent)
     "_currency_context", "inject_user",
     # Part 10: career growth

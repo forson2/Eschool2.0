@@ -1,0 +1,1280 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+{#
+    TEACHER PAGE - Settings  (templates/Teacher/teacher-settings.html)
+    Route: /teacher-settings  (passes `stats`: followers, resources, reviews, rating, requests)
+    APIs used (all real, no pop-ups; every message is shown on the page):
+      GET/POST /api/profile/details        name, phone, bio, location, time zone
+      GET/POST /api/tutor-profile          private lesson details, taking new learners
+      GET      /api/tutoring/teacher       requests from parents and private learners
+      POST     /api/tutoring/<id>/respond  accept (with fee) or decline a request
+      GET/POST /api/notification-prefs     teacher categories
+      POST     /notifications/read-all, /notifications/clear-read
+      GET/POST /api/settings               sign-in alerts, automatic sign-out
+      POST     /api/account/change-password, /api/account/logout-all
+      GET/POST /api/privacy, GET /api/privacy/export
+    There is no "close account" section on this page.
+#}
+<style>
+/* ======================================================================
+   TEACHER SETTINGS
+   Scoped to .ps. Own light and dark colours (data-no-theme); the main
+   colour follows Settings > Appearance through --primary-color. No pop-ups.
+   ====================================================================== */
+.ps {
+    --ps-accent: var(--primary-color, #4361ee);
+    --ps-accent-2: var(--secondary-color, #3a0ca3);
+    --ps-accent-dark: var(--primary-dark, #2a44c7);
+    --ps-accent-soft: color-mix(in srgb, var(--ps-accent) 11%, transparent);
+    --ps-accent-line: color-mix(in srgb, var(--ps-accent) 35%, transparent);
+    --ps-accent-text: var(--ps-accent);
+    --ps-surface: #ffffff; --ps-surface-2: #f8fafc; --ps-hover: #f1f5f9;
+    --ps-border: #e5e7eb; --ps-track: #e8edf3; --ps-input: #ffffff;
+    --ps-text: #0f172a; --ps-text-2: #475569; --ps-text-3: #64748b;
+    --ps-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 14px rgba(15, 23, 42, .06);
+    --ps-ok: #059669;   --ps-ok-soft: #ecfdf5;
+    --ps-warn: #b45309; --ps-warn-soft: #fffbeb;
+    --ps-bad: #dc2626;  --ps-bad-soft: #fef2f2;
+    --ps-radius: 16px;
+    max-width: 1360px; margin: 0 auto; padding: 6px 0 40px;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ps-text);
+}
+body.dark-mode .ps {
+    --ps-accent-soft: color-mix(in srgb, var(--ps-accent) 20%, transparent);
+    --ps-accent-line: color-mix(in srgb, var(--ps-accent) 45%, transparent);
+    --ps-accent-text: color-mix(in srgb, var(--ps-accent) 55%, #ffffff);
+    --ps-surface: #111827; --ps-surface-2: #0f172a; --ps-hover: #1e293b;
+    --ps-border: #263244; --ps-track: #263244; --ps-input: #0f172a;
+    --ps-text: #e5e7eb; --ps-text-2: #cbd5e1; --ps-text-3: #94a3b8;
+    --ps-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .25);
+    --ps-ok: #34d399;   --ps-ok-soft: rgba(16, 185, 129, .14);
+    --ps-warn: #fbbf24; --ps-warn-soft: rgba(245, 158, 11, .14);
+    --ps-bad: #f87171;  --ps-bad-soft: rgba(239, 68, 68, .14);
+}
+.ps *, .ps *::before, .ps *::after { box-sizing: border-box; }
+.ps h1, .ps h2, .ps h3, .ps h4, .ps p, .ps ul { margin: 0; }
+.ps button, .ps input, .ps select, .ps textarea { font-family: inherit; }
+.ps :focus-visible { outline: 3px solid var(--ps-accent-line); outline-offset: 2px; }
+.ps [hidden] { display: none !important; }
+
+/* hero */
+.ps-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 24px 26px; margin-bottom: 16px;
+    border-radius: var(--ps-radius); color: #fff; background: linear-gradient(135deg, var(--ps-accent), var(--ps-accent-2)); box-shadow: var(--ps-shadow); }
+.ps-hero::after { content: ""; position: absolute; right: -70px; top: -90px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+.ps-hero-av { position: relative; z-index: 1; width: 78px; height: 78px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .2); border: 3px solid rgba(255, 255, 255, .45); font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 1.6rem; color: #fff; }
+.ps-hero-av img { width: 100%; height: 100%; object-fit: cover; }
+.ps-hero-text { flex: 1; min-width: 220px; position: relative; z-index: 1; }
+.ps-hero h1 { font-family: 'Poppins', sans-serif; font-size: 1.55rem; font-weight: 700; color: #fff; }
+.ps-hero-meta { display: flex; gap: 6px 16px; flex-wrap: wrap; margin-top: 6px; font-size: .88rem; opacity: .94; }
+.ps-hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.ps-complete { position: relative; z-index: 1; min-width: 220px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); }
+.ps-complete-top { display: flex; justify-content: space-between; font-size: .8rem; font-weight: 600; }
+.ps-complete-bar { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .25); overflow: hidden; margin: 7px 0 6px; }
+.ps-complete-bar i { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width .5s ease; }
+.ps-complete small { font-size: .74rem; opacity: .9; display: block; line-height: 1.4; }
+
+/* layout */
+.ps-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ps-nav { position: sticky; top: 100px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: var(--ps-radius); background: var(--ps-surface); border: 1px solid var(--ps-border); box-shadow: var(--ps-shadow); }
+.ps-tab { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--ps-text-2); font-size: .89rem; font-weight: 600; text-align: left; cursor: pointer; }
+.ps-tab i { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--ps-surface-2); color: var(--ps-text-3); font-size: .85rem; }
+.ps-tab small { display: block; font-weight: 500; font-size: .72rem; color: var(--ps-text-3); }
+.ps-tab:hover { background: var(--ps-hover); color: var(--ps-text); }
+.ps-tab[aria-selected="true"] { background: var(--ps-accent-soft); color: var(--ps-accent-text); }
+.ps-tab[aria-selected="true"] i { background: var(--ps-accent); color: #fff; }
+.ps-tab .ps-dot { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--ps-bad); color: #fff; font-size: .68rem; display: inline-flex; align-items: center; justify-content: center; }
+.ps-nav-sep { height: 1px; background: var(--ps-border); margin: 6px 8px; }
+
+.ps-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ps-panel-head h2 { font-family: 'Poppins', sans-serif; font-size: 1.2rem; color: var(--ps-text); }
+.ps-panel-head p { font-size: .86rem; color: var(--ps-text-3); margin-top: 3px; line-height: 1.5; }
+
+/* cards */
+.ps-card { background: var(--ps-surface); border: 1px solid var(--ps-border); border-radius: var(--ps-radius); box-shadow: var(--ps-shadow); padding: 20px; min-width: 0; }
+.ps-card.danger { border-color: color-mix(in srgb, var(--ps-bad) 35%, var(--ps-border)); }
+.ps-card-h { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.ps-card-h .ic { width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--ps-accent-soft); color: var(--ps-accent-text); }
+.ps-card.danger .ps-card-h .ic { background: var(--ps-bad-soft); color: var(--ps-bad); }
+.ps-card-h h3 { font-family: 'Poppins', sans-serif; font-size: 1.02rem; font-weight: 600; color: var(--ps-text); }
+.ps-card-h p { font-size: .83rem; color: var(--ps-text-3); margin-top: 2px; line-height: 1.5; }
+.ps-card-h .right { margin-left: auto; flex-shrink: 0; }
+.ps-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+/* forms */
+.ps-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.ps-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ps-field.full { grid-column: 1 / -1; }
+.ps-field label, .ps-field .lbl { font-size: .8rem; font-weight: 700; color: var(--ps-text); }
+.ps-field label .opt { font-weight: 500; color: var(--ps-text-3); }
+.ps-input, .ps-select, .ps-textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ps-border); background: var(--ps-input); color: var(--ps-text); font-size: .9rem; }
+.ps-input:focus, .ps-select:focus, .ps-textarea:focus { outline: none; border-color: var(--ps-accent); box-shadow: 0 0 0 3px var(--ps-accent-soft); }
+.ps-input[readonly] { background: var(--ps-surface-2); color: var(--ps-text-3); cursor: not-allowed; }
+.ps-input.bad, .ps-select.bad, .ps-textarea.bad { border-color: var(--ps-bad); }
+.ps-textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
+.ps-hint { font-size: .75rem; color: var(--ps-text-3); line-height: 1.45; }
+.ps-err { font-size: .76rem; color: var(--ps-bad); }
+.ps-err:empty { display: none; }
+.ps-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--ps-border); }
+.ps-actions .ps-note { margin-right: auto; }
+
+.ps-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 15px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: .85rem; text-decoration: none; line-height: 1.2; transition: background-color .15s, border-color .15s, color .15s; }
+.ps-btn-primary { background: var(--ps-accent); color: #fff; }
+.ps-btn-primary:hover:not(:disabled) { background: var(--ps-accent-dark); color: #fff; }
+.ps-btn-ghost { background: var(--ps-surface); color: var(--ps-text-2); border-color: var(--ps-border); }
+.ps-btn-ghost:hover:not(:disabled) { background: var(--ps-hover); color: var(--ps-text); border-color: var(--ps-accent-line); }
+.ps-btn-danger { background: var(--ps-surface); color: var(--ps-bad); border-color: color-mix(in srgb, var(--ps-bad) 35%, transparent); }
+.ps-btn-danger:hover:not(:disabled) { background: var(--ps-bad-soft); }
+.ps-btn-danger.solid { background: var(--ps-bad); color: #fff; border-color: var(--ps-bad); }
+.ps-btn-danger.solid:hover:not(:disabled) { background: color-mix(in srgb, var(--ps-bad) 85%, #000); color: #fff; }
+.ps-btn-sm { padding: 6px 11px; font-size: .79rem; }
+.ps-btn:disabled { opacity: .55; cursor: default; }
+.ps-note { font-size: .84rem; line-height: 1.45; display: flex; align-items: center; gap: 7px; }
+.ps-note:empty { display: none; }
+.ps-note.ok { color: var(--ps-ok); } .ps-note.bad { color: var(--ps-bad); } .ps-note.info { color: var(--ps-text-2); }
+
+/* rows with a switch */
+.ps-row { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--ps-border); }
+.ps-row:first-of-type { border-top: 0; padding-top: 0; }
+.ps-row .txt { flex: 1; min-width: 0; }
+.ps-row .txt b { display: block; font-size: .9rem; color: var(--ps-text); font-weight: 600; }
+.ps-row .txt small { display: block; font-size: .78rem; color: var(--ps-text-3); line-height: 1.45; margin-top: 2px; }
+.ps-row .ico { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c, var(--ps-accent)) 14%, transparent); color: var(--c, var(--ps-accent)); }
+body.dark-mode .ps-row .ico { color: color-mix(in srgb, var(--c, var(--ps-accent)) 60%, #fff); }
+.ps-switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+.ps-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.ps-switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--ps-track); transition: background-color .2s; }
+.ps-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s; }
+.ps-switch input:checked + span { background: var(--ps-accent); }
+.ps-switch input:checked + span::after { transform: translateX(20px); }
+.ps-switch input:focus-visible + span { outline: 3px solid var(--ps-accent-line); outline-offset: 2px; }
+.ps-switch input:disabled + span { opacity: .5; }
+.ps-lock { color: var(--ps-text-3); font-size: .85rem; }
+
+/* option cards (radio) */
+.ps-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ps-opt { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 13px 14px; border: 2px solid var(--ps-border); border-radius: 12px; background: var(--ps-surface); cursor: pointer; color: var(--ps-text-2); font-size: .8rem; line-height: 1.45; }
+.ps-opt b { display: flex; align-items: center; gap: 8px; color: var(--ps-text); font-size: .88rem; }
+.ps-opt b i { color: var(--ps-accent-text); }
+.ps-opt:hover { background: var(--ps-hover); }
+.ps-opt[aria-checked="true"] { border-color: var(--ps-accent); background: var(--ps-accent-soft); }
+.ps-opt:disabled { opacity: .6; cursor: default; }
+
+/* family */
+.ps-family-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ps-stat { padding: 14px 16px; border-radius: 14px; background: var(--ps-surface); border: 1px solid var(--ps-border); box-shadow: var(--ps-shadow); display: flex; align-items: center; gap: 12px; }
+.ps-stat i { width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--ps-accent-soft); color: var(--ps-accent-text); flex-shrink: 0; }
+.ps-stat b { display: block; font-family: 'Poppins', sans-serif; font-size: 1.3rem; color: var(--ps-text); line-height: 1.2; }
+.ps-stat span { font-size: .76rem; color: var(--ps-text-3); }
+.ps-kids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ps-kid { display: flex; flex-direction: column; gap: 12px; }
+.ps-kid-top { display: flex; gap: 12px; align-items: center; }
+.ps-avatar { width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--ps-accent), var(--ps-accent-2)); color: #fff; font-family: 'Poppins', sans-serif; font-weight: 700; }
+.ps-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ps-kid-top b { display: block; font-size: .98rem; color: var(--ps-text); }
+.ps-kid-top small { display: block; font-size: .78rem; color: var(--ps-text-3); line-height: 1.45; }
+.ps-share-h { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ps-text-3); }
+.ps-shares { display: flex; flex-wrap: wrap; gap: 6px; }
+.ps-share { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--ps-ok-soft); color: var(--ps-ok); }
+.ps-share.off { background: var(--ps-surface-2); color: var(--ps-text-3); border: 1px dashed var(--ps-border); }
+.ps-kid-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.ps-can { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ps-can h4 { display: flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--ps-text); margin-bottom: 8px; }
+.ps-can ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: .84rem; color: var(--ps-text-2); line-height: 1.45; }
+.ps-empty { text-align: center; padding: 26px 14px; color: var(--ps-text-3); font-size: .9rem; }
+.ps-empty > i { display: block; font-size: 1.9rem; opacity: .5; margin-bottom: 10px; }
+.ps-empty h3 { font-family: 'Poppins', sans-serif; font-size: 1.02rem; color: var(--ps-text); margin-bottom: 6px; }
+.ps-empty p { max-width: 460px; margin: 0 auto 12px; line-height: 1.6; }
+.ps-loading { padding: 18px; text-align: center; color: var(--ps-text-3); font-size: .88rem; }
+
+/* notifications inbox */
+.ps-inbox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.ps-inbox div { padding: 14px; border-radius: 12px; background: var(--ps-surface-2); border: 1px solid var(--ps-border); text-align: center; }
+.ps-inbox b { display: block; font-family: 'Poppins', sans-serif; font-size: 1.5rem; color: var(--ps-text); }
+.ps-inbox span { font-size: .78rem; color: var(--ps-text-3); }
+
+/* range */
+.ps-range { display: flex; align-items: center; gap: 14px; }
+.ps-range input { flex: 1; accent-color: var(--ps-accent); }
+.ps-range output { min-width: 96px; text-align: right; font-weight: 700; color: var(--ps-text); font-size: .9rem; }
+
+/* inline confirm */
+.ps-confirm { margin-top: 12px; padding: 14px; border-radius: 12px; border: 1px solid var(--ps-border); background: var(--ps-surface-2); display: flex; flex-direction: column; gap: 10px; }
+.ps-confirm.danger { border-color: color-mix(in srgb, var(--ps-bad) 40%, transparent); background: var(--ps-bad-soft); }
+.ps-confirm b { color: var(--ps-text); font-size: .9rem; }
+.ps-confirm p { font-size: .83rem; color: var(--ps-text-2); line-height: 1.5; }
+.ps-confirm .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ps-danger-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--ps-border); }
+.ps-danger-row:first-of-type { border-top: 0; padding-top: 0; }
+.ps-danger-row .txt { flex: 1; min-width: 220px; }
+.ps-danger-row b { display: block; font-size: .9rem; color: var(--ps-text); }
+.ps-danger-row small { display: block; font-size: .8rem; color: var(--ps-text-3); line-height: 1.5; margin-top: 2px; }
+.ps-danger-row .ps-confirm { flex-basis: 100%; }
+
+/* password */
+.ps-pw-meter { height: 6px; border-radius: 99px; background: var(--ps-track); overflow: hidden; }
+.ps-pw-meter i { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .25s, background-color .25s; }
+.ps-pw-wrap { position: relative; }
+.ps-pw-wrap .ps-input { padding-right: 44px; }
+.ps-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--ps-text-3); cursor: pointer; }
+.ps-eye:hover { background: var(--ps-hover); color: var(--ps-text); }
+
+/* appearance */
+.ps-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ps-mode { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 2px solid var(--ps-border); border-radius: 14px; background: var(--ps-surface); cursor: pointer; text-align: left; color: var(--ps-text-2); }
+.ps-mode:hover { background: var(--ps-hover); }
+.ps-mode[aria-checked="true"] { border-color: var(--ps-accent); box-shadow: 0 0 0 3px var(--ps-accent-soft); }
+.ps-mode b { display: block; color: var(--ps-text); font-size: .88rem; }
+.ps-mode small { font-size: .74rem; color: var(--ps-text-3); }
+.ps-mock { height: 82px; border-radius: 9px; overflow: hidden; display: flex; border: 1px solid rgba(0, 0, 0, .08); }
+.ps-mock .side { width: 26%; }
+.ps-mock .main { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+.ps-mock .bar { height: 10px; border-radius: 4px; background: var(--ps-accent); opacity: .9; }
+.ps-mock .line { height: 6px; border-radius: 3px; width: 80%; }
+.ps-mock .line.s { width: 50%; }
+.ps-mock.light { background: #f1f5f9; } .ps-mock.light .side { background: #fff; } .ps-mock.light .line { background: #cbd5e1; }
+.ps-mock.dark { background: #0f172a; } .ps-mock.dark .side { background: #1e293b; } .ps-mock.dark .line { background: #334155; }
+.ps-mock.auto { background: linear-gradient(90deg, #f1f5f9 50%, #0f172a 50%); }
+.ps-mock.auto .side { background: #fff; } .ps-mock.auto .line { background: linear-gradient(90deg, #cbd5e1 60%, #334155 60%); }
+.ps-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ps-swatch { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 2px solid var(--ps-border); border-radius: 12px; background: var(--ps-surface); cursor: pointer; text-align: left; color: var(--ps-text-2); }
+.ps-swatch:hover { background: var(--ps-hover); }
+.ps-swatch i { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; background: var(--c); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: .75rem; }
+.ps-swatch i::before { opacity: 0; }
+.ps-swatch[aria-checked="true"] { border-color: var(--c); }
+.ps-swatch[aria-checked="true"] i::before { opacity: 1; }
+.ps-swatch b { display: block; font-size: .84rem; color: var(--ps-text); }
+.ps-swatch small { font-size: .72rem; color: var(--ps-text-3); }
+.ps-sizes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.ps-size { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border: 2px solid var(--ps-border); border-radius: 12px; background: var(--ps-surface); color: var(--ps-text-2); cursor: pointer; font-size: .78rem; font-weight: 600; }
+.ps-size span { font-family: 'Poppins', sans-serif; font-weight: 700; color: var(--ps-text); line-height: 1.1; }
+.ps-size:hover { background: var(--ps-hover); }
+.ps-size[aria-checked="true"] { border-color: var(--ps-accent); background: var(--ps-accent-soft); color: var(--ps-accent-text); }
+.ps-preview { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--ps-surface-2); border: 1px solid var(--ps-border); }
+.ps-preview-l { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ps-text-3); margin-bottom: 8px; }
+.ps-pv { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--ps-surface); border: 1px solid var(--ps-border); }
+.ps-pv .ic { width: 40px; height: 40px; border-radius: 11px; background: var(--ps-accent-soft); color: var(--ps-accent-text); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ps-pv b { display: block; font-size: .9rem; color: var(--ps-text); }
+.ps-pv small { display: block; font-size: .76rem; color: var(--ps-text-3); }
+.ps-pv .bar { height: 6px; border-radius: 99px; background: var(--ps-track); overflow: hidden; margin-top: 6px; }
+.ps-pv .bar i { display: block; width: 62%; height: 100%; background: var(--ps-accent); border-radius: inherit; }
+.ps-pv .ps-btn { margin-left: auto; }
+.ps-saved { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--ps-ok); opacity: 0; transition: opacity .25s; }
+.ps-saved.show { opacity: 1; }
+
+/* legal */
+.ps-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ps-surface-2); border: 1px solid var(--ps-border); }
+.ps-seg button { border: 0; background: transparent; color: var(--ps-text-2); padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: .84rem; cursor: pointer; }
+.ps-seg button[aria-selected="true"] { background: var(--ps-accent); color: #fff; }
+.ps-legal { font-size: .9rem; line-height: 1.7; color: var(--ps-text-2); }
+.ps-legal h4 { font-family: 'Poppins', sans-serif; font-size: .98rem; color: var(--ps-text); margin: 18px 0 6px; }
+.ps-legal h4:first-of-type { margin-top: 8px; }
+.ps-legal ul { padding-left: 20px; margin: 6px 0; }
+.ps-legal p { margin: 0 0 8px; }
+.ps-legal .upd { display: inline-block; font-size: .76rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--ps-surface-2); border: 1px solid var(--ps-border); color: var(--ps-text-3); }
+.ps-legal .box { padding: 12px 14px; border-radius: 12px; background: var(--ps-accent-soft); color: var(--ps-text); margin: 10px 0; }
+
+@media (max-width: 1100px) { .ps-kids, .ps-can { grid-template-columns: minmax(0, 1fr); } .ps-swatches { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+    .ps-layout { grid-template-columns: minmax(0, 1fr); }
+    .ps-nav { position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 6px; }
+    .ps-nav::-webkit-scrollbar { display: none; }
+    .ps-tab { width: auto; flex-shrink: 0; padding: 8px 12px; white-space: nowrap; }
+    .ps-tab small, .ps-nav-sep { display: none; }
+    .ps-tab i { width: 26px; height: 26px; }
+}
+@media (max-width: 640px) {
+    .ps-hero { padding: 18px; gap: 14px; }
+    .ps-hero h1 { font-size: 1.25rem; }
+    .ps-hero-av { width: 62px; height: 62px; font-size: 1.25rem; }
+    .ps-complete { min-width: 0; width: 100%; }
+    .ps-card { padding: 16px; }
+    .ps-form, .ps-grid2, .ps-opts, .ps-modes, .ps-family-sum, .ps-inbox { grid-template-columns: minmax(0, 1fr); }
+    .ps-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ps-swatches { grid-template-columns: minmax(0, 1fr); }
+    .ps-actions .ps-btn { flex: 1; }
+    .ps-pv .ps-btn { display: none; }
+}
+/* teaching */
+.ps-muted { color: var(--ps-text-3); font-size: .82rem; }
+.ps-count { font-size: .76rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--ps-warn-soft); color: var(--ps-warn); white-space: nowrap; }
+.ps-pill { display: inline-block; vertical-align: middle; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin-left: 4px; background: var(--ps-surface-2); color: var(--ps-text-3); border: 1px solid var(--ps-border); }
+.ps-pill.ok { background: var(--ps-ok-soft); color: var(--ps-ok); border-color: transparent; }
+.ps-pill.warn { background: var(--ps-warn-soft); color: var(--ps-warn); border-color: transparent; }
+.ps-req { padding: 14px; border: 1px solid var(--ps-border); border-radius: 14px; background: var(--ps-surface-2); }
+.ps-req + .ps-req { margin-top: 12px; }
+.ps-req-top { display: flex; gap: 12px; align-items: center; }
+.ps-req-top b { display: block; font-size: .95rem; color: var(--ps-text); }
+.ps-req-top small { display: block; font-size: .78rem; color: var(--ps-text-3); }
+.ps .ps-req-p { margin-top: 8px; font-size: .85rem; color: var(--ps-text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.ps-req-p b { color: var(--ps-text); }
+.ps-req-msg { font-style: italic; padding-left: 10px; border-left: 3px solid var(--ps-accent-line); }
+.ps-req-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ps-req-form { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ps-border); }
+.ps-req .ps-share { background: var(--ps-accent-soft); color: var(--ps-accent-text); }
+.ps-tp-head b { display: block; font-size: 1rem; color: var(--ps-text); overflow-wrap: anywhere; }
+.ps-tp-head small { display: block; font-size: .8rem; color: var(--ps-text-3); margin-top: 2px; }
+.ps-tp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.ps-tp-grid .ps-shares { margin-top: 6px; }
+.ps-tp-grid .ps-share-h { display: block; }
+.ps-tp-grid .ps-muted { display: block; margin-top: 4px; }
+.ps-tp-meter { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--ps-surface-2); border: 1px solid var(--ps-border); }
+.ps-tp-meter .ps-complete-top { color: var(--ps-text-2); }
+.ps-tp-meter .ps-complete-top b { color: var(--ps-text); }
+.ps-tp-meter small { display: block; margin-top: 6px; }
+@media (max-width: 640px) { .ps-card-h { flex-wrap: wrap; } .ps-card-h > div { flex: 1; min-width: 0; } .ps-card-h a.right { flex-basis: calc(100% - 50px); margin-left: 50px; justify-content: center; } .ps-tp-grid { grid-template-columns: minmax(0, 1fr); } .ps-hide-sm { display: none; } .ps-req-acts .ps-btn { flex: 1; } }
+.ps-tab .ps-dot[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ps *, .ps *::before, .ps *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="ps" data-no-theme>
+    <header class="ps-hero">
+        <div class="ps-hero-av" id="psHeroAv" data-profile-avatar>{% if avatar_url %}<img src="{{ avatar_url }}" alt="">{% else %}{{ (firstname or '')[:1] }}{{ (lastname or '')[:1] }}{% endif %}</div>
+        <div class="ps-hero-text">
+            <h1 id="psHeroName">{{ firstname or '' }} {{ lastname or '' }}</h1>
+            <div class="ps-hero-meta">
+                <span><i class="fas fa-envelope"></i> {{ session.get('email', '') }}</span>
+                <span><i class="fas fa-chalkboard-user"></i> Teacher account</span>
+                <span><i class="fas fa-users"></i> {{ stats.followers }} learner{{ '' if stats.followers == 1 else 's' }} following</span>
+                <span><i class="fas fa-folder-open"></i> {{ stats.resources }} resource{{ '' if stats.resources == 1 else 's' }}</span>
+                <span><i class="fas fa-star"></i> {{ '%.1f'|format(stats.rating or 0) }} / 5 from {{ stats.ratings or 0 }} rating{{ '' if stats.ratings == 1 else 's' }}</span>
+            </div>
+        </div>
+        <div class="ps-complete" id="psComplete" hidden>
+            <div class="ps-complete-top"><span>Profile complete</span><b id="psCompletePct">0%</b></div>
+            <div class="ps-complete-bar"><i id="psCompleteBar" style="width:0%"></i></div>
+            <small id="psCompleteTip"></small>
+        </div>
+    </header>
+
+    <div class="ps-layout">
+        <nav class="ps-nav" role="tablist" aria-label="Settings" aria-orientation="vertical" id="psNav">
+            <button type="button" class="ps-tab" role="tab" id="tab-profile" data-tab="profile" aria-controls="panel-profile"><i class="fas fa-user"></i><span>Profile<small>Your personal details</small></span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-teaching" data-tab="teaching" aria-controls="panel-teaching"><i class="fas fa-chalkboard-user"></i><span>Teaching<small>Private lessons and requests</small></span><span class="ps-dot" title="Requests waiting"{% if not stats.requests %} hidden{% endif %}>{{ stats.requests }}</span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-earnings" data-tab="earnings" aria-controls="panel-earnings"><i class="fas fa-money-bill-wave"></i><span>Earnings<small>What you earned and how you get paid</small></span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-notifications" data-tab="notifications" aria-controls="panel-notifications"><i class="fas fa-bell"></i><span>Notifications<small>What reaches your bell</small></span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-security" data-tab="security" aria-controls="panel-security"><i class="fas fa-shield-halved"></i><span>Sign-in &amp; security<small>Password and devices</small></span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-privacy" data-tab="privacy" aria-controls="panel-privacy"><i class="fas fa-lock"></i><span>Privacy &amp; data<small>Who can see and message you</small></span></button>
+            <button type="button" class="ps-tab" role="tab" id="tab-appearance" data-tab="appearance" aria-controls="panel-appearance"><i class="fas fa-palette"></i><span>Appearance<small>Theme, colour and text size</small></span></button>
+            <div class="ps-nav-sep" role="presentation"></div>
+            <button type="button" class="ps-tab" role="tab" id="tab-legal" data-tab="legal" aria-controls="panel-legal"><i class="fas fa-file-contract"></i><span>Policies<small>Privacy policy and terms</small></span></button>
+        </nav>
+
+        <div>
+            <!-- ================= PROFILE ================= -->
+            <section class="ps-panel" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+                <div class="ps-panel-head"><h2>Profile</h2><p>How you appear to learners, parents and other teachers on Eschool.</p></div>
+
+
+                <form class="ps-card" id="psPersonal" novalidate>
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-id-card"></i></span><div><h3>Personal details</h3><p>Your name is shown on your profile, your resources, your live classes and in messages.</p></div></div>
+                    <div class="ps-form" id="psPersonalBody"><div class="ps-loading">Loading your details...</div></div>
+                    <div class="ps-actions">
+                        <div class="ps-note" id="psPersonalNote" role="status" aria-live="polite"></div>
+                        <button type="button" class="ps-btn ps-btn-ghost" data-reset="personal" disabled>Discard changes</button>
+                        <button type="submit" class="ps-btn ps-btn-primary" data-save="personal" disabled><i class="fas fa-check"></i> Save details</button>
+                    </div>
+                </form>
+
+                <form class="ps-card" id="psLocation" novalidate>
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-location-dot"></i></span><div><h3>Location &amp; time zone</h3><p>Used for dates and times in your notifications and lesson bookings.</p></div></div>
+                    <div class="ps-form" id="psLocationBody"><div class="ps-loading">Loading...</div></div>
+                    <div class="ps-actions">
+                        <div class="ps-note" id="psLocationNote" role="status" aria-live="polite"></div>
+                        <button type="button" class="ps-btn ps-btn-ghost" data-reset="location" disabled>Discard changes</button>
+                        <button type="submit" class="ps-btn ps-btn-primary" data-save="location" disabled><i class="fas fa-check"></i> Save location</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ================= TEACHING ================= -->
+            <section class="ps-panel" id="panel-teaching" role="tabpanel" aria-labelledby="tab-teaching" hidden>
+                <div class="ps-panel-head"><h2>Teaching</h2><p>Your private lessons, the requests parents send you, and how your teaching profile looks.</p></div>
+                <div class="ps-family-sum">
+                    <a class="ps-stat" href="/teacher-profile#overview" style="text-decoration:none;"><i class="fas fa-users"></i><div><b>{{ stats.followers }}</b><span>Learner{{ '' if stats.followers == 1 else 's' }} following you</span></div></a>
+                    <a class="ps-stat" href="/teacher-resourses" style="text-decoration:none;"><i class="fas fa-folder-open"></i><div><b>{{ stats.resources }}</b><span>Resource{{ '' if stats.resources == 1 else 's' }} shared</span></div></a>
+                    <a class="ps-stat" href="/teacher-profile#reviews" style="text-decoration:none;"><i class="fas fa-star"></i><div><b>{{ '%.1f'|format(stats.rating or 0) }} / 5</b><span>{% if stats.ratings %}From {{ stats.ratings }} rating{{ '' if stats.ratings == 1 else 's' }}{% else %}No ratings yet{% endif %}</span></div></a>
+                </div>
+
+                <div class="ps-card" id="psReqCard">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-inbox"></i></span><div><h3>Requests from parents</h3><p>Parents ask you to teach their child privately. Accept with your fee, or decline with a short reason.</p></div><span class="ps-count right" id="psReqCount" hidden></span></div>
+                    <div class="ps-note" id="psReqNote" role="status" aria-live="polite" style="margin-bottom:10px;"></div>
+                    <div id="psReqs"><div class="ps-loading">Loading requests...</div></div>
+                </div>
+
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-user-graduate"></i></span><div><h3>Your private learners</h3><p>Families you teach now, and how many paid sessions each has left.</p></div></div>
+                    <div id="psLearners"><div class="ps-loading">Loading...</div></div>
+                </div>
+
+                <form class="ps-card" id="psTeach" novalidate>
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-chalkboard-user"></i></span><div><h3>Private lessons</h3><p>What parents see before they send you a request. Your fee is shown to parents only.</p></div></div>
+                    <div class="ps-row" style="padding-top:0;"><div class="txt"><b>Taking new private learners</b><small id="psAcceptHint">Parents can send you a request from your profile.</small></div>
+                        <label class="ps-switch"><input type="checkbox" id="psAccepting" role="switch" aria-label="Taking new private learners" disabled><span></span></label></div>
+                    <div class="ps-form" id="psTeachBody" style="margin-top:12px;"><div class="ps-loading">Loading...</div></div>
+                    <div class="ps-actions">
+                        <div class="ps-note" id="psTeachNote" role="status" aria-live="polite"></div>
+                        <button type="button" class="ps-btn ps-btn-ghost" id="psTeachReset" disabled>Discard changes</button>
+                        <button type="submit" class="ps-btn ps-btn-primary" id="psTeachSave" disabled><i class="fas fa-check"></i> Save lesson details</button>
+                    </div>
+                </form>
+
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-id-badge"></i></span><div><h3>Teaching profile</h3><p>Your headline, subjects, grades and qualifications, as learners and parents see them.</p></div>
+                        <a class="ps-btn ps-btn-ghost ps-btn-sm right" href="/teacher-profile#overview"><i class="fas fa-pen"></i> Edit on your profile</a></div>
+                    <div id="psTP"><div class="ps-loading">Loading...</div></div>
+                </div>
+
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-scale-balanced"></i></span><div><h3>What learners and parents see</h3><p>Checked by Eschool's servers, together with your choices in Privacy &amp; data.</p></div></div>
+                    <div class="ps-can">
+                        <div>
+                            <h4><i class="fas fa-eye" style="color:var(--ps-ok)"></i> They can see</h4>
+                            <ul>
+                                <li>Your name, headline, subjects, grades and qualifications</li>
+                                <li>Your public resources and your live classes</li>
+                                <li>Your rating, reviews and your replies to them</li>
+                                <li>Parents only: your private lesson fee, lesson length and when you're available</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4><i class="fas fa-eye-slash" style="color:var(--ps-bad)"></i> They never see</h4>
+                            <ul>
+                                <li>Your email address, phone number or home address</li>
+                                <li>Resources you set to "Only me"</li>
+                                <li>Your schedule, notes and day marks</li>
+                                <li>Your settings, sign-in history or other families you teach</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+
+            <!-- ================= NOTIFICATIONS ================= -->
+            <section class="ps-panel" id="panel-earnings" role="tabpanel" aria-labelledby="tab-earnings" hidden>
+                <div class="ps-panel-head"><h2>Earnings</h2><p>Money for the private lessons you teach. Eschool keeps a small share and sends the rest to you once a month.</p></div>
+                <div class="ps-family-sum" id="psErnSum"><div class="ps-loading">Loading...</div></div>
+                <div class="ps-card" id="psErnStripe" hidden>
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-building-columns"></i></span><div><h3>Get paid to your bank with Stripe</h3><p>Stripe pays Eschool's money into your bank account, in most countries. You add your bank and ID details on Stripe's own secure page; Eschool never sees them.</p></div></div>
+                    <div id="psErnStripeState"></div>
+                    <div class="ps-actions"><div class="ps-note" id="psErnStripeNote" role="status" aria-live="polite"></div>
+                        <button type="button" class="ps-btn" id="psErnStripeDash" hidden><i class="fas fa-arrow-up-right-from-square"></i> Open my Stripe</button>
+                        <button type="button" class="ps-btn ps-btn-primary" id="psErnStripeGo"><i class="fas fa-link"></i> <span>Set up Stripe</span></button></div>
+                </div>
+                <div class="ps-card" id="psErnMpesa">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-mobile-screen"></i></span><div><h3>Your M-Pesa number</h3><p>Where Eschool sends your pay. Only you and the Eschool team can see it.</p></div></div>
+                    <div class="ps-field full"><label for="psErnPhone">M-Pesa number</label><input type="tel" class="ps-input" id="psErnPhone" placeholder="0712 345 678" autocomplete="tel"></div>
+                    <div class="ps-actions"><div class="ps-note" id="psErnNote" role="status" aria-live="polite"></div>
+                        <button type="button" class="ps-btn ps-btn-primary" id="psErnSave"><i class="fas fa-check"></i> Save number</button></div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-receipt"></i></span><div><h3>Pay history</h3><p>Months waiting to be sent, and months already paid.</p></div></div>
+                    <div id="psErnList"><div class="ps-loading">Loading...</div></div>
+                </div>
+            </section>
+
+            <section class="ps-panel" id="panel-notifications" role="tabpanel" aria-labelledby="tab-notifications" hidden>
+                <div class="ps-panel-head"><h2>Notifications</h2><p>Choose what shows up in your notification bell. Changes save straight away.</p></div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-sliders"></i></span><div><h3>You choose</h3><p>Switch off anything you don't want to hear about.</p></div></div>
+                    <div id="psPrefs"><div class="ps-loading">Loading...</div></div>
+                    <div class="ps-note" id="psPrefsNote" role="status" aria-live="polite" style="margin-top:10px;"></div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-shield-heart"></i></span><div><h3>Always on</h3><p>These keep your account and your teaching on track, so they can't be switched off.</p></div></div>
+                    <div class="ps-row"><span class="ico" style="--c:#10b981"><i class="fas fa-receipt"></i></span><div class="txt"><b>Payments</b><small>When a parent's payment for private lessons is confirmed or can't be confirmed</small></div><i class="fas fa-lock ps-lock" aria-label="Always on"></i></div>
+                    <div class="ps-row"><span class="ico" style="--c:#0ea5e9"><i class="fas fa-headset"></i></span><div class="txt"><b>Help &amp; Support</b><small>Replies from the Eschool team to the questions and reports you send</small></div><i class="fas fa-lock ps-lock" aria-label="Always on"></i></div>
+                    <div class="ps-row"><span class="ico" style="--c:#8b5cf6"><i class="fas fa-key"></i></span><div class="txt"><b>Account security</b><small>Password changes and sign-in alerts (set under Sign-in &amp; security)</small></div><i class="fas fa-lock ps-lock" aria-label="Always on"></i></div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-inbox"></i></span><div><h3>Your inbox</h3><p>Tidy up the notifications you already have.</p></div><a class="ps-btn ps-btn-ghost ps-btn-sm right" href="/notifications">Open all <i class="fas fa-arrow-right"></i></a></div>
+                    <div class="ps-inbox"><div><b id="psUnread">-</b><span>Unread</span></div><div><b id="psTotal">-</b><span>In total</span></div></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                        <button type="button" class="ps-btn ps-btn-ghost" id="psReadAll"><i class="fas fa-check-double"></i> Mark all as read</button>
+                        <button type="button" class="ps-btn ps-btn-ghost" id="psClearRead"><i class="fas fa-trash-can"></i> Delete read notifications</button>
+                    </div>
+                    <div class="ps-note" id="psInboxNote" role="status" aria-live="polite" style="margin-top:10px;"></div>
+                </div>
+            </section>
+
+            <!-- ================= SECURITY ================= -->
+            <section class="ps-panel" id="panel-security" role="tabpanel" aria-labelledby="tab-security" hidden>
+                <div class="ps-panel-head"><h2>Sign-in &amp; security</h2><p>Keep your account, your resources and the families you teach safe.</p></div>
+
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-key"></i></span><div><h3>Password</h3><p>Use at least 8 characters. A mix of words, numbers and symbols is strongest.</p></div>
+                        <button type="button" class="ps-btn ps-btn-ghost ps-btn-sm right" id="psPwOpen" aria-expanded="false" aria-controls="psPwForm"><i class="fas fa-pen"></i> Change password</button></div>
+                    <form id="psPwForm" class="ps-form" hidden novalidate>
+                        <div class="ps-field full">
+                            <label for="psPwCur">Current password</label>
+                            <div class="ps-pw-wrap"><input type="password" class="ps-input" id="psPwCur" autocomplete="current-password"><button type="button" class="ps-eye" data-eye="psPwCur" aria-label="Show password"><i class="fas fa-eye"></i></button></div>
+                            <span class="ps-hint">Signed up with Google and never set a password? Leave this empty.</span>
+                        </div>
+                        <div class="ps-field">
+                            <label for="psPwNew">New password</label>
+                            <div class="ps-pw-wrap"><input type="password" class="ps-input" id="psPwNew" autocomplete="new-password"><button type="button" class="ps-eye" data-eye="psPwNew" aria-label="Show password"><i class="fas fa-eye"></i></button></div>
+                            <div class="ps-pw-meter" aria-hidden="true"><i id="psPwMeter"></i></div>
+                            <span class="ps-hint" id="psPwStrength">At least 8 characters.</span>
+                        </div>
+                        <div class="ps-field">
+                            <label for="psPwNew2">Confirm new password</label>
+                            <div class="ps-pw-wrap"><input type="password" class="ps-input" id="psPwNew2" autocomplete="new-password"><button type="button" class="ps-eye" data-eye="psPwNew2" aria-label="Show password"><i class="fas fa-eye"></i></button></div>
+                        </div>
+                        <div class="ps-actions ps-field full" style="margin-top:0;">
+                            <div class="ps-note" id="psPwNote" role="status" aria-live="polite"></div>
+                            <button type="button" class="ps-btn ps-btn-ghost" id="psPwCancel">Cancel</button>
+                            <button type="submit" class="ps-btn ps-btn-primary" id="psPwSave"><i class="fas fa-check"></i> Update password</button>
+                        </div>
+                        <p class="ps-hint ps-field full"><i class="fas fa-circle-info"></i> Your other devices will be signed out. This one stays signed in.</p>
+                    </form>
+                    <div class="ps-note" id="psPwDone" role="status" aria-live="polite"></div>
+                </div>
+
+                <div class="ps-grid2">
+                    <div class="ps-card">
+                        <div class="ps-card-h"><span class="ic"><i class="fas fa-bell"></i></span><div><h3>Sign-in alerts</h3><p>Spot a sign-in that wasn't you.</p></div></div>
+                        <div class="ps-row"><div class="txt"><b>Tell me every time I sign in</b><small>A notice goes to your bell with the time of each sign-in.</small></div>
+                            <label class="ps-switch"><input type="checkbox" id="psLoginAlerts" role="switch" aria-label="Sign-in alerts" disabled><span></span></label></div>
+                        <div class="ps-note" id="psLoginNote" role="status" aria-live="polite"></div>
+                    </div>
+                    <div class="ps-card">
+                        <div class="ps-card-h"><span class="ic"><i class="fas fa-hourglass-end"></i></span><div><h3>Automatic sign-out</h3><p>After this long with no activity on any Eschool tab you get a 1-minute warning, then you're signed out.</p></div></div>
+                        <div class="ps-range"><input type="range" id="psTimeout" min="5" max="120" step="5" value="30" aria-label="Minutes before automatic sign-out"><output id="psTimeoutOut" for="psTimeout">30 minutes</output></div>
+                        <div class="ps-note" id="psTimeoutNote" role="status" aria-live="polite" style="margin-top:10px;"></div>
+                    </div>
+                </div>
+
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-laptop-mobile"></i></span><div><h3>Signed-in devices</h3><p>Lost a phone, or signed in on a shared computer? Sign out everywhere, including here.</p></div></div>
+                    <button type="button" class="ps-btn ps-btn-ghost" id="psLogoutAll"><i class="fas fa-right-from-bracket"></i> Sign out of all devices</button>
+                    <div id="psLogoutAllBox"></div>
+                </div>
+
+            </section>
+
+            <!-- ================= PRIVACY ================= -->
+            <section class="ps-panel" id="panel-privacy" role="tabpanel" aria-labelledby="tab-privacy" hidden>
+                <div class="ps-panel-head"><h2>Privacy &amp; data</h2><p>These choices are checked on Eschool's servers and save straight away. Learners in your live classes still see your name while the class runs.</p></div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-eye"></i></span><div><h3>Who can see your profile</h3><p>Your profile is where parents decide to hire you and learners find your resources.</p></div></div>
+                    <div class="ps-opts" role="radiogroup" aria-label="Who can see your profile" id="psVis">
+                        <button type="button" class="ps-opt" role="radio" data-vis="everyone" aria-checked="false"><b><i class="fas fa-globe"></i> Everyone</b>Learners, parents and teachers. Recommended.</button>
+                        <button type="button" class="ps-opt" role="radio" data-vis="teachers" aria-checked="false"><b><i class="fas fa-chalkboard-user"></i> Teachers only</b>Other teachers. Learners and parents can't open it.</button>
+                        <button type="button" class="ps-opt" role="radio" data-vis="private" aria-checked="false"><b><i class="fas fa-lock"></i> Only me</b>Nobody else can open your profile.</button>
+                    </div>
+                    <div class="ps-note" id="psVisNote" role="status" aria-live="polite" style="margin-top:10px;"></div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-comments"></i></span><div><h3>Who can message and call you</h3><p>Other teachers can always message you, and anyone you messaged first can reply.</p></div></div>
+                    <div class="ps-opts" role="radiogroup" aria-label="Who can message you" id="psMsg">
+                        <button type="button" class="ps-opt" role="radio" data-msg="everyone" aria-checked="false"><b><i class="fas fa-globe"></i> Everyone</b>Learners, parents and teachers.</button>
+                        <button type="button" class="ps-opt" role="radio" data-msg="following" aria-checked="false"><b><i class="fas fa-user-check"></i> People I follow</b>Plus teachers.</button>
+                        <button type="button" class="ps-opt" role="radio" data-msg="teachers" aria-checked="false"><b><i class="fas fa-chalkboard-user"></i> Teachers only</b>Plus people you messaged first.</button>
+                    </div>
+                    <div class="ps-row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--ps-border);"><div class="txt"><b>Show me in people search</b><small>Learners and parents can find you by name to follow you or ask about lessons.</small></div>
+                        <label class="ps-switch"><input type="checkbox" id="psSearchable" role="switch" aria-label="Show me in people search" disabled><span></span></label></div>
+                    <div class="ps-note" id="psMsgNote" role="status" aria-live="polite" style="margin-top:6px;"></div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-database"></i></span><div><h3>Your data</h3><p>What Eschool keeps about you, and a copy you can take with you.</p></div></div>
+                    <div class="ps-danger-row"><div class="txt"><b>Download a copy of your data</b><small>Your account and personal details, teaching profile, list of resources, live classes, schedule, reviews you received, followers, messages and notifications, in one JSON file.</small></div>
+                        <a class="ps-btn ps-btn-primary" href="/api/privacy/export" download id="psExport"><i class="fas fa-download"></i> Download my data</a></div>
+                    <div class="ps-danger-row"><div class="txt"><b>How Eschool uses your data</b><small>What we collect, why, what learners and parents can see, and how long we keep it.</small></div>
+                        <button type="button" class="ps-btn ps-btn-ghost" data-go="legal"><i class="fas fa-user-shield"></i> Read the privacy policy</button></div>
+                    <div class="ps-note" id="psExportNote" role="status" aria-live="polite"></div>
+                </div>
+            </section>
+
+            <!-- ================= APPEARANCE ================= -->
+            <section class="ps-panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
+                <div class="ps-panel-head"><h2>Appearance</h2><p>How Eschool looks on this device. Changes apply straight away to every page.</p></div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-circle-half-stroke"></i></span><div><h3>Theme</h3><p>Light, dark, or follow your device.</p></div><span class="ps-saved right" id="psApSaved"><i class="fas fa-check"></i> Saved</span></div>
+                    <div class="ps-modes" role="radiogroup" aria-label="Theme">
+                        <button type="button" class="ps-mode" role="radio" data-mode="light" aria-checked="false"><span class="ps-mock light" aria-hidden="true"><span class="side"></span><span class="main"><span class="bar"></span><span class="line"></span><span class="line s"></span></span></span><span><b>Light</b><small>Bright and clear</small></span></button>
+                        <button type="button" class="ps-mode" role="radio" data-mode="dark" aria-checked="false"><span class="ps-mock dark" aria-hidden="true"><span class="side"></span><span class="main"><span class="bar"></span><span class="line"></span><span class="line s"></span></span></span><span><b>Dark</b><small>Easier on the eyes at night</small></span></button>
+                        <button type="button" class="ps-mode" role="radio" data-mode="auto" aria-checked="false"><span class="ps-mock auto" aria-hidden="true"><span class="side"></span><span class="main"><span class="bar"></span><span class="line"></span><span class="line s"></span></span></span><span><b>System</b><small id="psSysNow">Follows your device</small></span></button>
+                    </div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-palette"></i></span><div><h3>Accent colour</h3><p>Used for buttons, links, highlights and page headers.</p></div></div>
+                    <div class="ps-swatches" role="radiogroup" aria-label="Accent colour">
+                        <button type="button" class="ps-swatch" role="radio" data-color="blue" style="--c:#4361ee" aria-checked="false"><i class="fas fa-check"></i><span><b>Ocean Blue</b><small>Default</small></span></button>
+                        <button type="button" class="ps-swatch" role="radio" data-color="green" style="--c:#10b981" aria-checked="false"><i class="fas fa-check"></i><span><b>Emerald</b><small>Calm and fresh</small></span></button>
+                        <button type="button" class="ps-swatch" role="radio" data-color="purple" style="--c:#8b5cf6" aria-checked="false"><i class="fas fa-check"></i><span><b>Violet</b><small>Creative</small></span></button>
+                        <button type="button" class="ps-swatch" role="radio" data-color="dark" style="--c:#1e293b" aria-checked="false"><i class="fas fa-check"></i><span><b>Slate</b><small>Minimal</small></span></button>
+                    </div>
+                    <div class="ps-preview" aria-hidden="true">
+                        <div class="ps-preview-l">Preview</div>
+                        <div class="ps-pv"><span class="ic"><i class="fas fa-chart-line"></i></span><div style="flex:1;min-width:0;"><b>Grade 10 Mathematics</b><small>12 of 25 modules · B+</small><div class="bar"><i></i></div></div><span class="ps-btn ps-btn-primary ps-btn-sm">Full report</span></div>
+                    </div>
+                </div>
+                <div class="ps-card">
+                    <div class="ps-card-h"><span class="ic"><i class="fas fa-text-height"></i></span><div><h3>Text size</h3><p>Make reading more comfortable. Applies to the teacher pages on this device.</p></div></div>
+                    <div class="ps-sizes" role="radiogroup" aria-label="Text size">
+                        <button type="button" class="ps-size" role="radio" data-size="14" aria-checked="false"><span style="font-size:13px">Aa</span>Small</button>
+                        <button type="button" class="ps-size" role="radio" data-size="16" aria-checked="false"><span style="font-size:16px">Aa</span>Default</button>
+                        <button type="button" class="ps-size" role="radio" data-size="18" aria-checked="false"><span style="font-size:19px">Aa</span>Large</button>
+                        <button type="button" class="ps-size" role="radio" data-size="20" aria-checked="false"><span style="font-size:22px">Aa</span>Extra large</button>
+                    </div>
+                    <div class="ps-range"><span style="font-size:.8rem">A</span><input type="range" id="psFont" min="12" max="20" step="1" value="16" aria-label="Text size in pixels"><span style="font-size:1.2rem">A</span><output id="psFontOut" for="psFont">16px</output></div>
+                </div>
+                <div class="ps-card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                    <div style="flex:1;min-width:200px;"><b style="display:block;color:var(--ps-text);">Restore default appearance</b><small style="color:var(--ps-text-3);">Light theme, Ocean Blue and default text size.</small></div>
+                    <button type="button" class="ps-btn ps-btn-ghost" id="psApReset"><i class="fas fa-rotate-left"></i> Reset to defaults</button>
+                    <div class="ps-note" id="psApNote" role="status" aria-live="polite" style="flex-basis:100%;"></div>
+                </div>
+            </section>
+
+            <!-- ================= POLICIES ================= -->
+            <section class="ps-panel" id="panel-legal" role="tabpanel" aria-labelledby="tab-legal" hidden>
+                <div class="ps-panel-head" style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+                    <div style="flex:1;min-width:200px;"><h2>Policies</h2><p>The rules for teaching on Eschool, and how your data and your learners' data are handled.</p></div>
+                    <div class="ps-seg" role="tablist" aria-label="Policy"><button type="button" role="tab" data-doc="privacy" aria-selected="true">Privacy policy</button><button type="button" role="tab" data-doc="terms" aria-selected="false">Terms of service</button></div>
+                </div>
+                <article class="ps-card ps-legal" id="docPrivacy">
+                    <span class="upd">Last updated: 27 October 2026</span>
+                    <h4>1. What we collect</h4>
+                    <p>Details you give us (your name, email address, phone number, location and your teaching profile: headline, subjects, grades, qualifications, fee and availability) and information created as you teach on Eschool, such as the resources you upload, your live classes and their recordings, your schedule, messages, reviews you receive and your replies, private lesson requests and sign-in times.</p>
+                    <h4>2. What learners and parents see</h4>
+                    <div class="box">Your public profile shows your name, headline, subjects, grades, qualifications, public resources, live classes, rating and reviews. Your fee, lesson length and availability are shown to parents. Your email, phone number and address are never shown on your profile.</div>
+                    <ul>
+                        <li>Resources set to "Only me" can only be opened by you.</li>
+                        <li>Your schedule, notes and day marks are private to you.</li>
+                        <li>Learners who join a live class see your camera, microphone or screen only while you share them. A recording is only kept if you choose to record and save it.</li>
+                        <li>Parents you teach privately see the sessions you book and the reports you write for their child.</li>
+                    </ul>
+                    <h4>3. Learners' data you can see</h4>
+                    <p>You see what learners and parents choose to share with you: their name and photo, messages they send, questions and chat in your live classes, and the details a parent gives in a private lesson request. Use it only to teach them, and don't share it outside Eschool.</p>
+                    <h4>4. How we use information</h4>
+                    <ul>
+                        <li>To run Eschool, show your profile and resources, and stream your live classes</li>
+                        <li>To send the notifications you chose, plus account and payment notices</li>
+                        <li>To keep accounts secure (sign-in alerts, automatic sign-out)</li>
+                        <li>To process private lesson payments (M-Pesa codes are checked by our team)</li>
+                    </ul>
+                    <h4>5. Sharing</h4>
+                    <p>We don't sell personal information. Other people see your profile only as allowed in Privacy &amp; data. Our team may look at a resource, review or message that has been reported, to keep Eschool safe.</p>
+                    <h4>6. Keeping data</h4>
+                    <p>We keep your information while your account is open. Resources you delete are removed from Eschool. Reviews stay on your profile unless the person who wrote them deletes them or our team removes them.</p>
+                    <h4>7. Your choices</h4>
+                    <p>You can change your details, lesson details, notifications and privacy here at any time, and download a copy of your data, including your teaching profile, resources list, live classes, schedule and reviews, from Privacy &amp; data.</p>
+                    <h4>8. Contact</h4>
+                    <p>Questions about privacy can be sent to our team through <a href="/teacher-support" style="color:var(--ps-accent-text);">Help &amp; Support</a>.</p>
+                </article>
+                <article class="ps-card ps-legal" id="docTerms" hidden>
+                    <span class="upd">Last updated: 27 October 2026</span>
+                    <h4>1. Agreeing to these terms</h4>
+                    <p>By creating a teacher account and using Eschool you agree to these terms and to the privacy policy.</p>
+                    <h4>2. Your account</h4>
+                    <p>Keep your password private. You're responsible for everything done on your account, including what you upload, say in live classes and agree with parents. Tell us straight away if you think someone else has used it.</p>
+                    <h4>3. Your profile</h4>
+                    <ul>
+                        <li>Use your real name. Qualifications and years of experience must be true.</li>
+                        <li>Don't ask for or post learners' personal contact details on your profile or in resources.</li>
+                    </ul>
+                    <h4>4. Resources you upload</h4>
+                    <ul>
+                        <li>Only upload material you made or have the right to share. You keep ownership of it.</li>
+                        <li>By making a resource public you let Eschool show it to learners, parents and teachers on Eschool.</li>
+                        <li>Resources must suit the grades you set and contain nothing unlawful, hateful or adult.</li>
+                    </ul>
+                    <h4>5. Live classes</h4>
+                    <ul>
+                        <li>Teach live classes from a suitable place and dress as you would in a classroom.</li>
+                        <li>Keep chat respectful. You can delete messages and pause chat; use them to keep the class safe.</li>
+                        <li>Only record a class for teaching. Tell learners when you are recording.</li>
+                    </ul>
+                    <h4>6. Private lessons and payments</h4>
+                    <ul>
+                        <li>Agree fees through Eschool. Sessions start once the parent's M-Pesa payment is confirmed.</li>
+                        <li>Don't ask families to pay you outside Eschool for lessons arranged here.</li>
+                        <li>Keep in touch with learners through Eschool, and include their parent in arrangements.</li>
+                        <li>Book only the sessions that have been paid for, and record what happened in each one honestly.</li>
+                    </ul>
+                    <h4>7. Reviews</h4>
+                    <p>Don't post, buy or ask for fake reviews. You may reply to a review once, politely. Report a review you believe breaks these terms through Help &amp; Support.</p>
+                    <h4>8. Acceptable use</h4>
+                    <ul>
+                        <li>Don't misuse Eschool, try to get around security, privacy choices or parental controls, or interfere with other people's use</li>
+                        <li>Never contact a learner in a way their parent or Eschool has not allowed</li>
+                    </ul>
+                    <h4>9. Suspension</h4>
+                    <p>We may hide content or suspend accounts that break these terms, particularly anything that puts a learner at risk. Contact Help &amp; Support if you'd like your account closed.</p>
+                    <h4>10. Service and liability</h4>
+                    <p>Eschool is provided as it is. We work to keep it running but can't promise it will never be interrupted. As far as the law allows, we aren't liable for indirect losses from using it.</p>
+                    <h4>11. Changes</h4>
+                    <p>We may update these terms. We'll show the new date here, and using Eschool after a change means you accept it.</p>
+                </article>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var USER = "{{ session.get('email', 'anonymous') }}";
+    var TABS = ['profile', 'teaching', 'earnings', 'notifications', 'security', 'privacy', 'appearance', 'legal'];
+    var PREF_META = {
+        messages: ['fa-envelope', '#4361ee', 'Messages', 'When a learner, parent or teacher sends you a message'],
+        followers: ['fa-user-plus', '#10b981', 'New followers', 'When a learner or parent starts following you'],
+        reviews: ['fa-star', '#f59e0b', 'Reviews', 'When someone reviews you or changes their review'],
+        tutoring: ['fa-chalkboard-user', '#0ea5e9', 'Private teaching', 'New requests from parents, payments and session changes'],
+        announcements: ['fa-bullhorn', '#db2777', 'News from Eschool', 'Announcements from the Eschool team']
+    };
+    var TIMEZONES = ['Africa/Nairobi', 'Africa/Kampala', 'Africa/Dar_es_Salaam', 'Africa/Kigali', 'Africa/Addis_Ababa', 'Africa/Lagos', 'Africa/Accra', 'Africa/Johannesburg', 'Europe/London', 'America/New_York', 'America/Toronto', 'Asia/Kolkata', 'Australia/Sydney'];
+    var GENDERS = [['', 'Prefer not to say'], ['female', 'Female'], ['male', 'Male'], ['other', 'Other']];
+    var ACCENTS = { blue: null, green: { color: '#10b981', hover: '#059669' }, purple: { color: '#8b5cf6', hover: '#7c3aed' }, dark: { color: '#1e293b', hover: '#0f172a' } };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function key(n) { return 'settings.' + n + '.' + USER; }
+    function lsGet(n) { try { return localStorage.getItem(key(n)); } catch (e) { return null; } }
+    function lsSet(n, v) { try { if (v === null) localStorage.removeItem(key(n)); else localStorage.setItem(key(n), v); } catch (e) { /* ignore */ } }
+    function note(el, msg, type, keep) {
+        el = typeof el === 'string' ? $(el) : el;
+        if (!el) return;
+        el.className = 'ps-note ' + (type || 'info');
+        el.innerHTML = msg ? '<i class="fas ' + (type === 'ok' ? 'fa-circle-check' : type === 'bad' ? 'fa-circle-exclamation' : 'fa-circle-info') + '"></i><span></span>' : '';
+        if (msg) el.querySelector('span').textContent = msg;
+        clearTimeout(el._t);
+        if (msg && !keep && type !== 'bad') el._t = setTimeout(function () { el.innerHTML = ''; }, 5000);
+    }
+    async function api(url, opt) {
+        var r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}));
+        if (r.status === 401) { location.href = '/Login'; throw new Error('Please sign in again.'); }
+        var d = null; try { d = await r.json(); } catch (e) { /* none */ }
+        if (!r.ok || (d && d.success === false)) { var e = new Error((d && d.message) || ('Something went wrong (' + r.status + ').')); e.data = d; throw e; }
+        return d || {};
+    }
+    function send(url, method, body) { return api(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
+    function initials(name) { return String(name || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
+
+    /* ---------- tabs (remembered in the address) ---------- */
+    var loaded = {};
+    function openTab(name, focus) {
+        if (TABS.indexOf(name) < 0) name = 'profile';
+        TABS.forEach(function (t) {
+            var on = t === name;
+            $('tab-' + t).setAttribute('aria-selected', String(on));
+            $('tab-' + t).tabIndex = on ? 0 : -1;
+            $('panel-' + t).hidden = !on;
+        });
+        try { history.replaceState(null, '', '#' + name); } catch (e) { /* ignore */ }
+        if (focus) $('tab-' + name).focus();
+        if (!loaded[name]) { loaded[name] = true; (LOADERS[name] || function () {})(); }
+    }
+    $('psNav').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
+    $('psNav').addEventListener('keydown', function (e) {
+        var keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+        if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        var cur = TABS.indexOf(document.activeElement.dataset.tab);
+        var i = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (cur + keys[e.key] + TABS.length) % TABS.length;
+        openTab(TABS[i], true);
+    });
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.ps [data-go]'); if (b) { openTab(b.dataset.go); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+
+    /* ---------- profile ---------- */
+    var P = { details: null, countries: {} };
+    var PERSONAL = ['firstname', 'lastname', 'phone', 'gender', 'bio'];
+    var LOCATION = ['country', 'city', 'address', 'timezone'];
+    function field(k, label, html, opts) {
+        opts = opts || {};
+        return '<div class="ps-field' + (opts.full ? ' full' : '') + '"><label for="pf-' + k + '">' + label + (opts.optional ? ' <span class="opt">(optional)</span>' : '') + '</label>' + html +
+            (opts.hint ? '<span class="ps-hint">' + opts.hint + '</span>' : '') + '<span class="ps-err" id="err-' + k + '"></span></div>';
+    }
+    function input(k, type, extra) { return '<input class="ps-input" id="pf-' + k + '" data-k="' + k + '" type="' + (type || 'text') + '" value="' + esc(P.details[k]) + '" ' + (extra || '') + '>'; }
+    function select(k, opts) { return '<select class="ps-select" id="pf-' + k + '" data-k="' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(P.details[k] || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    function renderProfile() {
+        var d = P.details;
+        $('psPersonalBody').innerHTML =
+            field('firstname', 'First name', input('firstname', 'text', 'autocomplete="given-name" maxlength="50"')) +
+            field('lastname', 'Last name', input('lastname', 'text', 'autocomplete="family-name" maxlength="50"')) +
+            field('email', 'Email address', '<input class="ps-input" id="pf-email" type="email" value="' + esc(d.email) + '" readonly>', { hint: 'Your sign-in email. To change it, contact <a href="/support" style="color:var(--ps-accent-text)">Help &amp; Support</a>.' }) +
+            field('phone', 'Phone number', input('phone', 'tel', 'autocomplete="tel" placeholder="+254 712 345 678" maxlength="20"'), { optional: true, hint: 'Never shown on your profile. Eschool may use it to reach you about payments.' }) +
+            field('gender', 'Gender', select('gender', GENDERS), { optional: true }) +
+            '<div class="ps-field"></div>' +
+            field('bio', 'About you', '<textarea class="ps-textarea" id="pf-bio" data-k="bio" maxlength="300" placeholder="e.g. Mathematics teacher at a secondary school in Nakuru. I love making hard topics simple.">' + esc(d.bio) + '</textarea>', { full: true, optional: true, hint: '<span id="bioCount">' + (d.bio || '').length + '</span>/300. Shown on your profile.' });
+        var countries = Object.keys(P.countries).map(function (k) { return [k, P.countries[k]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); });
+        var tz = TIMEZONES.slice(); if (d.timezone && tz.indexOf(d.timezone) < 0) tz.unshift(d.timezone);
+        $('psLocationBody').innerHTML =
+            field('country', 'Country', select('country', [['', 'Choose a country']].concat(countries))) +
+            field('city', 'Town or city', input('city', 'text', 'autocomplete="address-level2" maxlength="80"'), { optional: true }) +
+            field('address', 'Address', input('address', 'text', 'autocomplete="street-address" maxlength="200"'), { full: true, optional: true, hint: 'Private. Never shown to learners or parents.' }) +
+            field('timezone', 'Time zone', select('timezone', tz.map(function (z) { return [z, z.replace(/_/g, ' ')]; })));
+        completeness();
+        dirtyCheck('personal'); dirtyCheck('location');
+    }
+    function values(group) {
+        var out = {};
+        (group === 'personal' ? PERSONAL : LOCATION).forEach(function (k) { var el = $('pf-' + k); if (el) out[k] = el.value.trim(); });
+        return out;
+    }
+    function dirtyCheck(group) {
+        var v = values(group), dirty = Object.keys(v).some(function (k) { return v[k] !== String(P.details[k] || ''); });
+        document.querySelector('[data-save="' + group + '"]').disabled = !dirty;
+        document.querySelector('[data-reset="' + group + '"]').disabled = !dirty;
+        return dirty;
+    }
+    function completeness() {
+        var d = P.details, checks = [
+            [d.firstname && d.lastname, 'Add your full name'],
+            [d.phone, 'Add a phone number'], [d.country, 'Choose your country'], [d.city, 'Add your town or city'], [d.bio, 'Write a line about you']];
+        var done = checks.filter(function (c) { return c[0]; }).length, pct = Math.round(done / checks.length * 100);
+        var next = checks.filter(function (c) { return !c[0]; })[0];
+        $('psComplete').hidden = false;
+        $('psCompletePct').textContent = pct + '%';
+        $('psCompleteBar').style.width = pct + '%';
+        $('psCompleteTip').textContent = next ? 'Next: ' + next[1] + '.' : 'Your profile is complete.';
+    }
+    async function loadProfile() {
+        try {
+            var d = await api('/api/profile/details');
+            P.details = d.details; P.countries = d.countries || {};
+            renderProfile();
+        } catch (e) {
+            $('psPersonalBody').innerHTML = '<p class="ps-note bad" style="grid-column:1/-1;">' + esc(e.message) + '</p>';
+        }
+    }
+    ['personal', 'location'].forEach(function (group) {
+        var form = $(group === 'personal' ? 'psPersonal' : 'psLocation');
+        form.addEventListener('input', function (e) {
+            if (e.target.id === 'pf-bio') $('bioCount').textContent = e.target.value.length;
+            var err = e.target.dataset.k && $('err-' + e.target.dataset.k); if (err) { err.textContent = ''; e.target.classList.remove('bad'); }
+            dirtyCheck(group);
+        });
+        form.addEventListener('change', function () { dirtyCheck(group); });
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var noteEl = $(group === 'personal' ? 'psPersonalNote' : 'psLocationNote');
+            var v = values(group), body = {};
+            Object.keys(v).forEach(function (k) { if (v[k] !== String(P.details[k] || '')) body[k] = v[k]; });
+            if (!Object.keys(body).length) return;
+            if (group === 'personal' && (!v.firstname || !v.lastname)) {
+                if (!v.firstname) { $('err-firstname').textContent = 'First name is required.'; $('pf-firstname').classList.add('bad'); }
+                if (!v.lastname) { $('err-lastname').textContent = 'Last name is required.'; $('pf-lastname').classList.add('bad'); }
+                note(noteEl, 'Please fix the highlighted fields.', 'bad'); return;
+            }
+            var btn = form.querySelector('[data-save]'); btn.disabled = true; note(noteEl, 'Saving...', 'info', true);
+            try {
+                var d = await send('/api/profile/details', 'POST', body);
+                P.details = d.details;
+                renderProfile();
+                if (body.firstname || body.lastname) {
+                    var full = (P.details.firstname + ' ' + P.details.lastname).trim();
+                    $('psHeroName').textContent = full;
+                    document.querySelectorAll('.user-name, .user-name-sm').forEach(function (el) { el.textContent = full; });
+                }
+                note(noteEl, group === 'personal' ? 'Details saved.' : 'Location saved.', 'ok');
+            } catch (err) {
+                var errs = (err.data && err.data.errors) || {};
+                Object.keys(errs).forEach(function (k) { var el = $('err-' + k); if (el) { el.textContent = errs[k]; $('pf-' + k).classList.add('bad'); } });
+                note(noteEl, err.message, 'bad');
+                dirtyCheck(group);
+            }
+        });
+        form.querySelector('[data-reset]').addEventListener('click', function () { renderProfile(); note(group === 'personal' ? 'psPersonalNote' : 'psLocationNote', 'Changes discarded.', 'info'); });
+    });
+
+    /* ---------- teaching ---------- */
+    var T = { profile: null, subjects: [] };
+    var MODES = [['online', 'Online'], ['in-person', 'In person'], ['both', 'Online & in person']];
+    var LENGTHS = [30, 45, 60, 90, 120];
+    function parseList(v) { try { var x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } }
+    function tVal(k) { var p = T.profile || {}; return p[k] == null ? '' : String(p[k]); }
+    function renderTeach() {
+        var p = T.profile || {};
+        $('psAccepting').checked = p.accepting !== 0; $('psAccepting').disabled = false;
+        $('psAcceptHint').textContent = p.accepting === 0 ? 'Paused. Parents see that you are not taking new learners and can\'t send a request.' : 'Parents can send you a request from your profile.';
+        var mins = +(p.session_minutes || 60), lens = LENGTHS.indexOf(mins) < 0 ? LENGTHS.concat([mins]).sort(function (a, b) { return a - b; }) : LENGTHS;
+        $('psTeachBody').innerHTML =
+            '<div class="ps-field"><label for="tk-rate">Fee per lesson ({{ CURRENCY }})</label><input class="ps-input" id="tk-rate" data-t="rate" type="number" min="{{ LESSON_MIN }}" max="{{ LESSON_MAX }}" step="{{ LESSON_STEP }}" inputmode="numeric" placeholder="e.g. 800" value="' + esc(tVal('rate')) + '"><span class="ps-hint">From {{ CURRENCY }} 50 to 100,000. You can still agree a different fee when you accept a request.</span><span class="ps-err" id="tkerr-rate"></span></div>' +
+            '<div class="ps-field"><label for="tk-session_minutes">Lesson length</label><select class="ps-select" id="tk-session_minutes" data-t="session_minutes">' + lens.map(function (m) { return '<option value="' + m + '"' + (m === mins ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') + '</select></div>' +
+            '<div class="ps-field"><label for="tk-mode">How you teach</label><select class="ps-select" id="tk-mode" data-t="mode">' + MODES.map(function (m) { return '<option value="' + m[0] + '"' + ((p.mode || 'online') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>'; }).join('') + '</select></div>' +
+            '<div class="ps-field"><label for="tk-location">Where you\'re based <span class="opt">(optional)</span></label><input class="ps-input" id="tk-location" data-t="location" maxlength="80" placeholder="e.g. Eldoret, Kenya" value="' + esc(tVal('location')) + '"><span class="ps-hint">Helps parents who want in-person lessons.</span></div>' +
+            '<div class="ps-field full"><label for="tk-availability">Usually available <span class="opt">(optional)</span></label><input class="ps-input" id="tk-availability" data-t="availability" maxlength="200" placeholder="e.g. Weekdays after 4pm, Saturday mornings" value="' + esc(tVal('availability')) + '"></div>';
+        teachDirty();
+    }
+    function teachValues() {
+        var out = {};
+        document.querySelectorAll('#psTeachBody [data-t]').forEach(function (el) { out[el.dataset.t] = el.value.trim(); });
+        return out;
+    }
+    function teachDirty() {
+        var v = teachValues(), d = Object.keys(v).some(function (k) { return v[k] !== (k === 'session_minutes' ? String((T.profile || {}).session_minutes || 60) : k === 'mode' ? ((T.profile || {}).mode || 'online') : tVal(k)); });
+        $('psTeachSave').disabled = !d; $('psTeachReset').disabled = !d;
+        return d;
+    }
+    function fullBody(changes) {
+        var p = T.profile || {};
+        var body = {
+            headline: p.headline || '', bio: p.bio || '', subjects: parseList(p.subjects), levels: parseList(p.levels),
+            qualifications: parseList(p.qualifications), experience_years: p.experience_years == null ? null : p.experience_years,
+            rate: p.rate == null ? null : p.rate, session_minutes: p.session_minutes || 60, mode: p.mode || 'online',
+            location: p.location || '', availability: p.availability || '', accepting: p.accepting !== 0
+        };
+        return Object.assign(body, changes);
+    }
+    async function saveTeach(changes) {
+        await send('/api/tutor-profile', 'POST', fullBody(changes));
+        var d = await api('/api/tutor-profile'); T.profile = d.profile || {}; T.subjects = d.subjects || [];
+    }
+    function renderTP() {
+        var p = T.profile || {}, subs = parseList(p.subjects), lv = parseList(p.levels), q = parseList(p.qualifications);
+        var checks = [[p.headline, 'Headline'], [p.bio, 'About you'], [subs.length, 'Subjects'], [lv.length, 'Grades'], [q.length, 'Qualifications'], [p.experience_years != null && p.experience_years !== '', 'Years teaching'], [p.rate, 'Lesson fee']];
+        var done = checks.filter(function (c) { return c[0]; }).length, missing = checks.filter(function (c) { return !c[0]; }).map(function (c) { return c[1]; });
+        function chips(list, empty) { return list.length ? '<div class="ps-shares">' + list.map(function (x) { return '<span class="ps-share"><i class="fas fa-check"></i> ' + esc(x) + '</span>'; }).join('') + '</div>' : '<small class="ps-muted">' + empty + '</small>'; }
+        $('psTP').innerHTML =
+            '<div class="ps-tp-head"><b>' + (p.headline ? esc(p.headline) : '<span class="ps-muted">No headline yet</span>') + '</b>' +
+            '<small>' + esc([p.experience_years != null && p.experience_years !== '' ? p.experience_years + ' year' + (+p.experience_years === 1 ? '' : 's') + ' teaching' : '', p.location || ''].filter(Boolean).join(' · ') || 'Add your years teaching and where you\'re based.') + '</small></div>' +
+            '<div class="ps-tp-grid"><div><span class="ps-share-h">Subjects</span>' + chips(subs, 'None chosen yet') + '</div><div><span class="ps-share-h">Grades</span>' + chips(lv, 'None chosen yet') + '</div></div>' +
+            '<div class="ps-tp-meter"><div class="ps-complete-top"><span>Profile filled in</span><b>' + done + ' of ' + checks.length + '</b></div><div class="ps-pw-meter" style="margin-top:6px;"><i style="width:' + Math.round(done / checks.length * 100) + '%;background:var(--ps-accent);"></i></div>' +
+            '<small class="ps-muted">' + (missing.length ? 'Still to add: ' + esc(missing.join(', ')) + '.' : 'Everything is filled in. Parents can see all they need to choose you.') + '</small></div>';
+    }
+    async function loadTeachingProfile() {
+        try {
+            var d = await api('/api/tutor-profile'); T.profile = d.profile || {}; T.subjects = d.subjects || [];
+            renderTeach(); renderTP();
+        } catch (e) { $('psTeachBody').innerHTML = '<p class="ps-note bad">' + esc(e.message) + '</p>'; $('psTP').innerHTML = ''; }
+    }
+    $('psTeach').addEventListener('input', function (e) { var err = e.target.dataset.t && $('tkerr-' + e.target.dataset.t); if (err) { err.textContent = ''; e.target.classList.remove('bad'); } teachDirty(); });
+    $('psTeach').addEventListener('change', function (e) { if (e.target.id !== 'psAccepting') teachDirty(); });
+    $('psTeachReset').addEventListener('click', function () { renderTeach(); note('psTeachNote', 'Changes discarded.', 'info'); });
+    $('psTeach').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var v = teachValues(), rate = v.rate === '' ? null : Number(v.rate);
+        if (rate != null && (!isFinite(rate) || rate < {{ LESSON_MIN }} || rate > {{ LESSON_MAX }} || Math.round(rate * 100) !== rate * 100)) {
+            $('tkerr-rate').textContent = 'Enter an amount from {{ CURRENCY }} {{ LESSON_MIN }} to {{ LESSON_MAX }}, or leave it empty.'; $('tk-rate').classList.add('bad'); $('tk-rate').focus();
+            note('psTeachNote', 'Please fix the highlighted field.', 'bad'); return;
+        }
+        var btn = $('psTeachSave'); btn.disabled = true; note('psTeachNote', 'Saving...', 'info', true);
+        try {
+            await saveTeach({ rate: rate, session_minutes: Number(v.session_minutes), mode: v.mode, location: v.location, availability: v.availability });
+            renderTeach(); renderTP(); note('psTeachNote', 'Lesson details saved. Parents see them on your profile now.', 'ok');
+        } catch (err) { note('psTeachNote', err.message, 'bad'); teachDirty(); }
+    });
+    $('psAccepting').addEventListener('change', async function () {
+        var t = this, on = t.checked; t.disabled = true;
+        try { await saveTeach({ accepting: on }); renderTeach(); renderTP(); note('psTeachNote', on ? 'You are taking new private learners.' : 'New requests paused. Families you already teach are not affected.', 'ok'); }
+        catch (err) { t.checked = !on; note('psTeachNote', err.message, 'bad'); }
+        finally { t.disabled = false; }
+    });
+
+    /* requests and learners */
+    var ENG = [];
+    function when(iso) { var d = iso ? new Date(String(iso).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? '' : 'Z')) : null; return d && !isNaN(d) ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+    function reqHtml(r) {
+        var facts = [r.mode_label, r.sessions_per_week ? r.sessions_per_week + ' a week' : '', r.start_date ? 'From ' + r.start_date : ''].filter(Boolean);
+        return '<div class="ps-req" data-req="' + r.id + '">' +
+            '<div class="ps-req-top"><div class="ps-avatar" style="width:42px;height:42px;font-size:.85rem;">' + esc(initials(r.child.name)) + '</div><div style="flex:1;min-width:0;"><b>' + esc(r.child.name) + ' · ' + esc(r.subject) + '</b>' +
+            '<small>Asked by ' + esc(r.parent.name) + (r.created_at ? ' on ' + esc(when(r.created_at)) : '') + '</small></div></div>' +
+            '<div class="ps-shares" style="margin-top:8px;">' + facts.map(function (f) { return '<span class="ps-share"><i class="fas fa-circle-info"></i> ' + esc(f) + '</span>'; }).join('') + '</div>' +
+            (r.preferred_times ? '<p class="ps-req-p"><b>Times that suit them:</b> ' + esc(r.preferred_times) + '</p>' : '') +
+            (r.goals ? '<p class="ps-req-p"><b>Goals:</b> ' + esc(r.goals) + '</p>' : '') +
+            (r.message ? '<p class="ps-req-p ps-req-msg">"' + esc(r.message) + '"</p>' : '') +
+            '<div class="ps-req-acts"><button type="button" class="ps-btn ps-btn-primary ps-btn-sm" data-open="accept"><i class="fas fa-check"></i> Accept</button>' +
+            '<button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-open="decline"><i class="fas fa-xmark"></i> Decline</button>' +
+            '<a class="ps-btn ps-btn-ghost ps-btn-sm" href="/teacher-messages?user=' + r.parent.id + '"><i class="fas fa-comment"></i> Message parent</a></div>' +
+            '<div class="ps-req-form" hidden></div></div>';
+    }
+    function learnerHtml(r) {
+        var st = { accepted: ['Waiting for payment', 'warn'], active: ['Active', 'ok'] }[r.status] || [r.status, ''];
+        var info = r.status === 'active' ? r.sessions_left + ' paid session' + (r.sessions_left === 1 ? '' : 's') + ' left to book · ' + r.sessions_used + ' done' : 'Accepted at {{ CURRENCY }} ' + Number(r.rate || 0).toLocaleString() + ' a session';
+        return '<div class="ps-row"><div class="ps-avatar" style="width:40px;height:40px;font-size:.8rem;">' + esc(initials(r.child.name)) + '</div>' +
+            '<div class="txt"><b>' + esc(r.child.name) + ' · ' + esc(r.subject) + ' <span class="ps-pill ' + st[1] + '">' + esc(st[0]) + '</span></b><small>' + esc(info) + ' · Parent: ' + esc(r.parent.name) + '</small></div>' +
+            '<a class="ps-btn ps-btn-ghost ps-btn-sm" href="/teacher-messages?user=' + r.parent.id + '" aria-label="Message ' + esc(r.parent.name) + '"><i class="fas fa-comment"></i><span class="ps-hide-sm"> Message</span></a></div>';
+    }
+    function renderEng() {
+        var pend = ENG.filter(function (r) { return r.status === 'pending'; }), cur = ENG.filter(function (r) { return r.status === 'active' || r.status === 'accepted'; });
+        $('psReqCount').hidden = !pend.length; $('psReqCount').textContent = pend.length + ' waiting';
+        var dot = document.querySelector('#tab-teaching .ps-dot'); if (dot) { dot.textContent = pend.length; dot.hidden = !pend.length; }
+        $('psReqs').innerHTML = pend.length ? pend.map(reqHtml).join('') :
+            '<div class="ps-empty" style="padding:18px 10px;"><i class="fas fa-envelope-open"></i><h3>No requests waiting</h3><p>' + ((T.profile || {}).accepting === 0 ? 'You have paused new requests. Turn "Taking new private learners" on below to get them again.' : 'When a parent asks you to teach their child, the request shows up here and in your bell.') + '</p></div>';
+        $('psLearners').innerHTML = cur.length ? cur.map(learnerHtml).join('') : '<p class="ps-muted" style="margin:0;">No private learners yet. Accepted requests show up here.</p>';
+    }
+    async function loadRequests() {
+        try { ENG = (await api('/api/tutoring/teacher')).engagements || []; renderEng(); }
+        catch (e) { $('psReqs').innerHTML = '<p class="ps-note bad">' + esc(e.message) + '</p>'; $('psLearners').innerHTML = ''; }
+    }
+    $('psReqs').addEventListener('click', async function (e) {
+        var card = e.target.closest('[data-req]'); if (!card) return;
+        var id = +card.dataset.req, r = ENG.filter(function (x) { return x.id === id; })[0], box = card.querySelector('.ps-req-form');
+        var open = e.target.closest('[data-open]');
+        if (open) {
+            if (!box.hidden && box.dataset.kind === open.dataset.open) { box.hidden = true; box.innerHTML = ''; return; }
+            box.dataset.kind = open.dataset.open; box.hidden = false;
+            var p = T.profile || {};
+            box.innerHTML = open.dataset.open === 'accept'
+                ? '<div class="ps-form"><div class="ps-field"><label for="ra-rate-' + id + '">Fee per session ({{ CURRENCY }})</label><input class="ps-input" id="ra-rate-' + id + '" data-f="rate" type="number" min="{{ LESSON_MIN }}" max="{{ LESSON_MAX }}" step="{{ LESSON_STEP }}" inputmode="numeric" value="' + esc(r.rate || p.rate || '') + '"></div>' +
+                  '<div class="ps-field"><label for="ra-min-' + id + '">Session length</label><select class="ps-select" id="ra-min-' + id + '" data-f="session_minutes">' + LENGTHS.map(function (m) { return '<option value="' + m + '"' + (m === +(r.session_minutes || p.session_minutes || 60) ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') + '</select></div>' +
+                  '<div class="ps-field full"><label for="ra-note-' + id + '">Note to the parent <span class="opt">(optional)</span></label><textarea class="ps-textarea" id="ra-note-' + id + '" data-f="note" maxlength="400" placeholder="e.g. Happy to start next Monday at 5pm."></textarea></div></div>' +
+                  '<div class="ps-actions" style="margin-top:10px;"><div class="ps-note" role="status" aria-live="polite"></div><button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-cancel>Cancel</button><button type="button" class="ps-btn ps-btn-primary ps-btn-sm" data-do="accept"><i class="fas fa-check"></i> Accept and send</button></div>'
+                : '<div class="ps-field"><label for="rd-note-' + id + '">Reason <span class="opt">(optional, the parent sees it)</span></label><textarea class="ps-textarea" id="rd-note-' + id + '" data-f="note" maxlength="400" placeholder="e.g. My evenings are full this term."></textarea></div>' +
+                  '<div class="ps-actions" style="margin-top:10px;"><div class="ps-note" role="status" aria-live="polite"></div><button type="button" class="ps-btn ps-btn-ghost ps-btn-sm" data-cancel>Cancel</button><button type="button" class="ps-btn ps-btn-danger ps-btn-sm" data-do="decline"><i class="fas fa-xmark"></i> Decline request</button></div>';
+            var first = box.querySelector('input, textarea'); if (first) first.focus();
+            return;
+        }
+        if (e.target.closest('[data-cancel]')) { box.hidden = true; box.innerHTML = ''; return; }
+        var go = e.target.closest('[data-do]'); if (!go) return;
+        var n = box.querySelector('.ps-note'), body = { action: go.dataset.do };
+        box.querySelectorAll('[data-f]').forEach(function (el) { body[el.dataset.f] = el.value.trim(); });
+        if (body.action === 'accept') {
+            var rate = Number(body.rate);
+            if (!body.rate || !isFinite(rate) || rate < {{ LESSON_MIN }} || rate > {{ LESSON_MAX }}) { note(n, 'Set your fee per session, from {{ CURRENCY }} {{ LESSON_MIN }} to {{ LESSON_MAX }}.', 'bad'); box.querySelector('[data-f="rate"]').focus(); return; }
+            body.rate = Math.round(rate); body.session_minutes = Number(body.session_minutes);
+        }
+        go.disabled = true; note(n, 'Sending...', 'info', true);
+        try {
+            await send('/api/tutoring/' + id + '/respond', 'POST', body);
+            await loadRequests();
+            note('psReqNote', body.action === 'accept' ? r.parent.name + ' has been told. Sessions can be booked once they pay.' : 'Request declined. ' + r.parent.name + ' has been told.', 'ok');
+        } catch (err) { note(n, err.message, 'bad'); go.disabled = false; }
+    });
+    async function loadTeaching() { await loadTeachingProfile(); loadRequests(); }
+
+    /* ---------- notifications ---------- */
+    async function loadPrefs() {
+        try {
+            var d = await api('/api/notification-prefs');
+            $('psPrefs').innerHTML = (d.categories || []).map(function (c) {
+                var m = PREF_META[c.key] || ['fa-bell', '#64748b', c.key, c.desc];
+                return '<div class="ps-row"><span class="ico" style="--c:' + m[1] + '"><i class="fas ' + m[0] + '"></i></span><div class="txt"><b>' + esc(m[2]) + '</b><small>' + esc(m[3]) + '</small></div>' +
+                    '<label class="ps-switch"><input type="checkbox" role="switch" data-pref="' + esc(c.key) + '" aria-label="' + esc(m[2]) + '"' + (d.prefs[c.key] ? ' checked' : '') + '><span></span></label></div>';
+            }).join('');
+            $('psUnread').textContent = d.unread; $('psTotal').textContent = d.total;
+        } catch (e) { $('psPrefs').innerHTML = '<p class="ps-note bad">' + esc(e.message) + '</p>'; }
+    }
+    $('psPrefs').addEventListener('change', async function (e) {
+        var t = e.target; if (!t.dataset.pref) return;
+        var body = {}; body[t.dataset.pref] = t.checked; t.disabled = true;
+        try { await send('/api/notification-prefs', 'POST', body); note('psPrefsNote', (PREF_META[t.dataset.pref] || [, , t.dataset.pref])[2] + (t.checked ? ' turned on.' : ' turned off.'), 'ok'); }
+        catch (err) { t.checked = !t.checked; note('psPrefsNote', err.message, 'bad'); }
+        finally { t.disabled = false; }
+    });
+    async function inbox(url, msg) {
+        try {
+            var d = await send(url, 'POST', {});
+            note('psInboxNote', typeof msg === 'function' ? msg(d) : msg, 'ok');
+            var r = await api('/api/notification-prefs'); $('psUnread').textContent = r.unread; $('psTotal').textContent = r.total;
+            var badge = document.getElementById('notificationBadge'); if (badge && url.indexOf('read-all') > -1) badge.style.display = 'none';
+        } catch (e) { note('psInboxNote', e.message, 'bad'); }
+    }
+    $('psReadAll').addEventListener('click', function () { inbox('/notifications/read-all', 'All notifications marked as read.'); });
+    $('psClearRead').addEventListener('click', function () { inbox('/notifications/clear-read', function (d) { return (d.deleted || 0) + ' read notification' + (d.deleted === 1 ? '' : 's') + ' deleted.'; }); });
+
+    /* ---------- security ---------- */
+    async function loadSecurity() {
+        try {
+            var d = await api('/api/settings'), a = d.account || {};
+            $('psLoginAlerts').checked = !!a.loginNotifications; $('psLoginAlerts').disabled = false;
+            if (a.sessionTimeoutMinutes) { $('psTimeout').value = a.sessionTimeoutMinutes; showTimeout(); lsSet('sessionTimeout', String(a.sessionTimeoutMinutes)); }
+        } catch (e) { note('psLoginNote', e.message, 'bad'); }
+    }
+    $('psLoginAlerts').addEventListener('change', async function () {
+        var t = this; t.disabled = true;
+        try { await send('/api/settings', 'POST', { loginNotifications: t.checked }); note('psLoginNote', t.checked ? 'You\'ll get a notice each time you sign in.' : 'Sign-in alerts turned off.', 'ok'); }
+        catch (e) { t.checked = !t.checked; note('psLoginNote', e.message, 'bad'); }
+        finally { t.disabled = false; }
+    });
+    function showTimeout() { var m = +$('psTimeout').value; $('psTimeoutOut').textContent = m >= 60 ? (m / 60 === 1 ? '1 hour' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m / 60 + ' hours')) : m + ' minutes'; }
+    $('psTimeout').addEventListener('input', showTimeout);
+    $('psTimeout').addEventListener('change', async function () {
+        var m = +this.value;
+        try { await send('/api/settings', 'POST', { sessionTimeoutMinutes: m }); lsSet('sessionTimeout', String(m)); note('psTimeoutNote', 'Saved. You\'ll be signed out after ' + $('psTimeoutOut').textContent + ' without activity.', 'ok'); }
+        catch (e) { note('psTimeoutNote', e.message, 'bad'); }
+    });
+    /* password */
+    function pwOpen(open) {
+        $('psPwForm').hidden = !open; $('psPwOpen').setAttribute('aria-expanded', String(open));
+        if (open) { ['psPwCur', 'psPwNew', 'psPwNew2'].forEach(function (id) { $(id).value = ''; }); strength(); note('psPwNote', ''); $('psPwCur').focus(); }
+    }
+    $('psPwOpen').addEventListener('click', function () { pwOpen($('psPwForm').hidden); });
+    $('psPwCancel').addEventListener('click', function () { pwOpen(false); $('psPwOpen').focus(); });
+    document.querySelectorAll('[data-eye]').forEach(function (b) {
+        b.addEventListener('click', function () { var i = $(b.dataset.eye), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.innerHTML = '<i class="fas ' + (show ? 'fa-eye-slash' : 'fa-eye') + '"></i>'; });
+    });
+    function strength() {
+        var v = $('psPwNew').value, s = 0;
+        if (v.length >= 8) s++; if (v.length >= 12) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
+        var lv = !v ? [0, '', 'At least 8 characters.'] : v.length < 8 ? [15, '#ef4444', 'Too short: ' + v.length + ' of 8 characters.'] : s <= 2 ? [45, '#f59e0b', 'Fair. Add numbers or symbols to make it stronger.'] : s <= 3 ? [70, '#3b82f6', 'Good.'] : [100, '#10b981', 'Strong.'];
+        $('psPwMeter').style.width = lv[0] + '%'; $('psPwMeter').style.background = lv[1]; $('psPwStrength').textContent = lv[2];
+    }
+    $('psPwNew').addEventListener('input', strength);
+    $('psPwForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var cur = $('psPwCur').value, n1 = $('psPwNew').value, n2 = $('psPwNew2').value;
+        if (n1.length < 8) { note('psPwNote', 'The new password needs at least 8 characters.', 'bad'); $('psPwNew').focus(); return; }
+        if (n1 !== n2) { note('psPwNote', 'The two new passwords don\'t match.', 'bad'); $('psPwNew2').focus(); return; }
+        var btn = $('psPwSave'); btn.disabled = true; note('psPwNote', 'Updating...', 'info', true);
+        try {
+            var d = await send('/api/account/change-password', 'POST', { currentPassword: cur, newPassword: n1 });
+            pwOpen(false); note('psPwDone', d.message || 'Password updated.', 'ok');
+        } catch (err) { note('psPwNote', err.message, 'bad'); }
+        finally { btn.disabled = false; }
+    });
+    /* inline confirmations */
+    function confirmBox(host, opts) {
+        host = $(host);
+        if (host.firstChild) { host.innerHTML = ''; return; }
+        host.innerHTML = '<div class="ps-confirm' + (opts.danger ? ' danger' : '') + '" role="group" aria-label="' + esc(opts.title) + '"><b>' + esc(opts.title) + '</b><p>' + esc(opts.text) + '</p>' +
+            (opts.type ? '<input class="ps-input" placeholder="Type ' + opts.type + ' to confirm" autocomplete="off" aria-label="Type ' + opts.type + ' to confirm">' : '') +
+            '<div class="ps-note" role="status" aria-live="polite"></div><div class="row"><button type="button" class="ps-btn ps-btn-ghost" data-no>Cancel</button><button type="button" class="ps-btn ' + (opts.danger ? 'ps-btn-danger solid' : 'ps-btn-primary') + '" data-yes' + (opts.type ? ' disabled' : '') + '>' + esc(opts.ok) + '</button></div></div>';
+        var box = host.firstChild, yes = box.querySelector('[data-yes]'), typed = box.querySelector('input');
+        if (typed) { typed.addEventListener('input', function () { yes.disabled = typed.value.trim() !== opts.type; }); typed.focus(); } else yes.focus();
+        box.querySelector('[data-no]').addEventListener('click', function () { host.innerHTML = ''; });
+        yes.addEventListener('click', async function () {
+            yes.disabled = true; note(box.querySelector('.ps-note'), 'Working...', 'info', true);
+            try { await opts.run(typed ? typed.value.trim() : ''); }
+            catch (e) { note(box.querySelector('.ps-note'), e.message, 'bad'); yes.disabled = false; }
+        });
+    }
+    function leave() { try { localStorage.setItem('eschool_logout', String(Date.now())); } catch (e) { /* ignore */ } location.href = '/Login'; }
+    $('psLogoutAll').addEventListener('click', function () {
+        confirmBox('psLogoutAllBox', { title: 'Sign out of every device?', text: 'Every phone, tablet and computer signed in to your account will be signed out, including this one. You can sign straight back in.', ok: 'Sign out everywhere',
+            run: async function () { await send('/api/account/logout-all', 'POST', {}); leave(); } });
+    });
+    /* ---------- privacy ---------- */
+    var PV = null;
+    function renderPrivacy() {
+        document.querySelectorAll('[data-vis]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.vis === PV.profile_visibility)); });
+        document.querySelectorAll('[data-msg]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.msg === PV.messages_from)); });
+        $('psSearchable').checked = !!PV.searchable; $('psSearchable').disabled = false;
+    }
+    async function loadPrivacy() { try { PV = (await api('/api/privacy')).privacy; renderPrivacy(); } catch (e) { note('psVisNote', e.message, 'bad'); } }
+    async function savePrivacy(body, noteId, okMsg) {
+        var old = Object.assign({}, PV); Object.assign(PV, body); renderPrivacy();
+        try { PV = (await send('/api/privacy', 'POST', body)).privacy; renderPrivacy(); note(noteId, okMsg, 'ok'); }
+        catch (e) { PV = old; renderPrivacy(); note(noteId, e.message, 'bad'); }
+    }
+    $('psVis').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-vis]'); if (!b || !PV || b.dataset.vis === PV.profile_visibility) return;
+        savePrivacy({ profile_visibility: b.dataset.vis }, 'psVisNote', { everyone: 'Learners, parents and teachers can see your profile.', teachers: 'Only other teachers can see your profile. Parents can\'t find you to hire you.', private: 'Your profile is hidden from everyone else. Parents can\'t find you to hire you.' }[b.dataset.vis]);
+    });
+    $('psMsg').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-msg]'); if (!b || !PV || b.dataset.msg === PV.messages_from) return;
+        savePrivacy({ messages_from: b.dataset.msg }, 'psMsgNote', { everyone: 'Anyone can message you.', following: 'People you follow and teachers can message you.', teachers: 'Only teachers, and people you messaged first, can message you.' }[b.dataset.msg]);
+    });
+    $('psSearchable').addEventListener('change', function () { savePrivacy({ searchable: this.checked }, 'psMsgNote', this.checked ? 'You show up in people search.' : 'You\'re hidden from people search.'); });
+    [['psVis', '[data-vis]'], ['psMsg', '[data-msg]']].forEach(function (g) {
+        $(g[0]).addEventListener('keydown', function (e) {
+            if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].indexOf(e.key) < 0) return;
+            e.preventDefault();
+            var opts = Array.prototype.slice.call(this.querySelectorAll(g[1])), i = opts.indexOf(document.activeElement);
+            var n = opts[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length]; n.focus(); n.click();
+        });
+    });
+
+    /* ---------- appearance (this device; every page reads the same keys) ---------- */
+    var dq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+    function flashSaved() { var s = $('psApSaved'); s.classList.add('show'); clearTimeout(s._t); s._t = setTimeout(function () { s.classList.remove('show'); }, 1600); }
+    function refreshTheme() { if (window.eschoolTheme && window.eschoolTheme.refresh) window.eschoolTheme.refresh(); }
+    function applyMode(mode, save) {
+        document.body.classList.toggle('dark-mode', mode === 'dark' || (mode === 'auto' && dq.matches));
+        document.querySelectorAll('[data-mode]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.mode === mode)); });
+        $('psSysNow').textContent = 'Follows your device (' + (dq.matches ? 'dark' : 'light') + ' now)';
+        if (save) { lsSet('themeMode', mode); flashSaved(); refreshTheme(); }
+    }
+    function applyAccent(name, save) {
+        var a = ACCENTS[name], root = document.documentElement.style;
+        if (a) {
+            root.setProperty('--accent-color', a.color); root.setProperty('--accent-hover', a.hover); root.setProperty('--accent-soft', a.color + '1a');
+            root.setProperty('--primary-color', a.color); root.setProperty('--secondary-color', a.hover); root.setProperty('--primary-dark', a.hover);
+            root.setProperty('--primary-light', 'color-mix(in srgb, ' + a.color + ' 15%, white)');
+        } else ['--accent-color', '--accent-hover', '--accent-soft', '--primary-color', '--secondary-color', '--primary-dark', '--primary-light'].forEach(function (p) { root.removeProperty(p); });
+        document.querySelectorAll('[data-color]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.color === (name || 'blue'))); });
+        if (save) { lsSet('themeColor', name); flashSaved(); refreshTheme(); }
+    }
+    function applySize(px, save) {
+        px = Math.max(12, Math.min(20, +px || 16));
+        document.documentElement.style.fontSize = px === 16 ? '' : px + 'px';
+        document.documentElement.style.setProperty('--base-font-size', px + 'px');
+        $('psFont').value = px; $('psFontOut').textContent = px + 'px';
+        document.querySelectorAll('[data-size]').forEach(function (b) { b.setAttribute('aria-checked', String(+b.dataset.size === px)); });
+        if (save) { lsSet('fontSize', String(px)); flashSaved(); }
+    }
+    document.querySelector('.ps-modes').addEventListener('click', function (e) { var b = e.target.closest('[data-mode]'); if (b) applyMode(b.dataset.mode, true); });
+    document.querySelector('.ps-swatches').addEventListener('click', function (e) { var b = e.target.closest('[data-color]'); if (b) applyAccent(b.dataset.color, true); });
+    document.querySelector('.ps-sizes').addEventListener('click', function (e) { var b = e.target.closest('[data-size]'); if (b) applySize(b.dataset.size, true); });
+    $('psFont').addEventListener('input', function () { applySize(this.value, false); });
+    $('psFont').addEventListener('change', function () { applySize(this.value, true); });
+    $('psApReset').addEventListener('click', function () { applyMode('light', true); applyAccent('blue', true); applySize(16, true); note('psApNote', 'Appearance reset to the defaults.', 'ok'); });
+    if (dq.addEventListener) dq.addEventListener('change', function () { applyMode(lsGet('themeMode') || 'light', false); });
+    [['.ps-modes', '[data-mode]'], ['.ps-swatches', '[data-color]'], ['.ps-sizes', '[data-size]']].forEach(function (g) {
+        document.querySelector(g[0]).addEventListener('keydown', function (e) {
+            if (['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].indexOf(e.key) < 0) return;
+            e.preventDefault();
+            var opts = Array.prototype.slice.call(this.querySelectorAll(g[1])), i = opts.indexOf(document.activeElement);
+            var n = opts[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length]; n.focus(); n.click();
+        });
+    });
+    function loadAppearance() { applyMode(lsGet('themeMode') || 'light', false); applyAccent(lsGet('themeColor') || 'blue', false); applySize(lsGet('fontSize') || 16, false); }
+
+    /* ---------- policies ---------- */
+    document.querySelector('.ps-seg').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-doc]'); if (!b) return;
+        this.querySelectorAll('[data-doc]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+        $('docPrivacy').hidden = b.dataset.doc !== 'privacy'; $('docTerms').hidden = b.dataset.doc !== 'terms';
+    });
+
+    /* ---------- earnings: /api/teacher/payout-info ---------- */
+    function kes(n) { return '{{ CURRENCY }} ' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+    function monthName(m) { try { return new Date(m + '-01T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); } catch (e) { return m; } }
+    function drawEarnings(d) {
+        var t = d.this_month || {}, owed = d.owed || [], paid = d.paid || [];
+        var owedSum = owed.reduce(function (a, o) { return a + (o.net || 0); }, 0);
+        $('psErnSum').innerHTML =
+            '<div class="ps-stat"><i class="fas fa-calendar-day"></i><div><b>' + kes(t.net) + '</b><span>This month so far · ' + ((t.taught || 0) + (t.absent || 0)) + ' lesson' + ((t.taught || 0) + (t.absent || 0) === 1 ? '' : 's') + '</span></div></div>' +
+            '<div class="ps-stat"><i class="fas fa-hourglass-half"></i><div><b>' + kes(owedSum) + '</b><span>Waiting to be sent' + (owed.length ? '' : ' · nothing waiting') + '</span></div></div>' +
+            '<div class="ps-stat"><i class="fas fa-calendar-check"></i><div><b>Day ' + (d.pay_day || 1) + '</b><span>Pay day each month · Eschool keeps ' + (d.share_pct || 0) + '%</span></div></div>';
+        $('psErnPhone').placeholder = d.phone ? 'Saved: ' + d.phone + ' (type a new one to change it)' : '0712 345 678';
+        var st = d.stripe || {};
+        $('psErnStripe').hidden = !st.available;
+        $('psErnMpesa').hidden = !d.mpesa_available;
+        if (st.available) {
+            $('psErnStripeState').innerHTML = st.ready
+                ? '<div class="ps-row"><div class="txt"><b><i class="fas fa-circle-check" style="color:#16a34a"></i> Stripe is set up</b><small>Your pay goes to your Stripe account on pay day, and Stripe sends it to your bank.</small></div></div>'
+                : st.connected
+                ? '<div class="ps-row"><div class="txt"><b><i class="fas fa-hourglass-half" style="color:#d97706"></i> Almost done</b><small>' + (st.details_due ? 'Stripe still needs ' + st.details_due + ' detail' + (st.details_due === 1 ? '' : 's') + ' from you. ' : 'Stripe is checking your details. ') + 'Finish on Stripe so Eschool can pay you.</small></div></div>'
+                : '<div class="ps-row"><div class="txt"><b>Not set up yet</b><small>It takes about 5 minutes. Have your bank details and an ID ready.</small></div></div>';
+            $('psErnStripeGo').hidden = !!st.ready;
+            $('psErnStripeGo').querySelector('span').textContent = st.connected ? 'Finish on Stripe' : 'Set up Stripe';
+            $('psErnStripeDash').hidden = !st.connected;
+        }
+        var rows = owed.map(function (o) { return '<div class="ps-row"><div class="txt"><b>' + esc(monthName(o.month)) + '</b><small>' + o.lessons + ' lesson' + (o.lessons === 1 ? '' : 's') + ' · waiting to be sent</small></div><b>' + kes(o.net) + '</b></div>'; })
+            .concat(paid.map(function (p) { return '<div class="ps-row"><div class="txt"><b>' + esc(monthName(p.month)) + '</b><small>Paid' + (p.reference ? ' · ' + esc(p.reference) : '') + '</small></div><b>' + kes(p.net) + '</b></div>'; }));
+        $('psErnList').innerHTML = rows.length ? rows.join('') : '<p class="ps-muted" style="margin:0">No pay yet. Your first pay comes the month after your first taught lesson.</p>';
+        if (!d.phone && !(st.ready) && d.mpesa_available && !st.available) note($('psErnNote'), 'Add your M-Pesa number so Eschool can pay you.', 'info', true);
+    }
+    async function loadEarnings() {
+        try { drawEarnings(await api('/api/teacher/payout-info')); }
+        catch (e) { $('psErnSum').innerHTML = ''; $('psErnList').innerHTML = '<p class="ps-muted">' + esc(e.message) + '</p>'; }
+    }
+    async function stripeGo(url, btn) {
+        btn.disabled = true; note($('psErnStripeNote'), 'Opening Stripe...', 'info');
+        try { var r = await send(url, 'POST', {}); location.href = r.url; }
+        catch (e) { note($('psErnStripeNote'), e.message, 'bad'); btn.disabled = false; }
+    }
+    $('psErnStripeGo').addEventListener('click', function () { stripeGo('/api/teacher/stripe/connect', this); });
+    $('psErnStripeDash').addEventListener('click', function () { stripeGo('/api/teacher/stripe/dashboard', this); });
+    if (new URLSearchParams(location.search).get('stripe') === 'back') {
+        history.replaceState(null, '', location.pathname + '#earnings');
+        setTimeout(function () { note($('psErnStripeNote'), 'Welcome back. If Stripe asked for anything else, finish it there; this page shows when you are ready to be paid.', 'info', true); }, 400);
+    }
+    $('psErnSave').addEventListener('click', async function () {
+        var b = this; b.disabled = true;
+        try { drawEarnings(await send('/api/teacher/payout-info', 'POST', { phone: $('psErnPhone').value })); $('psErnPhone').value = ''; note($('psErnNote'), 'Number saved.', 'ok'); }
+        catch (e) { note($('psErnNote'), e.message, 'bad'); }
+        b.disabled = false;
+    });
+
+    var LOADERS = { profile: loadProfile, teaching: loadTeaching, earnings: loadEarnings, notifications: loadPrefs, security: loadSecurity, privacy: loadPrivacy, appearance: loadAppearance };
+    loadAppearance(); loaded.appearance = true;
+    loadProfile(); loaded.profile = true;   // the header's completeness needs the details
+    openTab((location.hash || '').slice(1) || 'profile');
+})();
+</script>
+{% endblock %}

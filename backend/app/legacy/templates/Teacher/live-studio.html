@@ -1,0 +1,658 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+<link href="/vendor/fonts/g-4dbb3220ef.css" rel="stylesheet">
+<style>
+/* ======================================================================
+   LIVE STUDIO (teacher)
+   The class is broadcast from this page straight to learners' browsers
+   inside eSchool: no outside link. Camera or screen + microphone go to
+   each learner over WebRTC; /api/live/<id>/... carries the connection
+   messages, chat, raised hands and who is watching.
+   Scoped to .ls (data-no-theme). The video stage is always dark.
+   ====================================================================== */
+.ls {
+    --ls-accent: var(--primary-color, #4361ee);
+    --ls-accent-2: var(--secondary-color, #7209b7);
+    --ls-accent-soft: color-mix(in srgb, var(--ls-accent) 11%, transparent);
+    --ls-accent-line: color-mix(in srgb, var(--ls-accent) 35%, transparent);
+    --ls-live: #e11d48;
+    --ls-surface: #ffffff; --ls-surface-2: #f8fafc; --ls-hover: #f1f5f9; --ls-border: #e5e7eb;
+    --ls-text: #0f172a; --ls-text-2: #475569; --ls-text-3: #64748b;
+    --ls-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .06);
+    --ls-ok: #059669; --ls-ok-soft: #ecfdf5; --ls-bad: #dc2626; --ls-bad-soft: #fef2f2; --ls-warn: #b45309; --ls-warn-soft: #fffbeb;
+    max-width: 1400px; margin: 0 auto; color: var(--ls-text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body.dark-mode .ls {
+    --ls-accent-soft: color-mix(in srgb, var(--ls-accent) 22%, transparent);
+    --ls-accent-line: color-mix(in srgb, var(--ls-accent) 50%, transparent);
+    --ls-surface: #111827; --ls-surface-2: #0f172a; --ls-hover: #1e293b; --ls-border: #263244;
+    --ls-text: #e5e7eb; --ls-text-2: #cbd5e1; --ls-text-3: #94a3b8;
+    --ls-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
+    --ls-ok: #34d399; --ls-ok-soft: rgba(16, 185, 129, .14); --ls-bad: #f87171; --ls-bad-soft: rgba(239, 68, 68, .14);
+    --ls-warn: #fbbf24; --ls-warn-soft: rgba(245, 158, 11, .14);
+}
+.ls *, .ls *::before, .ls *::after { box-sizing: border-box; }
+.ls button, .ls input, .ls select, .ls textarea { font-family: inherit; }
+.ls :focus-visible { outline: 3px solid var(--ls-accent-line); outline-offset: 2px; }
+.ls [hidden] { display: none !important; }
+.ls h1, .ls h2, .ls h3, .ls p { margin: 0; }
+
+.ls-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--ls-border); background: var(--ls-surface); color: var(--ls-text); font-weight: 600; font-size: .88rem; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.ls-btn:hover { background: var(--ls-hover); }
+.ls-btn.primary { background: var(--ls-accent); border-color: transparent; color: #fff; }
+.ls-btn.primary:hover { background: var(--primary-dark, var(--ls-accent-2)); }
+.ls-btn.live { background: var(--ls-live); border-color: transparent; color: #fff; }
+.ls-btn.live:hover { background: #be123c; }
+.ls-btn.danger { color: var(--ls-bad); } .ls-btn.danger:hover { background: var(--ls-bad-soft); }
+.ls-btn.sure { background: var(--ls-bad); color: #fff; border-color: transparent; }
+.ls-btn.sm { height: 32px; padding: 0 11px; font-size: .78rem; border-radius: 9px; }
+.ls-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* top bar */
+.ls-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 14px; border-radius: 18px; background: var(--ls-surface); border: 1px solid var(--ls-border); box-shadow: var(--ls-shadow); }
+.ls-top .back { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; border: 1px solid var(--ls-border); color: var(--ls-text-2); text-decoration: none; }
+.ls-top .back:hover { background: var(--ls-hover); }
+.ls-title { flex: 1 1 260px; min-width: 0; }
+.ls-title h1 { font: 700 1.2rem/1.3 'Poppins', sans-serif; color: var(--ls-text); overflow-wrap: anywhere; }
+.ls-title p { font-size: .84rem; color: var(--ls-text-3); margin-top: 2px; }
+.ls-badge { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; font-weight: 800; font-size: .8rem; letter-spacing: .3px; background: var(--ls-hover); color: var(--ls-text-2); font-variant-numeric: tabular-nums; }
+.ls-badge.on { background: var(--ls-live); color: #fff; }
+.ls-badge.on i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: lsPulse 1.2s infinite; }
+@keyframes lsPulse { 50% { opacity: .3; } }
+.ls-count { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: .88rem; color: var(--ls-text-2); }
+
+/* layout */
+.ls-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.ls-stage { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #05070c; box-shadow: var(--ls-shadow); }
+.ls-stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #05070c; }
+.ls-stage .mirror { transform: scaleX(-1); }
+.ls-slate { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #cbd5e1; padding: 20px; background: radial-gradient(circle at 50% 40%, #1e293b, #05070c 70%); }
+.ls-slate .av { width: 96px; height: 96px; border-radius: 50%; margin: 0 auto 12px; display: grid; place-items: center; font: 800 2rem 'Poppins', sans-serif; color: #fff; background: linear-gradient(135deg, var(--ls-accent), var(--ls-accent-2)); }
+.ls-slate b { display: block; color: #fff; font-size: 1.05rem; margin-bottom: 4px; }
+.ls-slate span { font-size: .86rem; }
+.ls-overlay-top { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.ls-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; color: #fff; background: rgba(15, 23, 42, .7); }
+.ls-chip.rec { background: #b91c1c; }
+.ls-chip.rec i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: lsPulse 1s infinite; }
+.ls-meter { position: absolute; left: 12px; bottom: 12px; width: 120px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.ls-meter div { height: 100%; width: 0; background: #22c55e; transition: width .08s; }
+
+/* controls */
+.ls-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; padding: 12px; margin-top: 12px; border-radius: 16px; background: var(--ls-surface); border: 1px solid var(--ls-border); box-shadow: var(--ls-shadow); }
+.ls-ctl { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 76px; height: 60px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--ls-border); background: var(--ls-surface-2); color: var(--ls-text); font-size: .72rem; font-weight: 700; cursor: pointer; transition: background .15s, color .15s; }
+.ls-ctl i { font-size: 1.05rem; }
+.ls-ctl:hover { background: var(--ls-hover); }
+.ls-ctl.off { background: var(--ls-bad-soft); color: var(--ls-bad); border-color: color-mix(in srgb, var(--ls-bad) 30%, transparent); }
+.ls-ctl.on { background: var(--ls-accent-soft); color: var(--ls-accent); border-color: var(--ls-accent-line); }
+.ls-ctl:disabled { opacity: .5; cursor: not-allowed; }
+.ls-sep { width: 1px; height: 40px; background: var(--ls-border); margin: 0 4px; }
+
+.ls-card { background: var(--ls-surface); border: 1px solid var(--ls-border); border-radius: 18px; box-shadow: var(--ls-shadow); padding: 16px; min-width: 0; }
+.ls-card h3 { font: 700 .95rem 'Poppins', sans-serif; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.ls-card h3 small { margin-left: auto; font: 600 .76rem 'Inter', sans-serif; color: var(--ls-text-3); }
+.ls-muted { font-size: .84rem; color: var(--ls-text-3); line-height: 1.5; }
+.ls-note { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px; font-size: .86rem; line-height: 1.45; margin-bottom: 12px; }
+.ls-note.ok { background: var(--ls-ok-soft); color: var(--ls-ok); } .ls-note.bad { background: var(--ls-bad-soft); color: var(--ls-bad); } .ls-note.info { background: var(--ls-accent-soft); color: var(--ls-text); } .ls-note.warn { background: var(--ls-warn-soft); color: var(--ls-warn); }
+.ls-note i { margin-top: 2px; }
+
+/* below the stage */
+.ls-under { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.ls-devices { display: grid; gap: 10px; }
+.ls-devices label { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; font-weight: 700; color: var(--ls-text-2); }
+.ls-sel { height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--ls-border); background: var(--ls-surface-2); color: var(--ls-text); font-size: .86rem; width: 100%; }
+.ls-sel:focus { outline: none; border-color: var(--ls-accent); box-shadow: 0 0 0 3px var(--ls-accent-soft); }
+.ls-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ls-check li { display: flex; gap: 10px; align-items: center; font-size: .86rem; color: var(--ls-text-2); }
+.ls-check li i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .65rem; flex: 0 0 auto; background: var(--ls-hover); color: var(--ls-text-3); }
+.ls-check li.ok i { background: var(--ls-ok); color: #fff; }
+.ls-check li.bad i { background: var(--ls-bad); color: #fff; }
+.ls-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ls-stats div { padding: 10px 12px; border-radius: 12px; background: var(--ls-surface-2); border: 1px solid var(--ls-border); }
+.ls-stats b { display: block; font: 700 1.1rem 'Poppins', sans-serif; font-variant-numeric: tabular-nums; }
+.ls-stats span { font-size: .74rem; color: var(--ls-text-3); }
+
+/* side panel */
+.ls-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 12px; }
+.ls-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--ls-hover); margin-bottom: 12px; }
+.ls-tabs button { flex: 1; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--ls-text-2); font-weight: 700; font-size: .82rem; cursor: pointer; }
+.ls-tabs button[aria-selected="true"] { background: var(--ls-surface); color: var(--ls-text); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.ls-tabs .n { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--ls-accent); color: #fff; font-size: .68rem; }
+.ls-chat { height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.ls-msg { display: flex; gap: 8px; align-items: flex-start; }
+.ls-msg .av { width: 28px; height: 28px; border-radius: 50%; flex: 0 0 auto; overflow: hidden; display: grid; place-items: center; font-size: .7rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #64748b, #334155); }
+.ls-msg .av img { width: 100%; height: 100%; object-fit: cover; }
+.ls-msg.t .av { background: linear-gradient(135deg, var(--ls-accent), var(--ls-accent-2)); }
+.ls-msg .bd { flex: 1; min-width: 0; }
+.ls-msg b { font-size: .78rem; color: var(--ls-text); }
+.ls-msg b em { font-style: normal; margin-left: 4px; padding: 0 6px; border-radius: 999px; font-size: .64rem; background: var(--ls-accent-soft); color: var(--ls-accent); }
+.ls-msg small { font-size: .68rem; color: var(--ls-text-3); margin-left: 4px; }
+.ls-msg p { font-size: .86rem; line-height: 1.4; color: var(--ls-text); overflow-wrap: anywhere; white-space: pre-line; }
+.ls-msg.del p { color: var(--ls-text-3); font-style: italic; }
+.ls-msg .x { opacity: 0; border: 0; background: none; color: var(--ls-text-3); cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.ls-msg:hover .x, .ls-msg .x:focus-visible { opacity: 1; }
+.ls-msg .x:hover { color: var(--ls-bad); background: var(--ls-bad-soft); }
+.ls-send { display: flex; gap: 8px; margin-top: 10px; }
+.ls-send input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--ls-border); background: var(--ls-surface-2); color: var(--ls-text); font-size: .88rem; }
+.ls-send input:focus { outline: none; border-color: var(--ls-accent); box-shadow: 0 0 0 3px var(--ls-accent-soft); }
+.ls-people { display: flex; flex-direction: column; gap: 6px; max-height: 470px; overflow-y: auto; }
+.ls-person { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 11px; border: 1px solid var(--ls-border); background: var(--ls-surface-2); }
+.ls-person .av { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: .74rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #64748b, #334155); flex: 0 0 auto; }
+.ls-person .av img { width: 100%; height: 100%; object-fit: cover; }
+.ls-person .tx { flex: 1; min-width: 0; }
+.ls-person b { display: block; font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-person small { font-size: .72rem; color: var(--ls-text-3); }
+.ls-person.hand { border-color: #f59e0b; background: var(--ls-warn-soft); }
+.ls-person .net { font-size: .7rem; font-weight: 700; }
+.ls-person .net.ok { color: var(--ls-ok); } .ls-person .net.wait { color: var(--ls-warn); } .ls-person .net.bad { color: var(--ls-bad); }
+.ls-empty { text-align: center; padding: 28px 10px; color: var(--ls-text-3); font-size: .86rem; }
+.ls-empty i { display: block; font-size: 1.6rem; margin-bottom: 8px; opacity: .6; }
+.ls-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .82rem; color: var(--ls-text-2); margin-bottom: 10px; }
+.ls-toggle { position: relative; width: 40px; height: 22px; flex: 0 0 auto; }
+.ls-toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.ls-toggle i { position: absolute; inset: 0; border-radius: 999px; background: var(--ls-border); transition: background .15s; }
+.ls-toggle i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ls-toggle input:checked + i { background: var(--ls-accent); }
+.ls-toggle input:checked + i::after { transform: translateX(18px); }
+
+/* ended */
+.ls-done { text-align: center; padding: 30px 20px; }
+.ls-done .ic { width: 70px; height: 70px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem; background: var(--ls-ok-soft); color: var(--ls-ok); }
+.ls-done h2 { font: 800 1.3rem 'Poppins', sans-serif; margin-bottom: 6px; }
+.ls-done .ls-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 640px; margin: 18px auto; text-align: center; }
+.ls-done .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.ls-rec { max-width: 640px; margin: 16px auto 0; text-align: left; }
+.ls-rec video { width: 100%; border-radius: 12px; background: #000; margin-bottom: 10px; }
+.ls-rec .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ls-rec .row input { flex: 1 1 220px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--ls-border); background: var(--ls-surface-2); color: var(--ls-text); }
+.ls-bar { height: 6px; border-radius: 999px; background: var(--ls-hover); overflow: hidden; margin-top: 8px; }
+.ls-bar div { height: 100%; width: 0; background: var(--ls-accent); transition: width .2s; }
+
+@media (max-width: 1100px) {
+    .ls-grid { grid-template-columns: minmax(0, 1fr); }
+    .ls-side { position: static; }
+    .ls-chat { height: 320px; }
+}
+@media (max-width: 700px) {
+    .ls-top { padding: 12px; }
+    .ls-title h1 { font-size: 1.05rem; }
+    .ls-under { grid-template-columns: minmax(0, 1fr); }
+    .ls-ctl { min-width: 64px; height: 56px; flex: 1 1 64px; }
+    .ls-sep { display: none; }
+    .ls-stage { border-radius: 14px; }
+    .ls-done .ls-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+
+<div class="ls" data-no-theme id="ls" data-class="{{ class_id }}">
+    <header class="ls-top">
+        <a class="back" href="/teacher-live" aria-label="Back to live classes"><i class="fas fa-arrow-left"></i></a>
+        <div class="ls-title"><h1 id="title">Live studio</h1><p id="sub">Loading…</p></div>
+        <span class="ls-count" title="Learners watching now"><i class="fas fa-eye"></i> <span id="vCount">0</span> watching</span>
+        <span class="ls-badge" id="badge">NOT LIVE</span>
+        <button type="button" class="ls-btn live" id="goBtn" disabled><i class="fas fa-tower-broadcast"></i> Go live</button>
+        <button type="button" class="ls-btn danger" id="endBtn" hidden><i class="fas fa-stop"></i> End class</button>
+    </header>
+    <div id="note" hidden></div>
+
+    <div class="ls-grid" id="studio">
+        <div>
+            <div class="ls-stage">
+                <video id="preview" class="mirror" autoplay playsinline muted></video>
+                <div class="ls-slate" id="slate"><div><div class="av" id="slateAv">{{ (firstname or 'T')[:1] | upper }}</div><b id="slateT">Starting your camera…</b><span id="slateS">Allow the camera and microphone when your browser asks.</span></div></div>
+                <div class="ls-overlay-top"><span class="ls-chip" id="srcChip"><i class="fas fa-camera"></i> Camera</span><span class="ls-chip rec" id="recChip" hidden><i></i> REC <span id="recT">0:00</span></span></div>
+                <div class="ls-meter" title="Microphone level"><div id="meter"></div></div>
+            </div>
+            <div class="ls-controls" role="toolbar" aria-label="Broadcast controls">
+                <button type="button" class="ls-ctl" id="micBtn" aria-pressed="true"><i class="fas fa-microphone"></i><span>Mic on</span></button>
+                <button type="button" class="ls-ctl" id="camBtn" aria-pressed="true"><i class="fas fa-video"></i><span>Camera on</span></button>
+                <button type="button" class="ls-ctl" id="shareBtn" aria-pressed="false"><i class="fas fa-display"></i><span>Share screen</span></button>
+                <span class="ls-sep"></span>
+                <button type="button" class="ls-ctl" id="recBtn" aria-pressed="false"><i class="fas fa-circle-dot"></i><span>Record</span></button>
+                <button type="button" class="ls-ctl" id="mirrorBtn" aria-pressed="true" title="Only changes your own preview"><i class="fas fa-left-right"></i><span>Mirror view</span></button>
+            </div>
+            <div class="ls-under">
+                <section class="ls-card">
+                    <h3><i class="fas fa-sliders" style="color:var(--ls-accent)"></i> Camera and microphone</h3>
+                    <div class="ls-devices">
+                        <label>Camera<select class="ls-sel" id="camSel"></select></label>
+                        <label>Microphone<select class="ls-sel" id="micSel"></select></label>
+                        <label>Video quality<select class="ls-sel" id="qSel">
+                            <option value="low">Data saver (360p): for slow connections</option>
+                            <option value="std" selected>Standard (540p)</option>
+                            <option value="hd">Sharp (720p): good internet only</option>
+                        </select></label>
+                    </div>
+                </section>
+                <section class="ls-card">
+                    <h3><i class="fas fa-list-check" style="color:var(--ls-accent)"></i> <span id="checkH">Before you go live</span></h3>
+                    <ul class="ls-check" id="checks"></ul>
+                    <div class="ls-stats" id="liveStats" hidden style="margin-top:12px"></div>
+                </section>
+            </div>
+        </div>
+
+        <aside class="ls-side">
+            <section class="ls-card">
+                <div class="ls-tabs" role="tablist">
+                    <button type="button" role="tab" data-tab="chat" aria-selected="true">Chat <span class="n" id="chatN" hidden></span></button>
+                    <button type="button" role="tab" data-tab="people" aria-selected="false">Learners <span class="n" id="handN" hidden></span></button>
+                </div>
+                <div data-panel="chat">
+                    <div class="ls-switch"><span>Pause the chat for learners</span><label class="ls-toggle"><input type="checkbox" id="lockChat" aria-label="Pause the chat"><i></i></label></div>
+                    <div class="ls-chat" id="chat" aria-live="polite"><div class="ls-empty"><i class="far fa-comments"></i>Messages from learners appear here. They can only send messages while you’re live.</div></div>
+                    <form class="ls-send" id="chatForm"><input id="chatIn" maxlength="400" placeholder="Message everyone…" aria-label="Message everyone" autocomplete="off"><button type="submit" class="ls-btn primary" aria-label="Send"><i class="fas fa-paper-plane"></i></button></form>
+                </div>
+                <div data-panel="people" hidden>
+                    <div class="ls-people" id="people"><div class="ls-empty"><i class="fas fa-users"></i>Nobody is watching yet.</div></div>
+                </div>
+            </section>
+            <section class="ls-card">
+                <h3><i class="fas fa-share-nodes" style="color:var(--ls-accent)"></i> How learners join</h3>
+                <p class="ls-muted">Learners open <b>Live Classes</b> and tap <b>Watch</b>; it plays right inside eSchool. Learners who asked for a reminder, and learners who follow you, get a notification when you go live. Up to <b id="maxV">30</b> can watch at once.</p>
+                <button type="button" class="ls-btn sm" id="copyLink" style="margin-top:10px"><i class="fas fa-link"></i> <span>Copy the watch link</span></button>
+            </section>
+        </aside>
+    </div>
+
+    <section class="ls-card ls-done" id="done" hidden></section>
+</div>
+
+<script>
+(() => {
+"use strict";
+const CID = Number(document.getElementById("ls").dataset.class);
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SUBJ = { math: "Mathematics", english: "English", kiswahili: "Kiswahili", csl: "CSL" };
+let RTC = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+const QUALITY = { low: { w: 640, h: 360, fps: 20, kbps: 450 }, std: { w: 960, h: 540, fps: 24, kbps: 800 }, hd: { w: 1280, h: 720, fps: 25, kbps: 1400 } };
+const UPLOAD_BUDGET = 8000;      // kbps shared across everyone watching
+
+let info = null, live = false, ended = false, chatSince = 0, msgs = [], viewers = [], unread = 0, tab = "chat";
+let camTrack = null, micTrack = null, screenTrack = null, camOn = true, micOn = true, sharing = false, mirror = true;
+const peers = new Map();        // viewerId -> { pc, video, audio, queue, state }
+let pollTimer = null, liveSince = null, quality = "std";
+
+/* ---------- helpers ---------- */
+async function api(url, opts) {
+    const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    if (r.status === 401) { location.href = "/login"; throw new Error("Please sign in again."); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.success === false) throw new Error(d.message || `Something went wrong (${r.status}).`);
+    return d;
+}
+const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+function note(text, kind, keep) {
+    const n = $("note");
+    if (!text) { n.hidden = true; return; }
+    n.className = "ls-note " + (kind || "info"); n.hidden = false;
+    n.innerHTML = `<i class="fas ${kind === "bad" ? "fa-circle-exclamation" : kind === "ok" ? "fa-circle-check" : kind === "warn" ? "fa-triangle-exclamation" : "fa-circle-info"}"></i><div>${esc(text)}</div>`;
+    clearTimeout(note.t); if (!keep) note.t = setTimeout(() => { n.hidden = true; }, 7000);
+}
+const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const timeOf = iso => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const initials = n => (n || "?").split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase();
+function avatar(url, name) { return url ? `<img src="${esc(url)}" alt="">` : esc(initials(name)); }
+
+/* ---------- media ---------- */
+function videoConstraints(deviceId) {
+    const q = QUALITY[quality];
+    return Object.assign({ width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: 30 } }, deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" });
+}
+async function startCamera(deviceId) {
+    try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(deviceId) });
+        const t = s.getVideoTracks()[0];
+        if (camTrack) camTrack.stop();
+        camTrack = t; camTrack.enabled = camOn;
+        t.addEventListener("ended", () => { if (camTrack === t) { note("Your camera stopped. Pick it again under Camera and microphone.", "warn"); } });
+        checks.cam = "ok";
+    } catch (e) { checks.cam = "bad"; note(e.name === "NotAllowedError" ? "Camera blocked. Allow the camera for this site in your browser’s address bar, then reload." : "No camera found. You can still go live with your screen and microphone.", "warn", true); }
+    applyOutgoing(); drawChecks();
+}
+async function startMic(deviceId) {
+    try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: true, noiseSuppression: true, autoGainControl: true }, deviceId ? { deviceId: { exact: deviceId } } : {}) });
+        const t = s.getAudioTracks()[0];
+        if (micTrack) micTrack.stop();
+        micTrack = t; micTrack.enabled = micOn;
+        meterOn(t); checks.mic = "ok";
+    } catch (e) { checks.mic = "bad"; note(e.name === "NotAllowedError" ? "Microphone blocked. Allow it for this site in your browser’s address bar, then reload." : "No microphone found. Learners won’t hear you.", "warn", true); }
+    applyOutgoing(); drawChecks();
+}
+async function listDevices() {
+    try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        const fill = (sel, kind, cur) => { const list = all.filter(d => d.kind === kind); $(sel).innerHTML = list.length ? list.map((d, i) => `<option value="${esc(d.deviceId)}" ${cur && d.deviceId === cur ? "selected" : ""}>${esc(d.label || (kind === "videoinput" ? "Camera " : "Microphone ") + (i + 1))}</option>`).join("") : "<option value=''>None found</option>"; };
+        fill("camSel", "videoinput", camTrack && camTrack.getSettings().deviceId);
+        fill("micSel", "audioinput", micTrack && micTrack.getSettings().deviceId);
+    } catch (e) {}
+}
+let meterCtx = null;
+function meterOn(track) {
+    try {
+        meterCtx = meterCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const src = meterCtx.createMediaStreamSource(new MediaStream([track])), an = meterCtx.createAnalyser();
+        an.fftSize = 512; src.connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        clearInterval(meterOn.t);
+        meterOn.t = setInterval(() => {
+            an.getByteTimeDomainData(buf); let peak = 0;
+            for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+            const lvl = micOn ? Math.min(100, peak / 64 * 100) : 0;
+            $("meter").style.width = lvl + "%";
+            if (lvl > 6) { checks.heard = "ok"; }
+        }, 80);
+    } catch (e) {}
+}
+const outVideo = () => sharing && screenTrack ? screenTrack : camTrack;
+function applyOutgoing() {
+    const v = outVideo();
+    $("preview").srcObject = v ? new MediaStream([v]) : null;
+    $("preview").classList.toggle("mirror", mirror && !sharing);
+    const showSlate = !v || (!sharing && !camOn);
+    $("slate").hidden = !showSlate;
+    if (showSlate) { $("slateT").textContent = v ? "Your camera is off" : "Starting your camera…"; $("slateS").textContent = v ? "Learners see this card with your initials. Your voice still goes out if the mic is on." : "Allow the camera and microphone when your browser asks."; }
+    $("srcChip").innerHTML = sharing ? '<i class="fas fa-display"></i> Sharing your screen' : camOn ? '<i class="fas fa-camera"></i> Camera' : '<i class="fas fa-video-slash"></i> Camera off';
+    peers.forEach(p => { if (p.video) p.video.replaceTrack(v || null).catch(() => {}); if (p.audio) p.audio.replaceTrack(micTrack || null).catch(() => {}); });
+    if (recorder) recorder.source(v);
+}
+function setBtn(id, on, onTxt, offTxt, onIcon, offIcon, danger) {
+    const b = $(id); b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("off", !on && danger); b.classList.toggle("on", on && !danger);
+    b.innerHTML = `<i class="fas ${on ? onIcon : offIcon}"></i><span>${on ? onTxt : offTxt}</span>`;
+}
+function pushSettings() { if (live) post(`/api/live/${CID}/settings`, { cam: sharing || camOn, mic: micOn, screen: sharing }).catch(() => {}); }
+
+$("micBtn").addEventListener("click", () => { micOn = !micOn; if (micTrack) micTrack.enabled = micOn; setBtn("micBtn", micOn, "Mic on", "Muted", "fa-microphone", "fa-microphone-slash", true); pushSettings(); });
+$("camBtn").addEventListener("click", () => { camOn = !camOn; if (camTrack) camTrack.enabled = camOn; setBtn("camBtn", camOn, "Camera on", "Camera off", "fa-video", "fa-video-slash", true); applyOutgoing(); pushSettings(); });
+$("shareBtn").addEventListener("click", async () => {
+    if (sharing) return stopShare();
+    if (!navigator.mediaDevices.getDisplayMedia) return note("This browser can’t share the screen. Use Chrome, Edge or Firefox on a computer.", "warn");
+    try {
+        const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 20 } }, audio: false });
+        screenTrack = s.getVideoTracks()[0]; screenTrack.contentHint = "detail";
+        screenTrack.addEventListener("ended", stopShare);
+        sharing = true; setBtn("shareBtn", true, "Stop sharing", "Share screen", "fa-display", "fa-display");
+        applyOutgoing(); pushSettings();
+    } catch (e) { if (e.name !== "NotAllowedError") note("Couldn’t share the screen: " + e.message, "warn"); }
+});
+function stopShare() {
+    if (screenTrack) { screenTrack.stop(); screenTrack = null; }
+    sharing = false; setBtn("shareBtn", false, "Stop sharing", "Share screen", "fa-display", "fa-display");
+    applyOutgoing(); pushSettings();
+}
+$("mirrorBtn").addEventListener("click", () => { mirror = !mirror; $("mirrorBtn").setAttribute("aria-pressed", String(mirror)); applyOutgoing(); });
+$("camSel").addEventListener("change", e => startCamera(e.target.value));
+$("micSel").addEventListener("change", e => startMic(e.target.value));
+$("qSel").addEventListener("change", e => { quality = e.target.value; if (camTrack) camTrack.applyConstraints(videoConstraints()).catch(() => {}); tuneBitrates(); });
+
+/* ---------- checklist ---------- */
+const checks = { cam: "", mic: "", heard: "", net: "" };
+function drawChecks() {
+    if (live || ended) return;
+    const rows = [
+        [checks.cam, checks.cam === "ok" ? "Camera works" : checks.cam === "bad" ? "No camera (screen sharing still works)" : "Checking the camera…"],
+        [checks.mic, checks.mic === "ok" ? "Microphone works" : checks.mic === "bad" ? "No microphone: learners won’t hear you" : "Checking the microphone…"],
+        [checks.heard, checks.heard === "ok" ? "We can hear you (the green bar moves)" : "Say something to test your microphone"],
+        [checks.net, checks.net === "ok" ? "Connected to eSchool" : checks.net === "bad" ? "Can’t reach eSchool: check your internet" : "Checking the connection…"],
+    ];
+    $("checks").innerHTML = rows.map(r => `<li class="${r[0]}"><i class="fas ${r[0] === "bad" ? "fa-xmark" : "fa-check"}"></i>${esc(r[1])}</li>`).join("");
+    $("goBtn").disabled = !(checks.net === "ok" && (camTrack || micTrack)) || ended;
+}
+setInterval(drawChecks, 1000);
+
+/* ---------- connections to each learner ---------- */
+function tuneBitrates() {
+    const n = Math.max(1, peers.size), kbps = Math.max(150, Math.min(QUALITY[quality].kbps, Math.floor(UPLOAD_BUDGET / n)));
+    peers.forEach(p => {
+        if (!p.video) return;
+        const prm = p.video.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        prm.encodings[0].maxBitrate = kbps * 1000; p.video.setParameters(prm).catch(() => {});
+    });
+}
+function closePeer(id) { const p = peers.get(id); if (p) { try { p.pc.close(); } catch (e) {} peers.delete(id); } }
+async function connect(viewerId) {
+    closePeer(viewerId);
+    const pc = new RTCPeerConnection(RTC);
+    const p = { pc, queue: [], state: "connecting" };
+    peers.set(viewerId, p);
+    p.video = pc.addTransceiver(outVideo() || "video", { direction: "sendonly" }).sender;
+    p.audio = pc.addTransceiver(micTrack || "audio", { direction: "sendonly" }).sender;
+    pc.onicecandidate = e => { if (e.candidate) post(`/api/live/${CID}/signal`, { to: viewerId, kind: "ice", payload: e.candidate }).catch(() => {}); };
+    pc.onconnectionstatechange = () => {
+        p.state = pc.connectionState;
+        if (pc.connectionState === "failed") closePeer(viewerId);
+        drawPeople();
+    };
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    await post(`/api/live/${CID}/signal`, { to: viewerId, kind: "offer", payload: pc.localDescription });
+    tuneBitrates();
+}
+async function onSignal(s) {
+    if (s.kind === "ready") { if (live) connect(s.from).catch(e => console.warn(e)); return; }
+    const p = peers.get(s.from); if (!p) return;
+    try {
+        if (s.kind === "answer") {
+            await p.pc.setRemoteDescription(s.payload);
+            for (const c of p.queue) await p.pc.addIceCandidate(c).catch(() => {});
+            p.queue = [];
+        } else if (s.kind === "ice") {
+            if (p.pc.remoteDescription) await p.pc.addIceCandidate(s.payload).catch(() => {}); else p.queue.push(s.payload);
+        } else if (s.kind === "bye") closePeer(s.from);
+    } catch (e) { console.warn("signal", e); }
+}
+
+/* ---------- polling ---------- */
+async function poll() {
+    let d;
+    try { d = await api(`/api/live/${CID}/state?chat=${chatSince}`); checks.net = "ok"; }
+    catch (e) { checks.net = "bad"; drawChecks(); return; }
+    info = d.info;
+    for (const s of d.signals) await onSignal(s);
+    viewers = d.viewers || [];
+    const ids = new Set(viewers.map(v => v.id));
+    peers.forEach((_, id) => { if (!ids.has(id)) closePeer(id); });
+    if (d.chat.length) {
+        d.chat.forEach(m => { const old = msgs.findIndex(x => x.id === m.id); if (old >= 0) msgs[old] = m; else msgs.push(m); });
+        chatSince = Math.max(chatSince, ...d.chat.map(m => m.id));
+        if (tab !== "chat") unread += d.chat.filter(m => !m.teacher).length;
+        drawChat();
+    }
+    $("vCount").textContent = d.viewers_count;
+    drawPeople();
+    if (live) drawStats(d);
+    if (info.state === "ended" && !ended) finish(null);
+}
+function drawHeader() {
+    $("title").textContent = info.title;
+    const st = new Date(info.start);
+    $("sub").textContent = [SUBJ[info.subject] || info.subject, info.grade, `${st.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} ${timeOf(info.start)}`, `${info.minutes} min planned`].filter(Boolean).join(" · ");
+    $("maxV").textContent = info.max_viewers;
+    $("lockChat").checked = info.chat_locked;
+    $("slateAv").textContent = initials(info.teacher);
+}
+function drawStats(d) {
+    $("checkH").textContent = "This class";
+    $("checks").innerHTML = "";
+    $("liveStats").hidden = false;
+    const conn = [...peers.values()].filter(p => p.state === "connected").length;
+    $("liveStats").innerHTML = [[d.viewers_count, "watching now"], [conn, "with a good connection"], [d.peak || 0, "most at once"], [d.total_joined || 0, "joined so far"]]
+        .map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+}
+function drawChat() {
+    $("chatN").hidden = !unread; $("chatN").textContent = unread;
+    if (!msgs.length) return;
+    const box = $("chat"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.innerHTML = msgs.map(m => `<div class="ls-msg ${m.teacher ? "t" : ""} ${m.deleted ? "del" : ""}"><span class="av">${avatar(m.avatar_url, m.name)}</span><div class="bd"><b>${esc(m.name)}${m.teacher ? "<em>Teacher</em>" : ""}</b><small>${timeOf(m.at)}</small><p>${m.deleted ? "Message removed" : esc(m.text)}</p></div>${m.deleted ? "" : `<button type="button" class="x" data-del="${m.id}" aria-label="Remove this message"><i class="fas fa-trash-can"></i></button>`}</div>`).join("");
+    if (atEnd) box.scrollTop = box.scrollHeight;
+}
+function drawPeople() {
+    const hands = viewers.filter(v => v.hand).length;
+    $("handN").hidden = !hands; $("handN").textContent = "✋ " + hands;
+    $("people").innerHTML = viewers.length ? viewers.map(v => {
+        const p = peers.get(v.id), st = !live ? "" : p && p.state === "connected" ? '<span class="net ok">● Watching</span>' : p ? '<span class="net wait">● Connecting</span>' : '<span class="net bad">● Waiting</span>';
+        return `<div class="ls-person ${v.hand ? "hand" : ""}"><span class="av">${avatar(v.avatar_url, v.name)}</span><div class="tx"><b>${v.hand ? "✋ " : ""}${esc(v.name)}</b><small>${v.role === "student" ? "Learner" : v.role === "parent" ? "Parent" : "Teacher"} · joined ${timeOf(v.joined_at)}</small></div>${st}${v.hand ? `<button type="button" class="ls-btn sm" data-lower="${v.id}">Lower hand</button>` : ""}</div>`;
+    }).join("") : `<div class="ls-empty"><i class="fas fa-users"></i>${live ? "Nobody is watching yet. Learners can join from Live Classes." : "Learners who open the class before you go live wait here."}</div>`;
+}
+document.querySelectorAll(".ls-tabs [data-tab]").forEach(b => b.addEventListener("click", () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll(".ls-tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+    document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== tab; });
+    if (tab === "chat") { unread = 0; drawChat(); }
+}));
+$("chatForm").addEventListener("submit", async e => {
+    e.preventDefault(); const t = $("chatIn").value.trim(); if (!t) return;
+    $("chatIn").value = "";
+    try { await post(`/api/live/${CID}/chat`, { text: t }); poll(); } catch (x) { note(x.message, "bad"); $("chatIn").value = t; }
+});
+$("chat").addEventListener("click", async e => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    try { await api(`/api/live/${CID}/chat/${b.dataset.del}`, { method: "DELETE" }); const m = msgs.find(x => x.id === Number(b.dataset.del)); if (m) { m.deleted = true; drawChat(); } } catch (x) { note(x.message, "bad"); }
+});
+$("people").addEventListener("click", async e => {
+    const b = e.target.closest("[data-lower]"); if (!b) return;
+    b.disabled = true; try { await post(`/api/live/${CID}/hand`, { user_id: Number(b.dataset.lower), up: false }); poll(); } catch (x) { note(x.message, "bad"); }
+});
+$("lockChat").addEventListener("change", e => post(`/api/live/${CID}/settings`, { chat_locked: e.target.checked }).then(() => note(e.target.checked ? "Chat paused: only you can send messages." : "Chat is open again.", "ok")).catch(x => note(x.message, "bad")));
+$("copyLink").addEventListener("click", async () => {
+    const url = location.origin + "/live/watch/" + CID, s = $("copyLink").querySelector("span");
+    try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; } catch (e) { s.textContent = url; }
+    setTimeout(() => { s.textContent = "Copy the watch link"; }, 2500);
+});
+
+/* ---------- go live / end ---------- */
+$("goBtn").addEventListener("click", async () => {
+    $("goBtn").disabled = true;
+    try {
+        const d = await post(`/api/live/${CID}/start`);
+        info = d.info; live = true; liveSince = Date.parse(info.went_live_at) || Date.now();
+        $("goBtn").hidden = true; $("endBtn").hidden = false;
+        pushSettings();
+        note("You’re live. Learners watching from Live Classes can see and hear you now.", "ok");
+        tickBadge();
+    } catch (e) { $("goBtn").disabled = false; note(e.message, "bad"); }
+});
+function tickBadge() {
+    clearInterval(tickBadge.t);
+    if (live) { $("badge").className = "ls-badge on"; $("badge").innerHTML = `<i></i> LIVE ${clock((Date.now() - liveSince) / 1000)}`; }
+    tickBadge.t = setInterval(() => {
+        if (live) { $("badge").className = "ls-badge on"; $("badge").innerHTML = `<i></i> LIVE ${clock((Date.now() - liveSince) / 1000)}`; }
+        if (recorder && recorder.started) $("recT").textContent = clock((Date.now() - recorder.started) / 1000);
+    }, 500);
+}
+$("endBtn").addEventListener("click", async () => {
+    const b = $("endBtn");
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.classList.add("sure"); b.innerHTML = '<i class="fas fa-stop"></i> Tap again to end'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.classList.remove("sure"); b.innerHTML = '<i class="fas fa-stop"></i> End class'; } }, 4000); return; }
+    b.disabled = true;
+    try { const d = await post(`/api/live/${CID}/end`); finish(d.summary); }
+    catch (e) { b.disabled = false; note(e.message, "bad"); }
+});
+async function finish(summary) {
+    ended = true; live = false;
+    peers.forEach((_, id) => closePeer(id));
+    clearInterval(pollTimer);
+    const blob = recorder ? await recorder.stop() : null;
+    [camTrack, micTrack, screenTrack].forEach(t => t && t.stop());
+    $("studio").hidden = true; $("goBtn").hidden = true; $("endBtn").hidden = true;
+    $("badge").className = "ls-badge"; $("badge").textContent = "ENDED";
+    const s = summary || {};
+    $("done").hidden = false;
+    $("done").innerHTML = `<div class="ic"><i class="fas fa-flag-checkered"></i></div><h2>Class ended</h2><p class="ls-muted">Learners see that the class has finished.</p>
+        <div class="ls-stats">${[[s.minutes ?? "–", "minutes live"], [s.learners ?? "–", "learners joined"], [s.peak ?? "–", "most at once"], [s.messages ?? "–", "chat messages"]].map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")}</div>
+        ${blob ? `<div class="ls-rec"><h3 style="font:700 1rem Poppins,sans-serif;margin-bottom:8px">Your recording (${(blob.size / 1048576).toFixed(1)} MB)</h3><video controls src="${URL.createObjectURL(blob)}"></video>
+            <div class="row"><input id="recTitle" maxlength="150" value="${esc(info.title)} (recording)" aria-label="Title for the recording">
+            <select class="ls-sel" id="recVis" style="width:auto"><option value="public">Everyone can watch</option><option value="private">Only me</option></select>
+            <button type="button" class="ls-btn primary" id="recSave"><i class="fas fa-cloud-arrow-up"></i> Save to Resources</button></div>
+            <div class="ls-bar" id="recBar" hidden><div></div></div><p class="ls-muted" id="recMsg" style="margin-top:8px">Saved recordings appear in your Resources, so learners who missed the class can watch it.</p></div>` : ""}
+        <div class="btns"><a class="ls-btn primary" href="/teacher-live"><i class="fas fa-list"></i> Back to live classes</a><a class="ls-btn" href="/teacher-dashboard">Dashboard</a></div>`;
+    if (blob) $("recSave").addEventListener("click", () => saveRecording(blob));
+}
+function saveRecording(blob) {
+    const subj = { math: "mathematics", english: "languages", kiswahili: "languages", csl: "general" }[info.subject] || "general";
+    const g = (info.grade || "").match(/(\d+)/), grade = g && Number(g[1]) <= 11 ? "grade-" + g[1] : "grade-10";
+    const fd = new FormData();
+    fd.append("file", blob, `live-class-${CID}.webm`);
+    fd.append("title", $("recTitle").value.trim() || info.title + " (recording)");
+    fd.append("description", `Recording of the live class “${info.title}”${info.description ? ": " + info.description : "."}`);
+    fd.append("category", subj); fd.append("difficulty", grade); fd.append("privacy", $("recVis").value);
+    fd.append("resourceType", "video");
+    if (recorder && recorder.seconds) fd.append("duration", String(Math.round(recorder.seconds)));
+    const x = new XMLHttpRequest(); x.open("POST", "/api/upload");
+    $("recBar").hidden = false; $("recSave").disabled = true;
+    x.upload.onprogress = e => { if (e.lengthComputable) $("recBar").firstChild.style.width = Math.round(e.loaded / e.total * 100) + "%"; };
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status < 300 && d.success) { $("recMsg").innerHTML = 'Saved. <a href="/teacher-resourses#mine" style="color:var(--ls-accent);font-weight:700">Open My uploads</a>'; }
+        else { $("recSave").disabled = false; $("recMsg").textContent = "Couldn’t save it: " + (d.message || "error " + x.status) + ". Try again."; } };
+    x.onerror = () => { $("recSave").disabled = false; $("recMsg").textContent = "The connection dropped. Try again."; };
+    x.send(fd);
+}
+
+/* ---------- recording (camera or screen + mic, drawn onto one canvas) ---------- */
+let recorder = null;
+function makeRecorder() {
+    if (!window.MediaRecorder) { note("This browser can’t record. Use Chrome, Edge or Firefox.", "warn"); return null; }
+    const cv = document.createElement("canvas"); cv.width = 1280; cv.height = 720;
+    const ctx = cv.getContext("2d"), vid = document.createElement("video"); vid.muted = true; vid.playsInline = true;
+    let src = null;
+    const draw = () => {
+        ctx.fillStyle = "#05070c"; ctx.fillRect(0, 0, cv.width, cv.height);
+        if (src && (sharing || camOn) && vid.videoWidth) {
+            const r = Math.min(cv.width / vid.videoWidth, cv.height / vid.videoHeight), w = vid.videoWidth * r, h = vid.videoHeight * r;
+            ctx.drawImage(vid, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+        } else { ctx.fillStyle = "#cbd5e1"; ctx.font = "600 36px Inter, sans-serif"; ctx.textAlign = "center"; ctx.fillText(info ? info.teacher : "", cv.width / 2, cv.height / 2); }
+    };
+    // a worker keeps the clock going when this tab is in the background (e.g. while presenting another window)
+    const worker = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),40)"], { type: "text/javascript" })));
+    worker.onmessage = draw;
+    const out = cv.captureStream(25);
+    const mix = new MediaStream([out.getVideoTracks()[0]].concat(micTrack ? [micTrack] : []));
+    const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    const mr = new MediaRecorder(mix, type ? { mimeType: type, videoBitsPerSecond: 1500000 } : {});
+    const parts = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    const R = {
+        started: Date.now(), seconds: 0,
+        source(track) { src = track; vid.srcObject = track ? new MediaStream([track]) : null; if (track) vid.play().catch(() => {}); },
+        stop() { return new Promise(res => { if (mr.state === "inactive") return res(parts.length ? new Blob(parts, { type: "video/webm" }) : null);
+            R.seconds = (Date.now() - R.started) / 1000; mr.onstop = () => { worker.terminate(); res(new Blob(parts, { type: "video/webm" })); }; mr.stop(); }); }
+    };
+    R.source(outVideo()); mr.start(2000);
+    return R;
+}
+$("recBtn").addEventListener("click", async () => {
+    if (!recorder) {
+        recorder = makeRecorder(); if (!recorder) return;
+        setBtn("recBtn", true, "Recording", "Record", "fa-circle-stop", "fa-circle-dot", false);
+        $("recBtn").classList.add("off"); $("recChip").hidden = false;
+        note("Recording. It stays on this computer until you save it to Resources after the class.", "info");
+        if (!live) tickBadge();
+    } else {
+        $("recBtn").disabled = true;
+        note("Recording stops when you end the class, so the whole lesson is in one video.", "info");
+    }
+});
+
+/* ---------- start ---------- */
+(async () => {
+    try { const c = await api("/api/calls/config"); if (c.iceServers && c.iceServers.length) RTC = { iceServers: c.iceServers }; } catch (e) {}
+    try { info = (await post(`/api/live/${CID}/join`)).info; checks.net = "ok"; drawHeader(); }
+    catch (e) { note(e.message, "bad", true); return; }
+    if (info.state === "ended") { finish(null); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { note("This browser can’t use the camera. Open eSchool in Chrome, Edge, Firefox or Safari.", "bad", true); }
+    else { await startCamera(); await startMic(); listDevices(); navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener("devicechange", listDevices); }
+    if (info.state === "live") {          // the page was reloaded during the class: carry on
+        live = true; liveSince = Date.parse(info.went_live_at) || Date.now();
+        $("goBtn").hidden = true; $("endBtn").hidden = false; tickBadge(); pushSettings();
+        note("You’re still live. Learners reconnect to you on their own.", "info");
+    } else {
+        const start = Date.parse(info.start);
+        if (start - Date.now() > 15 * 60000) note(`This class is planned for ${new Date(start).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}. You can still go live early; learners will be told.`, "info", true);
+    }
+    drawChecks(); poll(); pollTimer = setInterval(poll, 1500);
+})();
+})();
+</script>
+{% endblock %}

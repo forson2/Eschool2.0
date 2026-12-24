@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 87 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 92 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -117,6 +117,10 @@ python e2e/test_mobile_strategies.py              # the app's Strategies: a revi
 python e2e/test_mobile_help.py                    # the app's Help & Support: questions, a ticket sent, the team's reply, more info, solved
 python e2e/test_mobile_teachers.py                # the app's Teachers and Plans: ask a teacher, accepted, pay window, withdraw; the plans
 python e2e/test_mobile_parent.py                  # the app for parents: dashboard, report, access, pay, goals, progress, linking, a chat
+python e2e/test_mobile_parent_more.py             # parents: settings, privacy, a ticket, controls (save, pause), teachers (request, accept, pay)
+python e2e/parity/teacher_pages.py                # every teacher page, old vs new (PHONE=1 for phone)
+python e2e/parity/teacher_api.py                  # every address the teacher pages read, old vs new
+python e2e/test_web_teacher.py                    # the teacher website: every page, a to-do, accepting a parent's lesson request
 ```
 
 ## Moving users from the old app
@@ -410,6 +414,21 @@ API renders them itself with Jinja, as the old app did: `tools/copy_templates.py
 Compared with the old site by `e2e/parity/parent_pages.py` (PHONE=1 for phones): the same pixels apart from data
 (the child's badge number, and test live classes and teachers that only the new database has).
 
+### Website: the teacher area
+
+The old teacher pages (/teacher-dashboard, /teacher-rankings, /teacher-profile, /teacher-parent (Lesson requests),
+/teacher-schedule, /teacher-live and its studio, /teacher-messages, /teacher-progress, /teacher-settings,
+/teacher-support, and the old redirects from /teacher-upload, /teacher-resourses and /teacher-tutoring) are rendered
+by the API the same way as the parent pages, from `backend/app/legacy/templates/Teacher`. Their endpoints are ported
+(dashboard, to-dos, analytics, rankings, payouts, the private-lesson profile, lesson requests and sessions, reviews
+and replies, a teacher's and a learner's public profile, the Legend pictures). Pages rendered on the API now also get
+what the old app added to every signed-in page after drawing it (the saved browser data, the calls and time-zone
+scripts, and the attach-a-document button in a message box), on the parent pages too.
+`e2e/parity/teacher_pages.py`: every teacher page is the same pixels as the old site, at desktop and phone size, for
+a new teacher on empty databases (a few pixels move between runs: an animation caught at a different moment).
+`e2e/parity/teacher_api.py`: every address the pages read gives the same answer.
+As on the old site, only Eschool adds learning resources, so a teacher's upload page sends them to Lesson requests.
+
 ### App: the parent side
 
 A parent who signs in gets their own tabs (Dashboard, Children, Goals, Messages, Menu; `components/TabBar.tsx`
@@ -434,7 +453,21 @@ actions; everything else goes to the same old endpoints (`/api/parent/...`).
 - **Learner progress** (`parent/progress.tsx`): status, what stands out, eight key numbers, and Overview, Courses,
   Results (search, type, CSV), Activity, Lessons and Achievements, for 30 days, a term, a year or all time.
 - **Messages**: a parent's children and hired teachers as quick contacts above the chats.
-- Still on the website for now (Menu shows Soon): Teachers, Manage learner, Settings and Help & Support.
+- **Teachers** (`parent/teachers.tsx`): find teachers for each child (ranked by the child's weakest subjects, with
+  the match reasons), request lessons, pay once the teacher accepts, My teachers grouped by what needs doing, the
+  week's timetable and lesson-by-lesson report (rate a lesson, report a problem, cancel, share the report), the
+  messages and calls between teacher and child, and Manage teachers (payments, attendance, ending lessons,
+  reviews). It shares the About, Pay and End sheets with the learner's Teachers screen.
+- **Manage learner** (`parent/controls.tsx`): pause and resume (with a message), rules in place, who can talk to
+  the child, reading their messages (asks the child), everyone they talk to (approve, block, their conversation),
+  approving or blocking someone ahead of time, contact requests, features, and the activity timeline. Changes wait
+  for Save, as on the old page.
+- **Settings** (`parent/settings.tsx`, `parent/profile.tsx`, `parent/family.tsx`, `parent/policies.tsx`): profile
+  complete, personal details and location, linked children and what each shares, notifications and sign-in &
+  security (the shared screens), Privacy & data with the parent's own choices, and the policies word for word.
+- **Help & Support** (`parent/support.tsx`): tickets with the team's replies, the parent questions and guides,
+  and a new ticket about a child or a payment.
+- Teacher pictures (`/teacher-dp/<id>.svg`) are ported too, so they show on the website and in the app.
 
 ## Things that work differently on purpose
 
@@ -460,9 +493,8 @@ was never created, so two accounts could share one email. The new site refuses i
 1. ✅ **Foundation and accounts**: project setup, database, sign-up, sign-in, devices, user migration, and the old
    public layout, home page, sign-in, sign-up and welcome pages moved over unchanged
 2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard and
-   every learner page on the website and in the app, the parent pages on the website, and in the app the parent's
-   dashboard, children, goals, linking, progress and messages; still to do: the parent's teachers, controls,
-   settings and support in the app, then teacher and admin
+   every learner page on the website and in the app, the parent and teacher pages on the website, and in the app
+   the whole parent side; still to do: the teacher side of the app, and admin
 3. ◐ **Profile and settings**: ✅ settings page on the website and Settings in the app (details, privacy, password
    and email, devices, parent access); still to do: forgot or reset password by email, Google sign-in
 4. ◐ **Messages and notifications**: ✅ direct messages, files, block, mute and report on the website and in the app,

@@ -1,0 +1,387 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+<link href="/vendor/fonts/g-4dbb3220ef.css" rel="stylesheet">
+<style>
+/* ======================================================================
+   TEACHER: LIVE CLASSES
+   Create a class and teach it live INSIDE Eschool (camera, screen, chat,
+   raised hands, recording) from the Live studio. Learners watch it in
+   Eschool too; there are no outside links. Data: /api/live-classes.
+   Scoped to .tl with its own light/dark colours (data-no-theme).
+   No pop-ups: every message is shown on the page.
+   ====================================================================== */
+.tl {
+    --tl-accent: var(--primary-color, #4361ee);
+    --tl-accent-2: var(--secondary-color, #7209b7);
+    --tl-accent-soft: color-mix(in srgb, var(--tl-accent) 11%, transparent);
+    --tl-accent-line: color-mix(in srgb, var(--tl-accent) 35%, transparent);
+    --tl-live: #e11d48; --tl-live-soft: rgba(225, 29, 72, .09);
+    --tl-surface: #ffffff; --tl-surface-2: #f8fafc; --tl-hover: #f1f5f9; --tl-border: #e5e7eb;
+    --tl-text: #0f172a; --tl-text-2: #475569; --tl-text-3: #64748b;
+    --tl-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .06);
+    --tl-ok: #059669; --tl-ok-soft: #ecfdf5; --tl-bad: #dc2626; --tl-bad-soft: #fef2f2; --tl-warn: #b45309; --tl-warn-soft: #fffbeb;
+    max-width: 1320px; margin: 0 auto; color: var(--tl-text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body.dark-mode .tl {
+    --tl-accent-soft: color-mix(in srgb, var(--tl-accent) 22%, transparent);
+    --tl-accent-line: color-mix(in srgb, var(--tl-accent) 50%, transparent);
+    --tl-live: #fb7185; --tl-live-soft: rgba(244, 63, 94, .14);
+    --tl-surface: #111827; --tl-surface-2: #0f172a; --tl-hover: #1e293b; --tl-border: #263244;
+    --tl-text: #e5e7eb; --tl-text-2: #cbd5e1; --tl-text-3: #94a3b8;
+    --tl-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
+    --tl-ok: #34d399; --tl-ok-soft: rgba(16, 185, 129, .14); --tl-bad: #f87171; --tl-bad-soft: rgba(239, 68, 68, .14); --tl-warn: #fbbf24; --tl-warn-soft: rgba(245, 158, 11, .14);
+}
+.tl *, .tl *::before, .tl *::after { box-sizing: border-box; }
+.tl button, .tl input, .tl select, .tl textarea { font-family: inherit; }
+.tl :focus-visible { outline: 3px solid var(--tl-accent-line); outline-offset: 2px; }
+.tl [hidden] { display: none !important; }
+.tl h1, .tl h2, .tl h3, .tl p { margin: 0; }
+
+.tl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 15px; border-radius: 11px; border: 1px solid var(--tl-border); background: var(--tl-surface); color: var(--tl-text); font-weight: 600; font-size: .86rem; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+.tl-btn:hover { background: var(--tl-hover); }
+.tl-btn.primary { background: var(--tl-accent); border-color: transparent; color: #fff; }
+.tl-btn.primary:hover { background: var(--primary-dark, var(--tl-accent-2)); }
+.tl-btn.live { background: var(--tl-live); border-color: transparent; color: #fff; }
+.tl-btn.live:hover { background: #be123c; }
+.tl-btn.danger { color: var(--tl-bad); } .tl-btn.danger:hover { background: var(--tl-bad-soft); }
+.tl-btn.sure { background: var(--tl-bad); color: #fff; border-color: transparent; }
+.tl-btn.sm { height: 34px; padding: 0 12px; font-size: .8rem; border-radius: 9px; }
+.tl-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.tl-hero { position: relative; overflow: hidden; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 22px 26px; margin-bottom: 16px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, var(--tl-accent), var(--tl-accent-2)); box-shadow: 0 12px 30px color-mix(in srgb, var(--tl-accent) 28%, transparent); }
+.tl-hero::after { content: ''; position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+.tl-hero > * { position: relative; z-index: 1; }
+.tl-hero h1 { font: 800 1.7rem/1.2 'Poppins', sans-serif; color: #fff; margin-bottom: 6px; }
+.tl-hero p { font-size: .94rem; opacity: .95; max-width: 640px; line-height: 1.5; }
+.tl-hbtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 12px; font-weight: 800; font-size: .9rem; border: 1px solid #fff; background: #fff; color: var(--tl-live); cursor: pointer; }
+.tl-hbtn:hover { background: #fff1f2; }
+.tl-hbtn i.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tl-live); animation: tlP 1.2s infinite; }
+@keyframes tlP { 50% { opacity: .3; } }
+
+.tl-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tl-kpi { padding: 14px 16px; border-radius: 16px; background: var(--tl-surface); border: 1px solid var(--tl-border); box-shadow: var(--tl-shadow); }
+.tl-kpi i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.tl-kpi b { display: block; font: 700 1.3rem 'Poppins', sans-serif; }
+.tl-kpi span { font-size: .76rem; color: var(--tl-text-3); }
+
+.tl-note { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px; font-size: .87rem; line-height: 1.45; margin-bottom: 14px; }
+.tl-note.ok { background: var(--tl-ok-soft); color: var(--tl-ok); } .tl-note.bad { background: var(--tl-bad-soft); color: var(--tl-bad); } .tl-note.info { background: var(--tl-accent-soft); color: var(--tl-text); }
+.tl-note i { margin-top: 2px; }
+
+.tl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+.tl-card { background: var(--tl-surface); border: 1px solid var(--tl-border); border-radius: 18px; box-shadow: var(--tl-shadow); padding: 18px; min-width: 0; }
+.tl-card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.tl-card-h h2 { font: 700 1.05rem 'Poppins', sans-serif; display: flex; align-items: center; gap: 8px; }
+.tl-card-h h2 i { color: var(--tl-accent); }
+.tl-card-h .r { margin-left: auto; }
+.tl-muted { font-size: .84rem; color: var(--tl-text-3); line-height: 1.5; }
+
+/* form */
+.tl-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tl-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tl-f.wide { grid-column: 1 / -1; }
+.tl-f > label, .tl-f > .lbl { font-size: .8rem; font-weight: 700; color: var(--tl-text-2); }
+.tl-f .req { color: var(--tl-bad); }
+.tl-in, .tl-sel, .tl-ta { width: 100%; border-radius: 10px; border: 1px solid var(--tl-border); background: var(--tl-surface-2); color: var(--tl-text); font-size: .9rem; }
+.tl-in, .tl-sel { height: 42px; padding: 0 12px; }
+.tl-ta { min-height: 76px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+.tl-in:focus, .tl-sel:focus, .tl-ta:focus { outline: none; border-color: var(--tl-accent); box-shadow: 0 0 0 3px var(--tl-accent-soft); }
+.tl-f.err .tl-in, .tl-f.err .tl-sel { border-color: var(--tl-bad); }
+.tl-ferr { font-size: .76rem; font-weight: 600; color: var(--tl-bad); }
+.tl-ferr:empty { display: none; }
+.tl-hint { font-size: .74rem; color: var(--tl-text-3); }
+.tl-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tl-opt { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--tl-border); background: var(--tl-surface-2); cursor: pointer; }
+.tl-opt:hover { border-color: var(--tl-accent-line); }
+.tl-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.tl-opt i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: 0 0 auto; background: var(--tl-hover); color: var(--tl-text-2); font-size: .85rem; }
+.tl-opt b { display: block; font-size: .85rem; }
+.tl-opt span { font-size: .74rem; color: var(--tl-text-3); line-height: 1.35; }
+.tl-opt:has(input:checked) { border-color: var(--tl-accent); background: var(--tl-accent-soft); }
+.tl-opt:has(input:checked) i { background: var(--tl-accent); color: #fff; }
+.tl-opt:has(input:focus-visible) { outline: 3px solid var(--tl-accent-line); outline-offset: 2px; }
+.tl-durs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-durs button { height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--tl-border); background: var(--tl-surface-2); color: var(--tl-text-2); font-size: .78rem; font-weight: 600; cursor: pointer; }
+.tl-durs button[aria-pressed="true"] { background: var(--tl-accent); border-color: var(--tl-accent); color: #fff; }
+.tl-foot { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.tl-foot .msg { margin-right: auto; font-size: .82rem; font-weight: 600; }
+.tl-foot .msg.bad { color: var(--tl-bad); }
+
+/* list */
+.tl-tabs { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--tl-hover); }
+.tl-tabs button { height: 34px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--tl-text-2); font-weight: 700; font-size: .82rem; cursor: pointer; }
+.tl-tabs button[aria-selected="true"] { background: var(--tl-surface); color: var(--tl-text); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.tl-tabs .n { margin-left: 4px; font-size: .7rem; color: var(--tl-text-3); }
+.tl-list { display: flex; flex-direction: column; gap: 10px; }
+.tl-item { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 14px; border: 1px solid var(--tl-border); background: var(--tl-surface-2); flex-wrap: wrap; }
+.tl-item.live { border-color: color-mix(in srgb, var(--tl-live) 55%, transparent); background: var(--tl-live-soft); }
+.tl-date { width: 56px; flex: 0 0 auto; text-align: center; padding: 8px 0; border-radius: 12px; background: var(--tl-accent-soft); color: var(--tl-accent); }
+.tl-item.live .tl-date { background: var(--tl-live); color: #fff; }
+.tl-item.past .tl-date { background: var(--tl-hover); color: var(--tl-text-3); }
+.tl-date .m { display: block; font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; }
+.tl-date .d { display: block; font: 800 1.3rem/1.1 'Poppins', sans-serif; }
+.tl-main { flex: 1 1 260px; min-width: 0; }
+.tl-main h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .96rem; margin-bottom: 4px; }
+.tl-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .78rem; color: var(--tl-text-3); }
+.tl-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.tl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: .7rem; font-weight: 800; }
+.tl-chip.live { background: var(--tl-live); color: #fff; }
+.tl-chip.soon { background: var(--tl-warn-soft); color: var(--tl-warn); }
+.tl-chip.up { background: var(--tl-accent-soft); color: var(--tl-accent); }
+.tl-chip.done { background: var(--tl-ok-soft); color: var(--tl-ok); }
+.tl-chip.miss { background: var(--tl-hover); color: var(--tl-text-3); }
+.tl-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-empty { text-align: center; padding: 36px 14px; color: var(--tl-text-3); }
+.tl-empty i { font-size: 2rem; opacity: .6; display: block; margin-bottom: 10px; }
+.tl-empty h3 { font: 700 1rem 'Poppins', sans-serif; color: var(--tl-text); margin-bottom: 4px; }
+.tl-how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tl-how li span b { color: var(--tl-text); }
+.tl-how li { display: flex; gap: 10px; font-size: .84rem; color: var(--tl-text-2); line-height: 1.45; }
+.tl-how li > b { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .74rem; background: var(--tl-accent-soft); color: var(--tl-accent); }
+
+@media (max-width: 1100px) { .tl-grid { grid-template-columns: minmax(0, 1fr); } .tl-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+    .tl-hero { padding: 18px; border-radius: 16px; } .tl-hero h1 { font-size: 1.35rem; } .tl-hbtn { width: 100%; justify-content: center; }
+    .tl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tl-form, .tl-opts { grid-template-columns: minmax(0, 1fr); }
+    .tl-acts { width: 100%; } .tl-acts .tl-btn { flex: 1; }
+}
+</style>
+
+<div class="tl" data-no-theme id="tl">
+    <header class="tl-hero">
+        <div>
+            <h1>Live classes</h1>
+            <p>Teach live right here on Eschool: learners watch inside the app, ask in the chat and raise their hands. No Zoom or YouTube link needed.</p>
+        </div>
+        <button type="button" class="tl-hbtn" id="nowBtn"><i class="dot"></i> Go live now</button>
+    </header>
+    <div class="tl-kpis" id="kpis"></div>
+    <div id="note" hidden></div>
+
+    <div class="tl-grid">
+        <section class="tl-card">
+            <div class="tl-card-h">
+                <h2><i class="fas fa-video"></i> Your classes</h2>
+                <div class="r tl-tabs" role="tablist">
+                    <button type="button" role="tab" data-tab="up" aria-selected="true">Live &amp; upcoming <span class="n" id="nUp"></span></button>
+                    <button type="button" role="tab" data-tab="past" aria-selected="false">Past <span class="n" id="nPast"></span></button>
+                </div>
+            </div>
+            <div class="tl-list" id="list"><p class="tl-muted">Loading…</p></div>
+        </section>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+            <section class="tl-card" id="formCard">
+                <div class="tl-card-h"><h2><i class="fas fa-calendar-plus"></i> <span id="formH">Plan a class</span></h2></div>
+                <form class="tl-form" id="form" novalidate>
+                    <div class="tl-f wide" data-f="title"><label for="fTitle">Title <span class="req">*</span></label><input class="tl-in" id="fTitle" maxlength="120" placeholder="e.g. Grade 9 Maths: Simultaneous equations"><span class="tl-ferr"></span></div>
+                    <div class="tl-f" data-f="subject"><label for="fSubj">Subject <span class="req">*</span></label><select class="tl-sel" id="fSubj"><option value="">Choose</option>{% if live_subjects %}{% for k, name in live_subjects %}<option value="{{ k }}">{{ name }}</option>{% endfor %}{% else %}<option value="math">Mathematics</option><option value="english">English</option><option value="kiswahili">Kiswahili</option><option value="csl">CSL</option>{% endif %}</select><span class="tl-ferr"></span></div>
+                    <div class="tl-f"><label for="fGrade">Grade</label><select class="tl-sel" id="fGrade"></select></div>
+                    <div class="tl-f wide"><span class="lbl">When</span>
+                        <div class="tl-opts">
+                            <label class="tl-opt"><input type="radio" name="fWhen" value="now"><i class="fas fa-bolt"></i><div><b>Right now</b><span>Opens the studio straight away</span></div></label>
+                            <label class="tl-opt"><input type="radio" name="fWhen" value="later" checked><i class="far fa-calendar"></i><div><b>Schedule it</b><span>Learners can set a reminder</span></div></label>
+                        </div>
+                    </div>
+                    <div class="tl-f" data-f="date" id="dateF"><label for="fDate">Date <span class="req">*</span></label><input class="tl-in" type="date" id="fDate"><span class="tl-ferr"></span></div>
+                    <div class="tl-f" data-f="time" id="timeF"><label for="fTime">Start time <span class="req">*</span></label><input class="tl-in" type="time" id="fTime" step="300"><span class="tl-ferr"></span></div>
+                    <div class="tl-f wide"><span class="lbl">Length</span><div class="tl-durs" id="durs"></div></div>
+                    <div class="tl-f wide"><label for="fDesc">What it’s about</label><textarea class="tl-ta" id="fDesc" maxlength="600" placeholder="What learners should know or bring."></textarea></div>
+                    <div class="tl-f wide"><label for="fTopics">Topics (one per line)</label><textarea class="tl-ta" id="fTopics" placeholder="Elimination method&#10;Substitution method&#10;Word problems"></textarea><span class="tl-hint">Up to 8. Learners see them as “What you’ll cover”.</span></div>
+                    <div class="tl-foot"><span class="msg" id="fMsg" role="status"></span><button type="submit" class="tl-btn primary" id="fSave"><i class="fas fa-check"></i> <span>Schedule class</span></button></div>
+                </form>
+            </section>
+            <section class="tl-card">
+                <div class="tl-card-h"><h2><i class="fas fa-circle-question"></i> How a live class works</h2></div>
+                <ol class="tl-how">
+                    <li><b>1</b><span>Open the <b>studio</b> a few minutes early. Check your camera, microphone and the green sound bar.</span></li>
+                    <li><b>2</b><span>Press <b>Go live</b>. Learners with a reminder and learners who follow you are notified, and the class plays inside their Live Classes page.</span></li>
+                    <li><b>3</b><span>Share your screen for slides, read the chat, and lower hands as you answer questions.</span></li>
+                    <li><b>4</b><span>Press <b>End class</b> when you finish. Your camera and voice are recorded for Eschool (only admins can watch it). If you close the studio without ending, the class ends on its own after 15 minutes.</span></li>
+                </ol>
+                <p class="tl-muted" style="margin-top:12px">Video goes from your device to each learner, so a steady internet connection matters. A class whose time passes without going live moves to <b>Past</b> as “Not taught”; you can still teach it from there.</p>
+            </section>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SUBJ = Object.assign(Object.fromEntries({{ (live_subjects or []) | tojson }}), { math: "Mathematics", english: "English", kiswahili: "Kiswahili", csl: "CSL" });
+const DURS = [30, 40, 45, 60, 80, 90, 120];
+let classes = [], tab = "up", minutes = 60, skew = 0;
+$("fGrade").innerHTML = Array.from({ length: 11 }, (_, i) => `<option ${i === 9 ? "selected" : ""}>Grade ${i + 1}</option>`).join("");
+$("durs").innerHTML = DURS.map(d => `<button type="button" data-dur="${d}" aria-pressed="${d === minutes}">${d >= 60 ? (d / 60 | 0) + " h" + (d % 60 ? " " + d % 60 : "") : d + " min"}</button>`).join("");
+
+async function api(url, opts) {
+    const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    if (r.status === 401) { location.href = "/login"; throw new Error("Please sign in again."); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.success === false) throw new Error(d.message || `Something went wrong (${r.status}).`);
+    return d;
+}
+function note(text, kind) {
+    const n = $("note"); if (!text) { n.hidden = true; return; }
+    n.className = "tl-note " + (kind || "info"); n.hidden = false;
+    n.innerHTML = `<i class="fas ${kind === "bad" ? "fa-circle-exclamation" : kind === "ok" ? "fa-circle-check" : "fa-circle-info"}"></i><div>${esc(text)}</div>`;
+    clearTimeout(note.t); note.t = setTimeout(() => { n.hidden = true; }, 7000);
+}
+const now = () => Date.now() + skew;
+const pad = n => String(n).padStart(2, "0");
+const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtWhen = t => new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function inText(ms) { const m = Math.round(ms / 60000); if (m < 60) return `in ${m} min`; const h = Math.floor(m / 60); if (h < 24) return `in ${h} h ${m % 60 ? (m % 60) + " min" : ""}`.trim(); return `in ${Math.round(h / 24)} day${h < 36 ? "" : "s"}`; }
+
+/* ---------- status ---------- */
+function statusOf(c) {
+    const s = Date.parse(c.start), e = s + c.durationMin * 60000, t = now();
+    if (c.mode === "studio") {
+        if (c.state === "live") return "live";
+        if (c.state === "ended") return "done";
+        if (t > e) return "missed";
+        return t >= s - 15 * 60000 ? "soon" : "up";
+    }
+    return t >= e ? "done" : t >= s ? "live" : t >= s - 15 * 60000 ? "soon" : "up";
+}
+
+/* ---------- list ---------- */
+async function load() {
+    try {
+        const d = await api("/api/live-classes?mine=1");
+        classes = d.live_classes || [];
+        if (d.server_time) skew = Date.parse(d.server_time) - Date.now();
+    } catch (e) { $("list").innerHTML = `<div class="tl-note bad"><i class="fas fa-circle-exclamation"></i><div>Couldn’t load your classes: ${esc(e.message)}</div></div>`; return; }
+    draw();
+}
+function draw() {
+    const withSt = classes.map(c => Object.assign(c, { _st: statusOf(c) }));
+    const up = withSt.filter(c => ["live", "soon", "up"].includes(c._st)).sort((a, b) => (a._st === "live" ? -1 : 0) - (b._st === "live" ? -1 : 0) || Date.parse(a.start) - Date.parse(b.start));
+    const past = withSt.filter(c => ["done", "missed"].includes(c._st)).sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
+    $("nUp").textContent = up.length || ""; $("nPast").textContent = past.length || "";
+    const liveNow = up.find(c => c._st === "live");
+    $("nowBtn").innerHTML = liveNow ? '<i class="dot"></i> Back to your live class' : '<i class="dot"></i> Go live now';
+    $("nowBtn").dataset.go = liveNow && liveNow.mode === "studio" ? liveNow.id : "";
+    // numbers
+    const monthStart = new Date(now()); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+    const month = past.filter(c => Date.parse(c.start) >= monthStart.getTime() && c._st === "done");
+    const studioDone = past.filter(c => c._st === "done");
+    const k = [
+        ["fa-tower-broadcast", "#e11d48", up.filter(c => c._st === "live").length, "live now"],
+        ["fa-calendar-check", "#4361ee", up.length, "coming up"],
+        ["fa-flag-checkered", "#10b981", month.length, "taught this month"],
+        ["fa-users", "#0ea5e9", studioDone.length ? Math.round(studioDone.reduce((a, c) => a + (c.peak_viewers || 0), 0) / studioDone.length) : "–", "average learners at once"],
+        ["fa-calendar-xmark", "#64748b", past.filter(c => c._st === "missed").length, "planned but not taught"],
+    ];
+    $("kpis").innerHTML = k.map(x => `<div class="tl-kpi" style="--c:${x[1]}"><i class="fas ${x[0]}" aria-hidden="true"></i><b>${x[2]}</b><span>${x[3]}</span></div>`).join("");
+    const list = tab === "up" ? up : past;
+    $("list").innerHTML = list.length ? list.map(itemHTML).join("") : tab === "up"
+        ? '<div class="tl-empty"><i class="fas fa-video"></i><h3>No classes planned</h3><p class="tl-muted">Plan one with the form, or press <b>Go live now</b> to start teaching straight away.</p></div>'
+        : '<div class="tl-empty"><i class="fas fa-clock-rotate-left"></i><h3>No past classes yet</h3><p class="tl-muted">Classes you’ve taught show here with how many learners joined.</p></div>';
+    // classes whose time passed without going live move to Past: say so, so they don't look lost
+    const missed = past.filter(c => c._st === "missed").length;
+    if (tab === "up" && missed) $("list").insertAdjacentHTML("beforeend", `<p class="tl-muted" style="margin-top:4px"><i class="fas fa-circle-info"></i> ${missed} class${missed === 1 ? "" : "es"} whose time passed without going live ${missed === 1 ? "is" : "are"} under <button type="button" class="tl-btn sm" data-gopast style="height:28px">Past</button>. You can still teach ${missed === 1 ? "it" : "them"} or plan ${missed === 1 ? "it" : "them"} again.</p>`);
+}
+function itemHTML(c) {
+    const s = new Date(c.start), st = c._st;
+    const chip = { live: '<span class="tl-chip live">● LIVE</span>', soon: `<span class="tl-chip soon">Starts ${Date.parse(c.start) > now() ? inText(Date.parse(c.start) - now()) : "now"}</span>`, up: `<span class="tl-chip up">${inText(Date.parse(c.start) - now())}</span>`, done: '<span class="tl-chip done">Taught</span>', missed: '<span class="tl-chip miss">Not taught</span>' }[st];
+    const acts = [];
+    if (st === "missed") acts.push(`<a class="tl-btn sm primary" href="/teacher-live/studio/${c.id}"><i class="fas fa-tower-broadcast"></i> Teach it now</a>`);
+    if (st === "done" || st === "missed") acts.push(`<button type="button" class="tl-btn sm" data-again="${c.id}"><i class="fas fa-rotate-right"></i> Plan again</button>`);
+    if (["live", "soon", "up"].includes(st)) acts.push(`<a class="tl-btn sm ${st === "live" ? "live" : st === "soon" ? "primary" : ""}" href="/teacher-live/studio/${c.id}"><i class="fas fa-tower-broadcast"></i> ${st === "live" ? "Back to studio" : "Open studio"}</a>`);
+    if (st !== "done" && st !== "missed") acts.push(`<button type="button" class="tl-btn sm" data-copy="${c.id}"><i class="fas fa-link"></i> <span>Copy watch link</span></button>`);
+    if (st !== "live") acts.push(`<button type="button" class="tl-btn sm danger" data-del="${c.id}" aria-label="Delete ${esc(c.title)}"><i class="fas fa-trash-can"></i></button>`);
+    const meta = [`<span><i class="far fa-clock"></i> ${fmtWhen(s)}</span>`, `<span><i class="fas fa-hourglass-half"></i> ${c.durationMin} min</span>`,
+        `<span><i class="fas fa-book"></i> ${esc(SUBJ[c.subject] || c.subject)} · ${esc(c.grade)}</span>`,
+        ];
+    if (c.peak_viewers) meta.push(`<span><i class="fas fa-users"></i> ${c.peak_viewers} watching at most</span>`);
+    if (c.went_live_at && c.ended_at) meta.push(`<span><i class="fas fa-stopwatch"></i> ${Math.max(1, Math.round((Date.parse(c.ended_at) - Date.parse(c.went_live_at)) / 60000))} min live</span>`);
+    return `<div class="tl-item ${st === "live" ? "live" : st === "done" || st === "missed" ? "past" : ""}">
+        <div class="tl-date"><span class="m">${s.toLocaleDateString([], { month: "short" })}</span><span class="d">${s.getDate()}</span></div>
+        <div class="tl-main"><h3>${esc(c.title)} ${chip}</h3><div class="tl-meta">${meta.join("")}</div></div>
+        <div class="tl-acts">${acts.join("")}</div></div>`;
+}
+document.querySelectorAll(".tl-tabs [data-tab]").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; document.querySelectorAll(".tl-tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b))); draw(); }));
+function showTab(t) { tab = t; document.querySelectorAll(".tl-tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.tab === t))); draw(); }
+$("list").addEventListener("click", async e => {
+    if (e.target.closest("[data-gopast]")) { showTab("past"); return; }
+    const ag = e.target.closest("[data-again]");
+    if (ag) {        // copy the class into the form with a new date
+        const c = classes.find(x => String(x.id) === ag.dataset.again); if (!c) return;
+        $("fTitle").value = c.title; $("fSubj").value = c.subject; if (c.grade) $("fGrade").value = c.grade;
+        $("fDesc").value = c.description || ""; $("fTopics").value = (c.topics || []).join("\n");
+        minutes = DURS.includes(c.durationMin) ? c.durationMin : 60;
+        document.querySelectorAll("#durs button").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.dur) === minutes)));
+        document.querySelector('input[name="fWhen"][value="later"]').checked = true; syncForm();
+        $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); $("fDate").focus({ preventScroll: true });
+        note("Copied into the form. Choose a new date and time, then press Schedule class.", "info");
+        return;
+    }
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { const url = location.origin + "/live/watch/" + cp.dataset.copy, s = cp.querySelector("span"); try { await navigator.clipboard.writeText(url); s.textContent = "Copied"; } catch (x) { note("Learners’ link: " + url, "info"); } setTimeout(() => { s.textContent = "Copy watch link"; }, 2000); return; }
+    const del = e.target.closest("[data-del]");
+    if (del) {
+        if (!del.dataset.sure) { del.dataset.sure = "1"; del.classList.add("sure"); del.innerHTML = "Delete?"; setTimeout(() => { if (del.isConnected && del.dataset.sure) { delete del.dataset.sure; del.classList.remove("sure"); del.innerHTML = '<i class="fas fa-trash-can"></i>'; } }, 4000); return; }
+        del.disabled = true;
+        try { await api(`/api/live-classes/${del.dataset.del}`, { method: "DELETE" }); classes = classes.filter(c => String(c.id) !== del.dataset.del); draw(); note("Class deleted.", "ok"); }
+        catch (x) { del.disabled = false; note(x.message, "bad"); }
+    }
+});
+
+/* ---------- form ---------- */
+function whenNow() { return (document.querySelector('input[name="fWhen"]:checked') || {}).value === "now"; }
+function syncForm() {
+    $("dateF").hidden = $("timeF").hidden = whenNow();
+    $("fSave").querySelector("span").textContent = whenNow() ? "Create and open studio" : "Schedule class";
+    $("formH").textContent = whenNow() ? "Go live now" : "Plan a class";
+}
+document.querySelectorAll('input[name="fWhen"]').forEach(r => r.addEventListener("change", syncForm));
+$("durs").addEventListener("click", e => { const b = e.target.closest("[data-dur]"); if (!b) return; minutes = Number(b.dataset.dur); document.querySelectorAll("#durs button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("form").addEventListener("input", e => { const f = e.target.closest(".tl-f.err"); if (f) { f.classList.remove("err"); f.querySelector(".tl-ferr").textContent = ""; } });
+const t0 = new Date(now() + 60 * 60000); t0.setMinutes(Math.ceil(t0.getMinutes() / 15) * 15, 0, 0);
+$("fDate").value = localDate(t0); $("fDate").min = localDate(new Date(now())); $("fTime").value = `${pad(t0.getHours())}:${pad(t0.getMinutes())}`;
+$("nowBtn").addEventListener("click", () => {
+    if ($("nowBtn").dataset.go) { location.href = "/teacher-live/studio/" + $("nowBtn").dataset.go; return; }
+    document.querySelector('input[name="fWhen"][value="now"]').checked = true;
+    syncForm();
+    $("formCard").scrollIntoView({ behavior: "smooth", block: "start" }); $("fTitle").focus({ preventScroll: true });
+});
+$("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const errs = {}, title = $("fTitle").value.trim(), subject = $("fSubj").value;
+    if (!title) errs.title = "Give the class a title.";
+    if (!subject) errs.subject = "Choose the subject.";
+    let start = new Date(now());
+    if (!whenNow()) {
+        if (!$("fDate").value) errs.date = "Choose a date.";
+        if (!$("fTime").value) errs.time = "Choose a start time.";
+        if (!errs.date && !errs.time) { start = new Date(`${$("fDate").value}T${$("fTime").value}:00`); if (start.getTime() + minutes * 60000 < now()) errs.time = "That time has already passed."; }
+    }
+    document.querySelectorAll("#form .tl-f").forEach(f => { f.classList.remove("err"); const x = f.querySelector(".tl-ferr"); if (x) x.textContent = ""; });
+    const keys = Object.keys(errs);
+    if (keys.length) { keys.forEach(k => { const f = document.querySelector(`#form [data-f="${k}"]`); if (f) { f.classList.add("err"); f.querySelector(".tl-ferr").textContent = errs[k]; } }); const f = document.querySelector(`#form [data-f="${keys[0]}"] input, #form [data-f="${keys[0]}"] select`); if (f) f.focus(); return; }
+    const btn = $("fSave"); btn.disabled = true; $("fMsg").className = "msg"; $("fMsg").textContent = "Saving…";
+    try {
+        const d = await api("/api/live-classes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            title, subject, grade: $("fGrade").value, description: $("fDesc").value.trim(), topics: $("fTopics").value,
+            duration: minutes, start: start.toISOString() }) });
+        const c = d.live_class;
+        if (whenNow()) { location.href = "/teacher-live/studio/" + c.id; return; }
+        $("form").reset(); minutes = 60; syncForm();
+        $("fDate").value = localDate(t0); $("fTime").value = `${pad(t0.getHours())}:${pad(t0.getMinutes())}`;
+        document.querySelectorAll("#durs button").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.dur) === 60)));
+        $("fMsg").textContent = ""; btn.disabled = false;
+        tab = "up"; document.querySelectorAll(".tl-tabs [data-tab]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.tab === "up")));
+        await load();
+        note(`“${c.title}” is planned for ${fmtWhen(c.start)}. Learners can see it in Live Classes and set a reminder.`, "ok");
+    } catch (x) { btn.disabled = false; $("fMsg").className = "msg bad"; $("fMsg").textContent = x.message; }
+});
+syncForm(); load(); setInterval(load, 30000);
+})();
+</script>
+{% endblock %}

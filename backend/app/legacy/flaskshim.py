@@ -422,7 +422,7 @@ TEMPLATES = os.path.join(os.path.dirname(__file__), "templates")
 # Old templates rendered here for real, with Jinja as the old app did (tools/copy_templates.py copies them, with
 # CDN links pointed at this site's copies). Their pages loop over live data (each child, plan, grade), so they
 # can't be turned into fixed HTML ahead of time like the learner pages.
-RENDERED = ("Parent/",)
+RENDERED = ("Parent/", "Teacher/")
 _jinja = None
 
 
@@ -448,6 +448,10 @@ def render_template(name, **ctx):
         values.update(ctx)
         html = _jinja_env().get_template(name).render(**values)
         r = Response(html, mimetype="text/html")
+        # the old after_request hooks that added to every signed-in page (saved browser data; the calls, time-zone
+        # and attach-a-document scripts), as /page-extras does for the pages the website builds
+        from app.legacy import oldapp
+        r = oldapp.add_call_script_to_pages(oldapp.add_storage_sync_to_pages(r))
         r.headers[TEMPLATE_HEADER] = name
         r.headers["X-Eschool-Rendered"] = "1"
         return r

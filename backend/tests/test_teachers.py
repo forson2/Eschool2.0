@@ -51,3 +51,10 @@ def test_plans_page(client, register):
     r = client.post("/api/parent/payments", json={"plan": "basic", "days": 30, "reference": "SJK3H7XQ2P"}, headers=h)
     assert r.status_code == 503 and "not set up" in r.json()["message"]
     assert client.post("/api/parent/payments/online", json={"plan": "basic", "days": 30, "method": "card"}, headers=h).status_code == 503
+
+
+def test_teacher_picture(client, register):
+    """A teacher's picture (the numbered Eschool Educator emblem until their first Legend), as the old app drew it."""
+    t = register(email="pic.teacher@example.com", role="teacher").json()
+    r = client.get(f"/teacher-dp/{t['user']['id']}.svg?v=educator&d=16")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml") and r.text.startswith("<svg"), r.text[:200]

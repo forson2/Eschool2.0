@@ -12,6 +12,18 @@ import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
 import { exportData, LOCK_DOWN, MESSAGES_FROM, PROFILE_PARTS, VISIBILITY, type Privacy, type PrivacyData } from '@/lib/settings';
 
+/** A parent's choices, as on the old parent Settings page (their own children can always see and message them). */
+const PARENT_VIS: [Privacy['profile_visibility'], string, string][] = [
+  ['everyone', 'Everyone', 'Anyone signed in to Eschool.'],
+  ['teachers', 'Teachers', 'Teachers, plus your own children.'],
+  ['private', 'Only my children', 'Nobody else can open your profile.'],
+];
+const PARENT_MSG: [Privacy['messages_from'], string, string][] = [
+  ['everyone', 'Everyone', 'Anyone on Eschool.'],
+  ['following', 'People I follow', 'Plus teachers and your children.'],
+  ['teachers', 'Teachers only', 'Plus your children.'],
+];
+
 export default function PrivacySettings() {
   const { api, user, freshToken } = useSession();
   const load = useCallback(() => api.old<PrivacyData>('/api/privacy'), [api]);
@@ -39,13 +51,54 @@ export default function PrivacySettings() {
   };
 
   const isPrivate = pv?.profile_visibility === 'private';
+  const parent = (q.data?.role ?? user?.role) === 'parent';
+  const exportRow = (
+              <NavRow
+                testID="export"
+                icon="download"
+                color={palette.teal}
+                title={exporting ? 'Preparing your data…' : 'Download my data'}
+                value="A copy of everything Eschool keeps about you"
+                chevron={false}
+                onPress={async () => {
+                  if (exporting) return;
+                  setExporting(true);
+                  try {
+                    await exportData(api, freshToken, API_URL);
+                    toast.show('Your data is ready');
+                  } catch (e) {
+                    toast.show(e instanceof Error ? e.message : 'Please try again.', true);
+                  } finally {
+                    setExporting(false);
+                  }
+                }}
+              />
+  );
 
   return (
     <>
       <StatusBar style="dark" />
-      <SettingsPage title="Privacy & safety" refreshing={q.loading && !!q.data} onRefresh={q.reload}>
+      <SettingsPage title={parent ? 'Privacy & data' : 'Privacy & safety'} refreshing={q.loading && !!q.data} onRefresh={q.reload}>
         {!pv ? (
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
+        ) : parent ? (
+          <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
+            <Text style={styles.lead}>These choices are checked on Eschool&apos;s servers and save straight away. Your own children can always see and message you.</Text>
+            <Group title="Who can see your profile" footer="Your linked children can always open it.">
+              {PARENT_VIS.map(([k, label, desc]) => (
+                <ChoiceRow key={k} title={label} desc={desc} selected={pv.profile_visibility === k} onPress={() => change({ profile_visibility: k }, 'Saved.')} />
+              ))}
+            </Group>
+            <Group title="Who can message and call you" footer="Teachers and your own children can always reach you.">
+              {PARENT_MSG.map(([k, label, desc]) => (
+                <ChoiceRow key={k} title={label} desc={desc} selected={pv.messages_from === k} onPress={() => change({ messages_from: k }, 'Saved.')} />
+              ))}
+              <ToggleRow title="Show me in people search" desc="Teachers can find you by name to message you about your child." value={pv.searchable} onChange={(on) => change({ searchable: on }, 'Saved.')} />
+            </Group>
+            <Group title="Your data" footer="What Eschool keeps about you, and a copy you can take with you.">
+              {exportRow}
+            </Group>
+          </Animated.View>
         ) : (
           <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
             <Group title="Who can open your profile">
@@ -102,26 +155,7 @@ export default function PrivacySettings() {
                 }}
               />
               {learner ? <NavRow icon="family" color="#C2255C" title="Parents & guardians" value="What your parents can see" onPress={() => router.push('/settings/parents')} /> : null}
-              <NavRow
-                testID="export"
-                icon="download"
-                color={palette.teal}
-                title={exporting ? 'Preparing your data…' : 'Download my data'}
-                value="A copy of everything Eschool keeps about you"
-                chevron={false}
-                onPress={async () => {
-                  if (exporting) return;
-                  setExporting(true);
-                  try {
-                    await exportData(api, freshToken, API_URL);
-                    toast.show('Your data is ready');
-                  } catch (e) {
-                    toast.show(e instanceof Error ? e.message : 'Please try again.', true);
-                  } finally {
-                    setExporting(false);
-                  }
-                }}
-              />
+              {exportRow}
             </Group>
 
             <View style={styles.note}>
@@ -138,6 +172,7 @@ export default function PrivacySettings() {
 }
 
 const styles = StyleSheet.create({
+  lead: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginBottom: 6, marginHorizontal: 4 },
   note: { flexDirection: 'row', gap: 8, marginTop: 22, marginHorizontal: 4 },
   noteText: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 19, color: palette.inkMuted, flex: 1 },
 });

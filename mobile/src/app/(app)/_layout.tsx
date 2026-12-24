@@ -34,6 +34,13 @@ export default function AppLayout() {
       {/* a parent's pages that open over the tabs */}
       <Stack.Screen name="parent/link" />
       <Stack.Screen name="parent/progress" />
+      <Stack.Screen name="parent/teachers" />
+      <Stack.Screen name="parent/controls" />
+      <Stack.Screen name="parent/support" />
+      <Stack.Screen name="parent/settings" />
+      <Stack.Screen name="parent/profile" />
+      <Stack.Screen name="parent/family" />
+      <Stack.Screen name="parent/policies" />
         {/* Settings and the pages inside it */}
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/profile" />

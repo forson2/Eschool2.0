@@ -14,19 +14,19 @@ import { font, motion, palette, radii, type } from '@/constants/theme';
 import { absolute } from '@/lib/resources';
 import { useSession } from '@/lib/session';
 
-type TeacherCard = {
+export type TeacherCard = {
   id: number; name: string; initials?: string; avatar_url?: string | null; headline: string; subjects: string[]; accepting: boolean;
   score: number | null; score_reasons?: string[]; sessions_done: number; attendance_rate: number | null; rate: number | null; rating_count?: number;
   matches?: Record<string, { score: number; reasons: string[] }>;
 };
-type TeacherInfo = TeacherCard & { bio?: string; levels: string[]; qualifications: string[]; experience_label?: string; response_hours?: number | null };
-type Lesson = { id: number; starts_at: string; status: string; topic?: string; parent_rating?: number | null };
-type Engagement = {
+export type TeacherInfo = TeacherCard & { bio?: string; levels: string[]; qualifications: string[]; experience_label?: string; response_hours?: number | null };
+export type Lesson = { id: number; starts_at: string; status: string; topic?: string; parent_rating?: number | null };
+export type Engagement = {
   id: number; status: string; subject: string; sessions_per_week: number; rate: number | null; teacher_note?: string | null;
   teacher: { name: string; avatar_url?: string | null }; sessions?: Lesson[]; payments?: { status: string; sessions: number; reference: string }[];
   sessions_paid: number; sessions_used: number; sessions_left: number;
 };
-type PayOptions = { ready: boolean; currency: string; paybill?: string; till?: string; account_name?: string; confirm_time?: string; card?: boolean; mpesa_prompt?: boolean };
+export type PayOptions = { ready: boolean; currency: string; paybill?: string; till?: string; account_name?: string; confirm_time?: string; card?: boolean; mpesa_prompt?: boolean };
 type Lists = { teachers: TeacherCard[]; children: { id: number }[]; subjects: string[] };
 type Mine = { engagements: Engagement[]; payment: PayOptions; packs: number[] };
 
@@ -312,7 +312,7 @@ export default function TeachersScreen() {
 }
 
 // ---------------------------------------------------------------- the panel (the old page's drawer)
-function PanelModal({ panel, onClose, children }: { panel: Panel | null; onClose: () => void; children: ReactNode }) {
+export function PanelModal({ panel, onClose, children }: { panel: unknown; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={!!panel} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -325,7 +325,7 @@ function PanelModal({ panel, onClose, children }: { panel: Panel | null; onClose
     </Modal>
   );
 }
-function PanelHead({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
+export function PanelHead({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
       <View style={{ flex: 1 }}>
@@ -337,7 +337,7 @@ function PanelHead({ title, sub, onClose }: { title: string; sub?: string; onClo
   );
 }
 
-function About({ id, onAsk, onClose }: { id: number; onAsk: (t: TeacherCard) => void; onClose: () => void }) {
+export function About({ id, onAsk, onClose }: { id: number; onAsk: (t: TeacherCard) => void; onClose: () => void }) {
   const { api } = useSession();
   const [t, setT] = useState<TeacherInfo | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -423,7 +423,7 @@ function Ask({ teacher, subjects, meId, onDone, onClose }: { teacher: TeacherCar
   );
 }
 
-function Pay({ eng, options: o, packs, onDone, onClose }: { eng: Engagement; options: PayOptions; packs: number[]; onDone: (t: string) => void; onClose: () => void }) {
+export function Pay({ eng, options: o, packs, onDone, onClose }: { eng: Engagement; options: PayOptions; packs: number[]; onDone: (t: string) => void; onClose: () => void }) {
   const { api } = useSession();
   const [pack, setPack] = useState(packs.includes(4) ? 4 : packs[0]);
   const [ref, setRef] = useState('');
@@ -515,7 +515,7 @@ function Pay({ eng, options: o, packs, onDone, onClose }: { eng: Engagement; opt
   );
 }
 
-function End({ eng, cur, onDone, onClose }: { eng: Engagement; cur?: string; onDone: (t: string) => void; onClose: () => void }) {
+export function End({ eng, cur, onDone, onClose }: { eng: Engagement; cur?: string; onDone: (t: string) => void; onClose: () => void }) {
   const { api } = useSession();
   const [pv, setPv] = useState<{ taught: number; booked: number; refund_lessons: number; refund_amount: number } | null>(null);
   const [msg, setMsg] = useState('');

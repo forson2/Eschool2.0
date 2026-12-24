@@ -1,0 +1,649 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+{#
+    TEACHER PAGE - Help & Support  (templates/Teacher/teacher-support.html)
+    Route: /teacher-support (teachers opening /support are sent here).
+      GET  /api/complaints/mine            your tickets and the team's replies
+      POST /api/complaints                 send a ticket
+      POST /api/complaints/<id>/close      you mark your own ticket solved
+      POST /api/complaints/<id>/add        add more to your ticket (reopens one resolved in the last 7 days)
+      POST /api/complaints/<id>/seen       you opened the team's reply (clears "New reply")
+    Links: /teacher-support#t<id> opens that ticket.
+    Replies arrive in the notification bell too. The admin team answers on /admin_support.
+    No pop-ups: every message is shown on the page.
+#}
+<style>
+/* ======================================================================
+   HELP & SUPPORT (teachers)
+   Scoped to .hs. Own light and dark colours (data-no-theme); the main
+   colour follows Settings > Appearance through --primary-color. No pop-ups.
+   ====================================================================== */
+.hs {
+    --hs-accent: var(--primary-color, #4361ee);
+    --hs-accent-2: var(--secondary-color, #3a0ca3);
+    --hs-accent-dark: var(--primary-dark, #2a44c7);
+    --hs-accent-soft: color-mix(in srgb, var(--hs-accent) 11%, transparent);
+    --hs-accent-line: color-mix(in srgb, var(--hs-accent) 35%, transparent);
+    --hs-accent-text: var(--hs-accent);
+    --hs-surface: #ffffff; --hs-surface-2: #f8fafc; --hs-hover: #f1f5f9;
+    --hs-border: #e5e7eb; --hs-track: #e8edf3; --hs-input: #ffffff;
+    --hs-text: #0f172a; --hs-text-2: #475569; --hs-text-3: #64748b;
+    --hs-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 14px rgba(15, 23, 42, .06);
+    --hs-ok: #059669;   --hs-ok-soft: #ecfdf5;
+    --hs-warn: #b45309; --hs-warn-soft: #fffbeb;
+    --hs-bad: #dc2626;  --hs-bad-soft: #fef2f2;
+    --hs-info: #2563eb; --hs-info-soft: #eff6ff;
+    --hs-radius: 16px;
+    max-width: 1360px; margin: 0 auto; padding: 6px 0 40px;
+    font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--hs-text);
+}
+body.dark-mode .hs {
+    --hs-accent-soft: color-mix(in srgb, var(--hs-accent) 20%, transparent);
+    --hs-accent-line: color-mix(in srgb, var(--hs-accent) 45%, transparent);
+    --hs-accent-text: color-mix(in srgb, var(--hs-accent) 55%, #ffffff);
+    --hs-surface: #111827; --hs-surface-2: #0f172a; --hs-hover: #1e293b;
+    --hs-border: #263244; --hs-track: #263244; --hs-input: #0f172a;
+    --hs-text: #e5e7eb; --hs-text-2: #cbd5e1; --hs-text-3: #94a3b8;
+    --hs-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .25);
+    --hs-ok: #34d399;   --hs-ok-soft: rgba(16, 185, 129, .14);
+    --hs-warn: #fbbf24; --hs-warn-soft: rgba(245, 158, 11, .14);
+    --hs-bad: #f87171;  --hs-bad-soft: rgba(239, 68, 68, .14);
+    --hs-info: #60a5fa; --hs-info-soft: rgba(59, 130, 246, .14);
+}
+.hs *, .hs *::before, .hs *::after { box-sizing: border-box; }
+.hs h1, .hs h2, .hs h3, .hs h4, .hs p, .hs ul, .hs ol { margin: 0; }
+.hs button, .hs input, .hs select, .hs textarea { font-family: inherit; }
+.hs :focus-visible { outline: 3px solid var(--hs-accent-line); outline-offset: 2px; }
+.hs [hidden] { display: none !important; }
+.hs a { color: var(--hs-accent-text); }
+
+/* hero with search */
+.hs-hero { position: relative; overflow: hidden; padding: 28px 28px 24px; margin-bottom: 14px; border-radius: var(--hs-radius); color: #fff;
+    background: linear-gradient(135deg, var(--hs-accent), var(--hs-accent-2)); box-shadow: var(--hs-shadow); }
+.hs-hero::after { content: ""; position: absolute; right: -80px; top: -100px; width: 300px; height: 300px; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+.hs-hero-top { display: flex; align-items: center; gap: 16px; position: relative; z-index: 1; flex-wrap: wrap; }
+.hs-hero-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .28); flex-shrink: 0; }
+.hs-hero h1 { font-family: 'Poppins', sans-serif; font-size: 1.6rem; font-weight: 700; color: #fff; }
+.hs-hero p { margin-top: 4px; opacity: .93; font-size: .93rem; line-height: 1.55; color: #fff; }
+.hs-hero-top > div:not([class]) { flex: 1; min-width: 220px; }
+.hs-hero-stats { margin-left: auto; display: flex; gap: 10px; }
+.hs-hero-stat { min-width: 92px; text-align: center; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); }
+.hs-hero-stat b { display: block; font-family: 'Poppins', sans-serif; font-size: 1.25rem; line-height: 1.2; }
+.hs-hero-stat span { font-size: .72rem; opacity: .9; }
+.hs-search { position: relative; z-index: 1; margin-top: 18px; max-width: 720px; }
+.hs-search i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: #64748b; }
+.hs-search input { width: 100%; padding: 14px 16px 14px 44px; border-radius: 12px; border: 0; font-size: .95rem; background: #fff; color: #0f172a; box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
+.hs-search input:focus { outline: 3px solid rgba(255, 255, 255, .55); }
+body.dark-mode .hs-search input { background: #0f172a; color: #e5e7eb; }
+.hs-results { position: relative; z-index: 2; margin-top: 8px; max-width: 720px; border-radius: 12px; background: var(--hs-surface); border: 1px solid var(--hs-border); box-shadow: 0 12px 30px rgba(0, 0, 0, .18); overflow: hidden; }
+.hs-result { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 11px 14px; border: 0; border-bottom: 1px solid var(--hs-border); background: transparent; color: var(--hs-text-2); cursor: pointer; font-size: .84rem; }
+.hs-result:last-child { border-bottom: 0; }
+.hs-result:hover, .hs-result:focus-visible { background: var(--hs-hover); }
+.hs-result i { color: var(--hs-accent-text); margin-top: 3px; width: 16px; text-align: center; }
+.hs-result b { display: block; color: var(--hs-text); font-size: .88rem; }
+.hs-result mark { background: var(--hs-accent-soft); color: inherit; border-radius: 3px; padding: 0; }
+.hs-result.none { cursor: default; }
+
+/* topic cards */
+.hs-topics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.hs-topic { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--hs-border); background: var(--hs-surface); box-shadow: var(--hs-shadow); cursor: pointer; text-align: left; color: var(--hs-text-2); font-size: .78rem; line-height: 1.4; transition: border-color .15s, background-color .15s; }
+.hs-topic:hover { border-color: var(--hs-accent-line); background: var(--hs-hover); }
+.hs-topic i { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+body.dark-mode .hs-topic i { color: color-mix(in srgb, var(--c) 60%, #fff); }
+.hs-topic b { color: var(--hs-text); font-size: .88rem; }
+
+/* tabs */
+.hs-tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 14px; background: var(--hs-surface); border: 1px solid var(--hs-border); box-shadow: var(--hs-shadow); }
+.hs-tabs::-webkit-scrollbar { display: none; }
+.hs-tab { flex: 1 1 0; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--hs-text-2); font-weight: 600; font-size: .88rem; cursor: pointer; white-space: nowrap; }
+.hs-tab:hover { background: var(--hs-hover); color: var(--hs-text); }
+.hs-tab[aria-selected="true"] { background: var(--hs-accent); color: #fff; }
+.hs-count { font-size: .7rem; padding: 1px 7px; border-radius: 99px; background: var(--hs-track); color: var(--hs-text-2); }
+.hs-tab[aria-selected="true"] .hs-count { background: rgba(255, 255, 255, .25); color: #fff; }
+
+/* cards, buttons, notes */
+.hs-card { background: var(--hs-surface); border: 1px solid var(--hs-border); border-radius: var(--hs-radius); box-shadow: var(--hs-shadow); padding: 20px; min-width: 0; }
+.hs-card + .hs-card { margin-top: 14px; }
+.hs-card-h { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.hs-card-h .ic { width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--hs-accent-soft); color: var(--hs-accent-text); }
+.hs-card-h h2, .hs-card-h h3 { font-family: 'Poppins', sans-serif; font-size: 1.05rem; color: var(--hs-text); }
+.hs-card-h p { font-size: .83rem; color: var(--hs-text-3); margin-top: 2px; line-height: 1.5; }
+.hs-card-h .right { margin-left: auto; }
+.hs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 15px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: .85rem; text-decoration: none; line-height: 1.2; transition: background-color .15s, border-color .15s, color .15s; }
+.hs-btn-primary { background: var(--hs-accent); color: #fff !important; }
+.hs-btn-primary:hover:not(:disabled) { background: var(--hs-accent-dark); color: #fff; }
+.hs-btn-ghost { background: var(--hs-surface); color: var(--hs-text-2) !important; border-color: var(--hs-border); }
+.hs-btn-ghost:hover:not(:disabled) { background: var(--hs-hover); color: var(--hs-text); border-color: var(--hs-accent-line); }
+.hs-btn-sm { padding: 6px 11px; font-size: .79rem; }
+.hs-btn:disabled { opacity: .55; cursor: default; }
+.hs-note { display: flex; gap: 8px; align-items: flex-start; font-size: .86rem; line-height: 1.5; padding: 11px 14px; border-radius: 12px; margin-bottom: 12px; }
+.hs-note:empty { display: none; }
+.hs-note.ok { background: var(--hs-ok-soft); color: var(--hs-ok); } .hs-note.bad { background: var(--hs-bad-soft); color: var(--hs-bad); } .hs-note.info { background: var(--hs-info-soft); color: var(--hs-info); }
+.hs-note i { margin-top: 3px; }
+.hs-empty { text-align: center; padding: 30px 14px; color: var(--hs-text-3); font-size: .9rem; }
+.hs-empty > i { display: block; font-size: 2rem; opacity: .5; margin-bottom: 10px; }
+.hs-empty h3 { font-family: 'Poppins', sans-serif; font-size: 1.05rem; color: var(--hs-text); margin-bottom: 6px; }
+.hs-empty p { max-width: 460px; margin: 0 auto 12px; line-height: 1.6; }
+.hs-loading { padding: 26px; text-align: center; color: var(--hs-text-3); }
+
+/* layout */
+.hs-grid { display: block; }
+.hs-times { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .78rem; color: var(--hs-text-3); margin-top: 6px; }
+.hs-times span { display: inline-flex; gap: 6px; align-items: center; }
+.hs-side { display: flex; flex-direction: column; gap: 14px; }
+.hs-urgent { border-left: 5px solid var(--hs-bad); }
+.hs-urgent .ic { background: var(--hs-bad-soft) !important; color: var(--hs-bad) !important; }
+.hs-list { display: flex; flex-direction: column; gap: 10px; font-size: .84rem; color: var(--hs-text-2); line-height: 1.5; }
+.hs-list li { display: flex; gap: 10px; align-items: flex-start; }
+.hs-list li i { color: var(--hs-accent-text); margin-top: 3px; width: 16px; text-align: center; }
+.hs-list b { color: var(--hs-text); }
+.hs-hours { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .84rem; color: var(--hs-text-2); }
+.hs-hours b { color: var(--hs-text); text-align: right; }
+
+/* tickets */
+.hs-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.hs-fchip { border: 1px solid var(--hs-border); background: var(--hs-surface); color: var(--hs-text-2); padding: 6px 12px; border-radius: 99px; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.hs-fchip:hover { background: var(--hs-hover); color: var(--hs-text); }
+.hs-fchip[aria-pressed="true"] { background: var(--hs-accent-soft); border-color: var(--hs-accent-line); color: var(--hs-accent-text); }
+.hs-tickets { display: flex; flex-direction: column; gap: 10px; }
+.hs-ticket { border: 1px solid var(--hs-border); border-radius: 14px; background: var(--hs-surface); overflow: hidden; }
+.hs-ticket.answered { border-left: 4px solid var(--hs-ok); }
+.hs-ticket-head { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 14px 16px; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--hs-text-2); }
+.hs-ticket-head:hover { background: var(--hs-hover); }
+.hs-ticket-ic { width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--hs-accent-soft); color: var(--hs-accent-text); }
+.hs-ticket-main { flex: 1; min-width: 0; }
+.hs-ticket-main b { display: block; color: var(--hs-text); font-size: .93rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-ticket-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .76rem; color: var(--hs-text-3); margin-top: 3px; }
+.hs-ticket-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.hs-pill { flex-shrink: 0; font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+.hs-pill.open { background: var(--hs-warn-soft); color: var(--hs-warn); }
+.hs-pill.progress { background: var(--hs-info-soft); color: var(--hs-info); }
+.hs-pill.resolved { background: var(--hs-ok-soft); color: var(--hs-ok); }
+.hs-chev { color: var(--hs-text-3); transition: transform .2s; margin-top: 10px; }
+.hs-ticket-head[aria-expanded="true"] .hs-chev { transform: rotate(180deg); }
+.hs-ticket-body { padding: 0 16px 16px 66px; display: flex; flex-direction: column; gap: 12px; }
+.hs-steps { display: flex; gap: 0; align-items: center; font-size: .74rem; color: var(--hs-text-3); }
+.hs-step { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.hs-step i { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--hs-track); color: var(--hs-text-3); font-size: .6rem; }
+.hs-step.done { color: var(--hs-ok); } .hs-step.done i { background: var(--hs-ok); color: #fff; }
+.hs-step-line { flex: 1; min-width: 18px; max-width: 70px; height: 2px; background: var(--hs-track); margin: 0 8px; }
+.hs-step-line.done { background: var(--hs-ok); }
+.hs-msg { padding: 12px 14px; border-radius: 12px; font-size: .87rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.hs-msg small { display: block; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; white-space: normal; }
+.hs-msg.me { background: var(--hs-surface-2); border: 1px solid var(--hs-border); color: var(--hs-text-2); }
+.hs-msg.me small { color: var(--hs-text-3); }
+.hs-msg.team { background: var(--hs-ok-soft); color: var(--hs-text); border: 1px solid color-mix(in srgb, var(--hs-ok) 30%, transparent); }
+.hs-msg.team small { color: var(--hs-ok); }
+.hs-wait { font-size: .84rem; color: var(--hs-text-3); display: flex; gap: 8px; align-items: flex-start; }
+.hs-ticket-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.hs-pill.new { background: var(--hs-accent); color: #fff; }
+.hs-ticket.fresh { box-shadow: 0 0 0 2px var(--hs-accent-line); }
+.hs-thread { display: flex; flex-direction: column; gap: 8px; }
+.hs-msg.added small { color: var(--hs-text-3); }
+.hs-add { display: flex; flex-direction: column; gap: 8px; }
+.hs-add .hs-textarea { min-height: 84px; }
+.st-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* FAQ */
+.hs-faq-group + .hs-faq-group { margin-top: 18px; }
+.hs-faq-group h3 { display: flex; align-items: center; gap: 10px; font-family: 'Poppins', sans-serif; font-size: 1rem; color: var(--hs-text); margin-bottom: 8px; }
+.hs-faq-group h3 i { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); font-size: .8rem; }
+body.dark-mode .hs-faq-group h3 i { color: color-mix(in srgb, var(--c) 60%, #fff); }
+.hs-q { border-bottom: 1px solid var(--hs-border); }
+.hs-q:last-child { border-bottom: 0; }
+.hs-q button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 4px; border: 0; background: transparent; text-align: left; cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--hs-text); }
+.hs-q button:hover { color: var(--hs-accent-text); }
+.hs-q button i { margin-left: auto; color: var(--hs-text-3); transition: transform .2s; }
+.hs-q button[aria-expanded="true"] i { transform: rotate(180deg); }
+.hs-q .a { padding: 0 4px 14px; font-size: .87rem; color: var(--hs-text-2); line-height: 1.65; }
+.hs-q .a ol, .hs-q .a ul { padding-left: 20px; margin-top: 6px; }
+.hs-flash { animation: hsFlash 1.6s ease; border-radius: 10px; }
+@keyframes hsFlash { 0%, 40% { background: var(--hs-accent-soft); } 100% { background: transparent; } }
+
+/* guides */
+.hs-guides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hs-guide { display: flex; flex-direction: column; gap: 10px; }
+.hs-guide-top { display: flex; gap: 12px; align-items: flex-start; }
+.hs-guide-top i { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+body.dark-mode .hs-guide-top i { color: color-mix(in srgb, var(--c) 60%, #fff); }
+.hs-guide-top b { display: block; color: var(--hs-text); font-size: .95rem; }
+.hs-guide-top small { display: block; color: var(--hs-text-3); font-size: .78rem; margin-top: 2px; }
+.hs-guide ol { padding-left: 20px; font-size: .85rem; color: var(--hs-text-2); line-height: 1.6; display: flex; flex-direction: column; gap: 4px; }
+.hs-guide .hs-btn { align-self: flex-start; margin-top: auto; }
+
+/* form */
+.hs-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.hs-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hs-field.full { grid-column: 1 / -1; }
+.hs-field label, .hs-field .lbl { font-size: .8rem; font-weight: 700; color: var(--hs-text); }
+.hs-field .opt { font-weight: 500; color: var(--hs-text-3); }
+.hs-input, .hs-select, .hs-textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hs-border); background: var(--hs-input); color: var(--hs-text); font-size: .9rem; }
+.hs-input:focus, .hs-select:focus, .hs-textarea:focus { outline: none; border-color: var(--hs-accent); box-shadow: 0 0 0 3px var(--hs-accent-soft); }
+.hs-input.bad, .hs-select.bad, .hs-textarea.bad { border-color: var(--hs-bad); }
+.hs-textarea { resize: vertical; min-height: 150px; line-height: 1.55; }
+.hs-hint { font-size: .75rem; color: var(--hs-text-3); line-height: 1.45; display: flex; justify-content: space-between; gap: 10px; }
+.hs-err { font-size: .76rem; color: var(--hs-bad); }
+.hs-err:empty { display: none; }
+.hs-prio { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.hs-prio button { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 10px 12px; border: 2px solid var(--hs-border); border-radius: 12px; background: var(--hs-surface); color: var(--hs-text-3); font-size: .74rem; cursor: pointer; line-height: 1.35; }
+.hs-prio button b { display: flex; align-items: center; gap: 6px; color: var(--hs-text); font-size: .84rem; }
+.hs-prio button b i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.hs-prio button:hover { background: var(--hs-hover); }
+.hs-prio button[aria-checked="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); }
+.hs-suggest { padding: 12px 14px; border-radius: 12px; background: var(--hs-info-soft); font-size: .84rem; color: var(--hs-text-2); }
+.hs-suggest b { color: var(--hs-text); display: block; margin-bottom: 6px; }
+.hs-suggest button { display: block; border: 0; background: transparent; padding: 3px 0; color: var(--hs-accent-text); font-weight: 600; cursor: pointer; text-align: left; font-size: .84rem; }
+.hs-suggest button:hover { text-decoration: underline; }
+.hs-form-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--hs-border); }
+.hs-form-foot small { margin-right: auto; color: var(--hs-text-3); font-size: .78rem; }
+
+@media (max-width: 1200px) { .hs-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hs-guides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .hs-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+    .hs-hero { padding: 18px; }
+    .hs-hero h1 { font-size: 1.3rem; }
+    .hs-hero-stats { margin-left: 0; width: 100%; }
+    .hs-hero-stat { flex: 1; min-width: 0; }
+    .hs-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hs-guides, .hs-form, .hs-prio { grid-template-columns: minmax(0, 1fr); }
+    .hs-card { padding: 15px; }
+    .hs-ticket-body { padding: 0 14px 14px; }
+    .hs-form-foot .hs-btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .hs *, .hs *::before, .hs *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="hs" data-no-theme>
+    <header class="hs-hero">
+        <div class="hs-hero-top">
+            <div class="hs-hero-icon" aria-hidden="true"><i class="fas fa-headset"></i></div>
+            <div>
+                <h1>Help &amp; Support</h1>
+                <p>Answers to common questions, and a direct line to the Eschool team.</p>
+            </div>
+            <div class="hs-hero-stats" aria-label="Your tickets">
+                <div class="hs-hero-stat"><b id="hsStOpen">–</b><span>open</span></div>
+                <div class="hs-hero-stat"><b id="hsStNew">–</b><span>new replies</span></div>
+                <div class="hs-hero-stat"><b id="hsStDone">–</b><span>resolved</span></div>
+            </div>
+        </div>
+    </header>
+
+    <div class="hs-tabs" role="tablist" aria-label="Help">
+        <button type="button" class="hs-tab" role="tab" id="tab-tickets" data-tab="tickets" aria-controls="panel-tickets"><i class="fas fa-ticket"></i> My tickets <span class="hs-count" id="hsTicketCount">0</span></button>
+        <button type="button" class="hs-tab" role="tab" id="tab-faq" data-tab="faq" aria-controls="panel-faq"><i class="fas fa-circle-question"></i> Questions</button>
+        <button type="button" class="hs-tab" role="tab" id="tab-new" data-tab="new" aria-controls="panel-new"><i class="fas fa-pen-to-square"></i> Contact us</button>
+    </div>
+
+    <div class="hs-grid">
+        <div>
+            <div class="hs-note" id="hsNote" role="status" aria-live="polite"></div>
+
+            <!-- tickets -->
+            <section id="panel-tickets" role="tabpanel" aria-labelledby="tab-tickets" hidden>
+                <div class="hs-card">
+                    <div class="hs-card-h"><span class="ic"><i class="fas fa-ticket"></i></span><div><h2>My tickets</h2><p>Everything you've sent the team, with their replies.</p></div>
+                        <button type="button" class="hs-btn hs-btn-primary hs-btn-sm right" data-go="new"><i class="fas fa-plus"></i> New ticket</button></div>
+                    <div class="hs-filters" role="group" aria-label="Filter tickets" id="hsFilters"></div>
+                    <div class="hs-tickets" id="hsTickets"><div class="hs-loading">Loading your tickets...</div></div>
+                </div>
+            </section>
+
+            <!-- FAQ -->
+            <section id="panel-faq" role="tabpanel" aria-labelledby="tab-faq" hidden>
+                <div class="hs-card">
+                    <div class="hs-card-h"><span class="ic"><i class="fas fa-circle-question"></i></span><div><h2>Questions teachers ask</h2><p>Tap a question to see the answer.</p></div></div>
+                    <input class="hs-input" id="hsFaqQ" type="search" placeholder="Search the questions, e.g. payout, camera, review" aria-label="Search the questions" style="margin-bottom:12px">
+                    <div id="hsFaq"></div>
+                    <div class="hs-empty" id="hsFaqNone" hidden><i class="fas fa-magnifying-glass"></i><h3>No question matches</h3><p>Ask the team directly and they'll answer.</p><button type="button" class="hs-btn hs-btn-primary" data-go="new"><i class="fas fa-pen-to-square"></i> Contact us</button></div>
+                </div>
+            </section>
+
+
+            <!-- new ticket -->
+            <section id="panel-new" role="tabpanel" aria-labelledby="tab-new" hidden>
+                <form class="hs-card" id="hsForm" novalidate>
+                    <div class="hs-card-h"><span class="ic"><i class="fas fa-pen-to-square"></i></span><div><h2>Contact the Eschool team</h2><p>We answer here and in your notification bell.</p>
+                        <div class="hs-times"><span><i class="fas fa-bolt"></i> Urgent: within a few hours</span><span><i class="fas fa-clock"></i> Others: within 1 working day</span><span><i class="fas fa-money-bill-wave"></i> Payouts: usually the same day</span></div></div></div>
+                    <div class="hs-note" id="hsFormNote" role="alert"></div>
+                    <div class="hs-form">
+                        <div class="hs-field full">
+                            <label for="hsSubject">Subject</label>
+                            <input class="hs-input" id="hsSubject" maxlength="150" placeholder="e.g. Learners can't hear me in my live class" autocomplete="off">
+                            <span class="hs-err" id="errSubject"></span>
+                        </div>
+                        <div class="hs-field full">
+                            <label for="hsCategory">What is it about?</label>
+                            <select class="hs-select" id="hsCategory">
+                                <option value="">Choose a topic</option>
+                                <option value="uploads">Uploads and resources</option>
+                                <option value="live">Live classes and the studio</option>
+                                <option value="tutoring">Private teaching, payouts and missed lessons</option>
+                                <option value="profile">My profile and reviews</option>
+                                <option value="schedule">Schedule and messages</option>
+                                <option value="safety">A learner or safety concern</option>
+                                <option value="account">My account and sign-in</option>
+                                <option value="technical">Something isn't working</option>
+                                <option value="feature">An idea or request</option>
+                                <option value="other">Something else</option>
+                            </select>
+                            <span class="hs-err" id="errCategory"></span>
+                            <span class="hs-hint" id="hsSafetyTip" hidden><span><i class="fas fa-triangle-exclamation" style="color:var(--hs-bad)"></i> If a child is in danger now, call your local emergency number first. In a live class, delete the message or pause the chat, then send this ticket.</span></span>
+                        </div>
+                        <div class="hs-field full">
+                            <span class="lbl" id="hsPrioLbl">How urgent is it?</span>
+                            <div class="hs-prio" role="radiogroup" aria-labelledby="hsPrioLbl" id="hsPrio">
+                                <button type="button" role="radio" data-p="low" style="--c:#10b981" aria-checked="false"><b><i></i> Low</b>A question, no rush</button>
+                                <button type="button" role="radio" data-p="medium" style="--c:#3b82f6" aria-checked="true"><b><i></i> Normal</b>Something isn't right</button>
+                                <button type="button" role="radio" data-p="high" style="--c:#f59e0b" aria-checked="false"><b><i></i> High</b>Stopping me teaching</button>
+                                <button type="button" role="radio" data-p="urgent" style="--c:#ef4444" aria-checked="false"><b><i></i> Urgent</b>Safety, a live class now, or money</button>
+                            </div>
+                        </div>
+                        <div class="hs-field full">
+                            <label for="hsMessage">Tell us what happened</label>
+                            <textarea class="hs-textarea" id="hsMessage" maxlength="5000" placeholder="What were you trying to do, what happened instead, and when? For a resource or live class, give its title."></textarea>
+                            <span class="hs-hint"><span>The more detail, the faster we can help.</span><span id="hsMsgCount">0 / 5000</span></span>
+                            <span class="hs-err" id="errMessage"></span>
+                        </div>
+                    </div>
+                    <div class="hs-form-foot" style="margin-top:16px;">
+                        <small><i class="fas fa-lock"></i> Only you and the Eschool support team can see this ticket.</small>
+                        <button type="reset" class="hs-btn hs-btn-ghost">Clear</button>
+                        <button type="submit" class="hs-btn hs-btn-primary" id="hsSend"><i class="fas fa-paper-plane"></i> Send ticket</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var TOPICS = [
+        { key: 'uploads', icon: 'fa-cloud-arrow-up', c: '#0ea5e9', title: 'Uploads & resources', text: 'Files, covers, privacy and editing' },
+        { key: 'live', icon: 'fa-tower-broadcast', c: '#ef4444', title: 'Live classes', text: 'Studio, camera, chat and recordings' },
+        { key: 'tutoring', icon: 'fa-chalkboard-user', c: '#8b5cf6', title: 'Private teaching', text: 'Requests, fees and M-Pesa payments' },
+        { key: 'profile', icon: 'fa-id-badge', c: '#10b981', title: 'Profile & reviews', text: 'Followers, ratings and replies' },
+        { key: 'schedule', icon: 'fa-calendar-days', c: '#f59e0b', title: 'Schedule & messages', text: 'Planning your week and staying in touch' },
+        { key: 'account', icon: 'fa-user-gear', c: '#64748b', title: 'Your account', text: 'Sign-in, privacy and settings' }
+    ];
+    var FAQ = [
+        ['uploads', 'Which files can I upload, and how big?', 'Documents (PDF, Word, PowerPoint, Excel, text), pictures, videos (MP4, MOV, WEBM and more), audio (MP3, WAV, M4A) and ZIP files, up to 2 GB each. You can add several files at once on <a href="/teacher-upload">Upload</a>; each one gets its own title.'],
+        ['uploads', 'My upload is slow or stuck.', 'Large videos take time on slow connections. Keep the Upload page open until the bar reaches 100%; you can press <b>Stop</b> on one file without losing the others. If it stops at the same point every time, try a Wi-Fi connection or compress the video, then send us a ticket with the file type and size.'],
+        ['uploads', 'Who can see what I upload?', '<b>Public</b> resources show on your profile and in Resources for every learner, parent and teacher. <b>Only me</b> resources can only be opened by you. Change it any time under <a href="/teacher-resourses">Resources &gt; My uploads</a> with the Public / Private button.'],
+        ['live', 'How do I start a live class?', 'On <a href="/teacher-live">Live classes</a>, fill in the title, subject and grade, choose <b>Now</b> or a time, and save. Press <b>Open studio</b>, allow your camera and microphone, check the list, then press <b>Go live</b>. Learners watch inside Eschool on their Live page; no outside link is needed.'],
+        ['live', 'The studio says it can\'t use my camera or microphone.', 'Your browser has blocked them. Press the camera or lock icon in the address bar, allow camera and microphone for Eschool, then reload the studio. Close other apps that use the camera (Zoom, Meet, WhatsApp calls). On a phone, use Chrome or Safari, not an in-app browser.'],
+        ['live', 'Are my live classes recorded?', 'Yes. From the moment you press <b>Go live</b>, Eschool records what you show and say (your camera or shared screen, and your voice). Learners\' cameras and voices are never recorded. Only Eschool admins can watch recordings, to settle complaints fairly, and they are deleted after 90 days. You\'ll see a red <b>REC</b> badge in the studio while it records.'],
+        ['live', 'I closed the studio by mistake. What happens to my class?', 'Open it again from <a href="/teacher-live">Live classes</a> with <b>Back to studio</b>, and learners reconnect. If you don\'t come back, the class ends on its own after 15 minutes. A class whose time passed without going live moves to <b>Past</b> as “Not taught”; you can still press <b>Teach it now</b> or <b>Plan again</b>.'],
+        ['tutoring', 'Where do I see requests from parents?', 'In <a href="/teacher-settings#teaching">Settings &gt; Teaching</a>. Each request shows the child, subject, times that suit them, goals and the parent\'s message. Accept with your fee per session, or decline with a short reason; the parent is told straight away.'],
+        ['tutoring', 'How do I get paid for private lessons?', 'The family pays Eschool for a pack of lessons. Eschool holds the money until each lesson happens, then pays you once a month, on pay day, for the lessons of the month before, minus Eschool\'s share. You get a notification with the amount and the transaction code. Make sure Eschool has your <b>payout number</b>; if it doesn\'t, send a ticket under "Private teaching, payouts and missed lessons".'],
+        ['tutoring', 'What happens when a lesson is missed?', 'If the learner didn\'t come and you waited, Eschool checks it and you are still paid. If you missed it, the family gets that lesson\'s money back. If you and the family agreed to move it, it goes back to be booked again and nothing is lost. Write what happened in the lesson notes: Eschool reads them, and the parent\'s note, before deciding.'],
+        ['tutoring', 'A payout is missing or the amount looks wrong.', 'Open <a href="/teacher-profile#rankings">your profile</a> to check your lessons, then send a ticket with the month and the lessons you think are missing. Lessons still being checked are paid on the next pay day once they are decided.'],
+        ['profile', 'How do I make my profile stand out?', 'Add a one-line headline, the subjects and grades you teach, your qualifications and years of experience on <a href="/teacher-profile">your profile</a>. Profiles that are filled in, with public resources, are chosen far more often by parents.'],
+        ['profile', 'How do badges and rankings work?', 'You earn badges by teaching on Eschool: lessons taught, holding lessons as booked, good reviews, live classes and helpful resources. Each badge goes from Bronze up to Diamond, and badges once earned are kept. Your place among teachers is on the <b>Rankings</b> tab of <a href="/teacher-profile#rankings">your profile</a>.'],
+        ['profile', 'Can I change my profile picture?', 'No. Profile pictures can\'t be changed on Eschool, so your initials are shown. Your name, headline, subjects and qualifications are what parents look at.'],
+        ['profile', 'Can I remove a bad review?', 'You can\'t delete reviews, but you can reply once to each one on your profile. A calm, helpful reply reads well to parents. If a review is abusive, false or about someone else, send us a ticket and we\'ll look at it.'],
+        ['schedule', 'How do I plan my week?', 'On <a href="/teacher-schedule">Schedule</a>, press <b>New event</b> to add classes, private lessons, meetings and marking time. Repeat them weekly, mark them done, and see your live classes alongside. Press <b>Add to calendar app</b> to export everything as an .ics file.'],
+        ['schedule', 'How do I message a parent or learner?', 'Open <a href="/teacher-messages">Messages</a>, search for the person by name and write. Use the filter chips to see only learners or parents, and save quick replies for things you say often. Some learners only accept messages from people they follow; their parents can always be reached.'],
+        ['account', 'How do I change my password?', 'Go to <a href="/teacher-settings#security">Settings &gt; Sign-in &amp; security</a> and press <b>Change password</b>. Your other devices are signed out; this one stays signed in.'],
+        ['account', 'How do I close my teacher account?', 'Send us a ticket under "My account and sign-in". We\'ll confirm the request with you, explain what happens to your resources, reviews and private learners, and close it for you.']
+    ];
+    var STATUS = { pending: ['open', 'Waiting for the team'], 'in-progress': ['progress', 'Answered'], resolved: ['resolved', 'Resolved'] };
+    var CAT = { uploads: ['fa-cloud-arrow-up', 'Uploads'], live: ['fa-tower-broadcast', 'Live classes'], tutoring: ['fa-chalkboard-user', 'Private teaching'], profile: ['fa-id-badge', 'Profile'],
+                safety: ['fa-shield-halved', 'Safety'], account: ['fa-user-gear', 'Account'], technical: ['fa-screwdriver-wrench', 'Not working'], feature: ['fa-lightbulb', 'Idea'],
+                payments: ['fa-receipt', 'Payments'], billing: ['fa-receipt', 'Billing'], course: ['fa-book', 'Course'], content: ['fa-file-lines', 'Content'], other: ['fa-circle-question', 'Other'] };
+    var S = { tab: 'tickets', tickets: [], filter: 'all', faqTopic: 'all', priority: 'medium', open: {} };
+
+    function $(id) { return document.getElementById(id); }
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function strip(html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent; }
+    function note(el, msg, type) {
+        el = $(el); el.className = 'hs-note ' + (type || 'info');
+        el.innerHTML = msg ? '<i class="fas ' + (type === 'ok' ? 'fa-circle-check' : type === 'bad' ? 'fa-circle-exclamation' : 'fa-circle-info') + '"></i><span></span>' : '';
+        if (msg) el.querySelector('span').textContent = msg;
+        clearTimeout(el._t); if (msg && type !== 'bad') el._t = setTimeout(function () { el.innerHTML = ''; }, 8000);
+    }
+    function when(iso) {
+        var d = new Date(iso); if (!iso || isNaN(d)) return '';
+        var s = (Date.now() - d) / 1000;
+        if (s < 120) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+        var days = Math.floor(s / 86400); if (days === 1) return 'yesterday'; if (days < 7) return days + ' days ago';
+        return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    async function api(url, opt) {
+        var r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}));
+        if (r.status === 401) { location.href = '/Login'; throw new Error('Please sign in again.'); }
+        var d = null; try { d = await r.json(); } catch (e) { /* none */ }
+        if (!r.ok || (d && d.success === false)) throw new Error((d && d.message) || ('Something went wrong (' + r.status + ').'));
+        return d || {};
+    }
+
+    /* ---------- tabs ---------- */
+    var TABS = ['tickets', 'faq', 'new'];
+    function openTab(name, focus) {
+        if (TABS.indexOf(name) < 0) name = 'tickets';
+        S.tab = name;
+        TABS.forEach(function (t) { var on = t === name; $('tab-' + t).setAttribute('aria-selected', String(on)); $('tab-' + t).tabIndex = on ? 0 : -1; $('panel-' + t).hidden = !on; });
+        try { history.replaceState(null, '', '#' + name); } catch (e) { /* ignore */ }
+        if (focus) $('tab-' + name).focus();
+        if (name === 'new') setTimeout(function () { if (!$('hsSubject').value) $('hsSubject').focus(); }, 40);
+    }
+    document.querySelector('.hs-tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
+    document.querySelector('.hs-tabs').addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        var i = (TABS.indexOf(S.tab) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length; openTab(TABS[i], true);
+    });
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.hs [data-go]'); if (b) { openTab(b.dataset.go); document.querySelector('.hs-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+
+    /* ---------- FAQ ---------- */
+    var faqQ = '';
+    function renderFaq() {
+        var words = faqQ.toLowerCase().split(/\s+/).filter(Boolean), shownAny = false;
+        var hit = function (q) { var txt = (q[1] + ' ' + strip(q[2])).toLowerCase(); return words.every(function (w) { return txt.indexOf(w) > -1; }); };
+        $('hsFaq').innerHTML = TOPICS.map(function (t) {
+            var qs = FAQ.map(function (q, i) { return [q, i]; }).filter(function (p) { return p[0][0] === t.key && hit(p[0]); });
+            if (!qs.length) return '';
+            shownAny = true;
+            return '<div class="hs-faq-group"><h3><i class="fas ' + t.icon + '" style="--c:' + t.c + '"></i>' + esc(t.title) + '</h3>' + qs.map(function (p) {
+                var q = p[0], i = p[1];
+                var open = !!S.open[i] || (words.length && qs.length <= 2);
+                return '<div class="hs-q" id="faq-' + i + '"><button type="button" aria-expanded="' + open + '" aria-controls="faqa-' + i + '" data-q="' + i + '">' + esc(q[1]) + '<i class="fas fa-chevron-down" aria-hidden="true"></i></button><div class="a" id="faqa-' + i + '"' + (open ? '' : ' hidden') + '>' + q[2] + '</div></div>';
+            }).join('') + '</div>';
+        }).join('');
+        $('hsFaqNone').hidden = shownAny;
+    }
+    var fqt; $('hsFaqQ').addEventListener('input', function () { var v = this.value.trim(); clearTimeout(fqt); fqt = setTimeout(function () { faqQ = v; renderFaq(); }, 150); });
+    $('hsFaq').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-q]'); if (!b) return;
+        var i = +b.dataset.q; S.open[i] = !S.open[i];
+        b.setAttribute('aria-expanded', String(S.open[i])); $('faqa-' + i).hidden = !S.open[i];
+    });
+
+    /* ---------- tickets ---------- */
+    function fullDate(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    var loading = null, lastSig = '';
+    function loadTickets() {
+        if (loading) return loading;
+        loading = (async function () {
+            try { S.tickets = (await api('/api/complaints/mine')).complaints || []; renderTickets(); }
+            catch (e) { if (!S.tickets.length) { lastSig = ''; $('hsTickets').innerHTML = '<div class="hs-empty"><i class="fas fa-triangle-exclamation"></i><h3>Couldn\'t load your tickets</h3><p>' + esc(e.message) + '</p><button type="button" class="hs-btn hs-btn-ghost" data-retry>Try again</button></div>'; } }
+            finally { loading = null; }
+        })();
+        return loading;
+    }
+    function answeredOf(x) { return (x.thread || []).some(function (m) { return m.who === 'support'; }) || !!x.response; }
+    function renderTickets() {
+        var t = S.tickets;
+        var fresh = t.filter(function (x) { return x.new_reply; }).length, open = t.filter(function (x) { return x.status !== 'resolved'; }).length;
+        $('hsTicketCount').textContent = fresh ? fresh + ' new' : t.length;
+        $('hsStOpen').textContent = open; $('hsStNew').textContent = fresh; $('hsStDone').textContent = t.length - open;
+        var waitingAnswer = function (x) { return x.status !== 'resolved' && answeredOf(x); };
+        var groups = [['all', 'All', t.length], ['open', 'Open', open], ['answered', 'Answered', t.filter(waitingAnswer).length], ['resolved', 'Resolved', t.length - open]];
+        var shown = t.filter(function (x) {
+            return S.filter === 'all' || (S.filter === 'open' && x.status !== 'resolved') || (S.filter === 'resolved' && x.status === 'resolved') || (S.filter === 'answered' && waitingAnswer(x));
+        });
+        var html;
+        if (!t.length) html = '<div class="hs-empty"><i class="fas fa-ticket"></i><h3>No tickets yet</h3><p>When you contact the team, your ticket and their replies appear here. Many answers are already under Questions.</p><button type="button" class="hs-btn hs-btn-primary" data-go="new"><i class="fas fa-plus"></i> Contact us</button></div>';
+        else if (!shown.length) html = '<div class="hs-empty"><i class="fas fa-filter"></i><h3>Nothing here</h3><p>No tickets match this filter.</p></div>';
+        else html = shown.map(ticketHtml).join('');
+        var filters = groups.map(function (g) { return '<button type="button" class="hs-fchip" data-filter="' + g[0] + '" aria-pressed="' + (S.filter === g[0]) + '">' + g[1] + ' (' + g[2] + ')</button>'; }).join('');
+        // redraw only when something changed (it checks every minute) and never while typing in a ticket
+        var sig = filters + html;
+        if (sig === lastSig) return;
+        var a = document.activeElement;
+        if (a && a.tagName === 'TEXTAREA' && $('hsTickets').contains(a) && a.value) return;
+        lastSig = sig;
+        $('hsFilters').innerHTML = filters;
+        $('hsTickets').innerHTML = html;
+    }
+    function ticketHtml(x) {
+        var id = Number(x.id), cat = CAT[x.category] || CAT.other, open = !!S.open['t' + id];
+        var answered = answeredOf(x), resolved = x.status === 'resolved';
+        var thread = x.thread && x.thread.length ? x.thread : [{ who: 'person', kind: 'first', text: x.description, at: x.created_at }].concat(x.response ? [{ who: 'support', text: x.response, at: x.response_date }] : []);
+        // oldest first by time (the latest reply is stored apart from the rest, so put it where it belongs)
+        thread = thread.map(function (m, i) { return [m, i]; }).sort(function (p, q) { var a = Date.parse(p[0].at) || 0, b = Date.parse(q[0].at) || 0; return a - b || p[1] - q[1]; }).map(function (p) { return p[0]; });
+        var last = thread[thread.length - 1] || {};
+        var st = resolved ? STATUS.resolved : (last.who === 'support' ? STATUS['in-progress'] : STATUS.pending);
+        var prio = { low: 'Low', medium: 'Normal', high: 'High', urgent: 'Urgent' }[x.priority] || 'Normal';
+        var lastAt = Date.parse(last.at || x.created_at) || 0, recent = resolved && (Date.now() - lastAt) < 7 * 86400000;
+        var h = '<div class="hs-ticket' + (answered ? ' answered' : '') + (x.new_reply ? ' fresh' : '') + '" id="t' + id + '">';
+        h += '<button type="button" class="hs-ticket-head" aria-expanded="' + open + '" aria-controls="tb-' + id + '" data-toggle="' + id + '"><span class="hs-ticket-ic"><i class="fas ' + cat[0] + '"></i></span>' +
+            '<span class="hs-ticket-main"><b>' + esc(x.subject) + '</b><span class="hs-ticket-meta"><span>#' + id + '</span><span><i class="fas fa-tag"></i> ' + esc(cat[1]) + '</span><span><i class="fas fa-flag"></i> ' + prio + '</span><span title="' + esc(fullDate(x.created_at)) + '"><i class="fas fa-clock"></i> ' + esc(when(x.created_at)) + '</span>' +
+            (thread.length > 1 ? '<span><i class="fas fa-comments"></i> ' + thread.length + ' messages</span>' : '') + '</span></span>' +
+            (x.new_reply ? '<span class="hs-pill new">New reply</span>' : '') +
+            '<span class="hs-pill ' + st[0] + '">' + (resolved ? 'Resolved' : last.who === 'support' ? 'Answered' : 'Waiting for the team') + '</span><i class="fas fa-chevron-down hs-chev" aria-hidden="true"></i></button>';
+        h += '<div class="hs-ticket-body" id="tb-' + id + '"' + (open ? '' : ' hidden') + '>';
+        h += '<div class="hs-steps" aria-label="Ticket progress"><span class="hs-step done"><i class="fas fa-check"></i> Sent</span><span class="hs-step-line' + (answered ? ' done' : '') + '"></span><span class="hs-step' + (answered ? ' done' : '') + '"><i class="fas fa-check"></i> Answered</span><span class="hs-step-line' + (resolved ? ' done' : '') + '"></span><span class="hs-step' + (resolved ? ' done' : '') + '"><i class="fas fa-check"></i> Resolved</span></div>';
+        h += '<div class="hs-thread">' + thread.map(function (m) {
+            var team = m.who === 'support';
+            return '<div class="hs-msg ' + (team ? 'team' : 'me' + (m.kind === 'added' ? ' added' : '')) + '"><small title="' + esc(fullDate(m.at)) + '">' +
+                (team ? '<i class="fas fa-headset"></i> Eschool support' : m.kind === 'added' ? 'You added' : 'You wrote') + (m.at ? ' · ' + esc(when(m.at)) : '') + '</small>' + esc(m.text || '(no message)') + '</div>';
+        }).join('') + '</div>';
+        if (!resolved && last.who !== 'support') h += '<div class="hs-wait"><i class="fas fa-hourglass-half"></i><span>' + (answered ? 'The team has your update and will reply here.' : 'The team hasn\'t replied yet.') + ' You\'ll get a notification in your bell when they do.</span></div>';
+        h += '<div class="hs-ticket-acts">';
+        if (!resolved) h += '<button type="button" class="hs-btn hs-btn-ghost hs-btn-sm" data-close="' + id + '"><i class="fas fa-circle-check"></i> My problem is solved</button>';
+        if (!resolved || recent) h += '<button type="button" class="hs-btn hs-btn-ghost hs-btn-sm" data-add="' + id + '" aria-expanded="false" aria-controls="add-' + id + '"><i class="fas fa-reply"></i> ' + (resolved ? 'Still a problem? Reopen it' : last.who === 'support' ? 'Reply' : 'Add more information') + '</button>';
+        else h += '<button type="button" class="hs-btn hs-btn-ghost hs-btn-sm" data-follow="' + id + '"><i class="fas fa-reply"></i> Still a problem? Send a new ticket</button>';
+        h += '<span class="hs-note" id="tn-' + id + '" role="status" style="margin:0;padding:6px 10px;"></span></div>';
+        h += '<form class="hs-add" id="add-' + id + '" data-add-form="' + id + '" hidden><label class="st-sr" for="addtx-' + id + '">Your message for ticket ' + id + '</label>' +
+             '<textarea class="hs-textarea" id="addtx-' + id + '" maxlength="2000" rows="3" placeholder="' + (last.who === 'support' ? 'Your reply to the team' : 'What else should the team know?') + '"></textarea>' +
+             '<div class="hs-ticket-acts"><button type="submit" class="hs-btn hs-btn-primary hs-btn-sm"><i class="fas fa-paper-plane"></i> ' + (resolved ? 'Reopen and send' : 'Send') + '</button><button type="button" class="hs-btn hs-btn-ghost hs-btn-sm" data-add-cancel="' + id + '">Cancel</button></div></form>';
+        return h + '</div></div>';
+    }
+    function markSeen(x) {
+        if (!x || !x.new_reply) return;
+        x.new_reply = false;
+        api('/api/complaints/' + Number(x.id) + '/seen', { method: 'POST' }).catch(function () {});
+        renderTickets();
+    }
+    function openTicket(id) {
+        openTab('tickets');
+        S.filter = 'all'; S.open['t' + id] = true; lastSig = ''; renderTickets();
+        var el = $('t' + id); if (!el) return;
+        markSeen(S.tickets.filter(function (x) { return String(x.id) === String(id); })[0]);
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    $('hsFilters').addEventListener('click', function (e) { var b = e.target.closest('[data-filter]'); if (b) { S.filter = b.dataset.filter; renderTickets(); } });
+    $('hsTickets').addEventListener('click', async function (e) {
+        var b;
+        if (e.target.closest('[data-retry]')) { loadTickets(); return; }
+        if ((b = e.target.closest('[data-toggle]'))) {
+            var id = b.dataset.toggle, k = 't' + id; S.open[k] = !S.open[k];
+            b.setAttribute('aria-expanded', String(S.open[k])); $('tb-' + id).hidden = !S.open[k];
+            if (S.open[k]) markSeen(S.tickets.filter(function (x) { return String(x.id) === id; })[0]);
+            return;
+        }
+        if ((b = e.target.closest('[data-close]'))) {
+            b.disabled = true;
+            try { await api('/api/complaints/' + Number(b.dataset.close) + '/close', { method: 'POST' }); note('hsNote', 'Glad it\'s sorted. The ticket is marked as resolved.', 'ok'); lastSig = ''; await loadTickets(); }
+            catch (err) { b.disabled = false; note('tn-' + b.dataset.close, err.message, 'bad'); }
+            return;
+        }
+        if ((b = e.target.closest('[data-add]'))) {
+            var f = $('add-' + b.dataset.add); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden));
+            if (!f.hidden) f.querySelector('textarea').focus();
+            return;
+        }
+        if ((b = e.target.closest('[data-add-cancel]'))) { $('add-' + b.dataset.addCancel).hidden = true; return; }
+        if ((b = e.target.closest('[data-follow]'))) {
+            var t = S.tickets.filter(function (x) { return String(x.id) === b.dataset.follow; })[0];
+            if (!t) return;
+            $('hsSubject').value = ('Re: #' + t.id + ' ' + String(t.subject).replace(/^(Re:\s*#\d+\s*)+/i, '')).slice(0, 150);
+            $('hsCategory').value = $('hsCategory').querySelector('option[value="' + t.category + '"]') ? t.category : 'other';
+            setPrio(t.priority || 'medium');
+            $('hsMessage').value = ''; count();
+            openTab('new'); $('hsMessage').focus();
+        }
+    });
+    $('hsTickets').addEventListener('submit', async function (e) {
+        var f = e.target.closest('[data-add-form]'); if (!f) return;
+        e.preventDefault();
+        var id = f.dataset.addForm, ta = f.querySelector('textarea'), text = ta.value.trim();
+        if (text.length < 2) { ta.focus(); return; }
+        var btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        try {
+            await api('/api/complaints/' + Number(id) + '/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+            ta.value = ''; S.open['t' + id] = true; lastSig = '';
+            await loadTickets();
+            note('tn-' + id, 'Sent. The team has been told.', 'ok');
+        } catch (err) { btn.disabled = false; note('tn-' + id, err.message, 'bad'); }
+    });
+
+    /* ---------- new ticket ---------- */
+    function setPrio(p) { S.priority = p; document.querySelectorAll('#hsPrio [data-p]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.p === p)); }); }
+    $('hsPrio').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b) setPrio(b.dataset.p); });
+    $('hsPrio').addEventListener('keydown', function (e) {
+        if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].indexOf(e.key) < 0) return; e.preventDefault();
+        var opts = Array.prototype.slice.call(this.querySelectorAll('[data-p]')), i = opts.indexOf(document.activeElement);
+        var n = opts[(i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length]; n.focus(); setPrio(n.dataset.p);
+    });
+    function count() { $('hsMsgCount').textContent = $('hsMessage').value.length + ' / 5000'; }
+    $('hsMessage').addEventListener('input', function () { count(); clearErr('hsMessage', 'errMessage'); });
+    function clearErr(f, e) { $(f).classList.remove('bad'); $(e).textContent = ''; }
+    $('hsCategory').addEventListener('change', function () {
+        clearErr('hsCategory', 'errCategory');
+        if (this.value === 'safety' && S.priority === 'medium') setPrio('urgent');
+        $('hsSafetyTip').hidden = this.value !== 'safety';
+        var ph = { tutoring: 'Which family, the subject, what you expected and what happened. For payments, the date the parent paid.', live: 'The class title and time, what learners saw or heard, and which device and browser you used.', uploads: 'The file name, type and size, and what happened when you uploaded it.', safety: 'What happened, when, and the learner\'s name. Don\'t paste private details you don\'t need to.' };
+        $('hsMessage').placeholder = ph[this.value] || 'What were you trying to do, what happened instead, and when? For a resource or live class, give its title.';
+    });
+    $('hsSubject').addEventListener('input', function () { clearErr('hsSubject', 'errSubject'); });
+    $('hsForm').addEventListener('reset', function () { setTimeout(function () { setPrio('medium'); count(); ['hsSubject', 'hsCategory', 'hsMessage'].forEach(function (f) { $(f).classList.remove('bad'); }); $('hsMessage').placeholder = 'What were you trying to do, what happened instead, and when? For a resource or live class, give its title.'; $('hsSafetyTip').hidden = true; ['errSubject', 'errCategory', 'errMessage'].forEach(function (e) { $(e).textContent = ''; }); note('hsFormNote', ''); }, 0); });
+    $('hsForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var body = { subject: $('hsSubject').value.trim(), category: $('hsCategory').value, priority: S.priority, description: $('hsMessage').value.trim() };
+        var bad = null;
+        if (!body.subject) { $('hsSubject').classList.add('bad'); $('errSubject').textContent = 'Add a short subject.'; bad = bad || 'hsSubject'; }
+        if (!body.category) { $('hsCategory').classList.add('bad'); $('errCategory').textContent = 'Choose what it\'s about.'; bad = bad || 'hsCategory'; }
+        if (body.description.length < 10) { $('hsMessage').classList.add('bad'); $('errMessage').textContent = 'Tell us a little more (at least 10 characters).'; bad = bad || 'hsMessage'; }
+        if (bad) { $(bad).focus(); return; }
+        var btn = $('hsSend'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+        try {
+            var d = await api('/api/complaints', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            var t = d.complaint || {};
+            this.reset();
+            S.open['t' + t.id] = true; S.filter = 'all';
+            await loadTickets();
+            openTab('tickets');
+            note('hsNote', 'Ticket #' + t.id + ' sent. The team will reply here, and you\'ll get a notification in your bell.', 'ok');
+            document.querySelector('.hs-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) { note('hsFormNote', err.message + ' What you typed is still here.', 'bad'); }
+        finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send ticket'; }
+    });
+
+
+    /* ---------- start ---------- */
+    renderFaq();
+    var h = (location.hash || '').slice(1), tq = /^t(\d+)$/.exec(h) || /[?&]t=(\d+)/.exec(location.search);
+    openTab(TABS.indexOf(h) > -1 ? h : 'tickets');
+    loadTickets().then(function () { if (tq) openTicket(tq[1]); });
+    setInterval(function () { if (!document.hidden) loadTickets(); }, 60000);
+    // a link to one ticket while already on this page (e.g. from the bell)
+    window.addEventListener('hashchange', function () { var m = /^#t(\d+)$/.exec(location.hash); if (m) loadTickets().then(function () { openTicket(m[1]); }); });
+})();
+</script>
+{% endblock %}

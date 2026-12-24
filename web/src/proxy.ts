@@ -19,7 +19,8 @@ const KEEP = "es_keep";
 const FLASH = "es_flash";
 const PROTECTED = ["/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard", "/welcome", "/courses", "/messages", "/settings", "/progres", "/progress",
   "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",
-  "/parent-children", "/parent-teacher", "/parent-progress", "/parent-controls", "/parent-message", "/parent-goals", "/parent-settings", "/parent-support"];
+  "/parent-children", "/parent-teacher", "/parent-progress", "/parent-controls", "/parent-message", "/parent-goals", "/parent-settings", "/parent-support", "/teacher-upload", "/upload", "/teacher-messages", "/teacher-resourses", "/teacher-rankings", "/teacher-parent", "/teacher-tutoring",
+  "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress"];
 const GUEST_ONLY = ["/", "/Login", "/register"];
 
 /** Reads the role from the token without checking it: only used to pick a page, never for access. */
@@ -109,10 +110,12 @@ export const config = {
   matcher: [
     "/", "/Login", "/login", "/login/google", "/register", "/welcome",
     "/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard",
-    "/api/:path*", "/badge-dp/:path*", "/notifications/:path*", "/courses", "/messages", "/messages/:path*", "/settings", "/progres", "/progress", "/static/uploads/:path*",
+    "/api/:path*", "/badge-dp/:path*", "/notifications", "/notifications/:path*", "/courses", "/messages", "/messages/:path*", "/settings", "/progres", "/progress", "/static/uploads/:path*",
     "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",
     "/support", "/uploads/:path*",
     "/parent-children", "/parent-teacher", "/parent-link", "/parent-progress", "/parent-controls", "/parent-message", "/parent-goals",
-    "/parent-settings", "/parent-support",
+    "/parent-settings", "/parent-support", "/teacher-upload", "/upload", "/teacher-messages", "/teacher-resourses", "/teacher-rankings", "/teacher-parent", "/teacher-tutoring",
+    "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress",
+    "/teacher-live/:path*", "/teacher-dp/:path*", "/teacher-legend/:path*",
   ],
 };

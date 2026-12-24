@@ -1,0 +1,789 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+<link href="/vendor/fonts/g-4dbb3220ef.css" rel="stylesheet">
+<style>
+/* ======================================================================
+   MESSAGES
+   Scoped to .ms so nothing here changes other parts of the site. Light
+   and dark colours are set here (data-no-theme), so every hover stays
+   readable in dark mode. The main colour follows Settings > Appearance
+   through --primary-color. No pop-ups: notes appear under the message box.
+   ====================================================================== */
+.ms {
+    --ms-accent: var(--primary-color, #4361ee);
+    --ms-accent-2: var(--secondary-color, #7209b7);
+    --ms-accent-soft: color-mix(in srgb, var(--ms-accent) 11%, transparent);
+    --ms-accent-line: color-mix(in srgb, var(--ms-accent) 35%, transparent);
+    --ms-bg: #f5f7fb;
+    --ms-surface: #ffffff;
+    --ms-surface-2: #f8fafc;
+    --ms-hover: #f1f5f9;
+    --ms-border: #e5e7eb;
+    --ms-text: #0f172a;
+    --ms-text-2: #475569;
+    --ms-text-3: #64748b;
+    --ms-bubble-in: #ffffff;
+    --ms-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .06);
+    --ms-ok: #059669; --ms-bad: #dc2626; --ms-bad-soft: #fef2f2; --ms-info-soft: #eef2ff;
+    max-width: 1400px; margin: 0 auto;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--ms-text);
+}
+body.dark-mode .ms {
+    --ms-accent-soft: color-mix(in srgb, var(--ms-accent) 22%, transparent);
+    --ms-accent-line: color-mix(in srgb, var(--ms-accent) 50%, transparent);
+    --ms-bg: #0b1120;
+    --ms-surface: #111827;
+    --ms-surface-2: #0f172a;
+    --ms-hover: #1e293b;
+    --ms-border: #263244;
+    --ms-text: #e5e7eb;
+    --ms-text-2: #cbd5e1;
+    --ms-text-3: #94a3b8;
+    --ms-bubble-in: #1e293b;
+    --ms-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
+    --ms-ok: #34d399; --ms-bad: #f87171; --ms-bad-soft: rgba(239, 68, 68, .14); --ms-info-soft: rgba(99, 102, 241, .16);
+}
+.ms *, .ms *::before, .ms *::after { box-sizing: border-box; }
+.ms button { font-family: inherit; }
+.ms :focus-visible { outline: 3px solid var(--ms-accent-line); outline-offset: 2px; }
+
+/* ---------- header ---------- */
+.ms-hero {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 22px; margin-bottom: 14px;
+    border-radius: 18px; color: #fff; background: linear-gradient(135deg, var(--ms-accent), var(--ms-accent-2));
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--ms-accent) 28%, transparent);
+}
+.ms-hero-ic { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; background: rgba(255, 255, 255, .2); flex-shrink: 0; }
+.ms-hero h1 { margin: 0; font: 700 1.5rem 'Poppins', sans-serif; color: #fff; }
+.ms-hero p { margin: 2px 0 0; font-size: .9rem; opacity: .92; }
+.ms-hero-txt { flex: 1; min-width: 200px; }
+.ms-hero-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; font-size: .9rem;
+    transition: background .15s;
+}
+.ms-hero-btn:hover { background: rgba(255, 255, 255, .26); }
+
+/* ---------- two panes ---------- */
+.ms-layout {
+    display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    height: var(--chat-h, calc(100dvh - 220px)); min-height: 460px;
+    background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 18px; overflow: hidden; box-shadow: var(--ms-shadow);
+}
+.ms-side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--ms-border); background: var(--ms-surface); }
+.ms-side-head { padding: 16px 16px 12px; border-bottom: 1px solid var(--ms-border); }
+.ms-side-top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ms-side-top h2 { margin: 0; font: 700 1.05rem 'Poppins', sans-serif; color: var(--ms-text); flex: 1; }
+.ms-icon-btn {
+    width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--ms-border); cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; background: var(--ms-surface); color: var(--ms-text-2);
+    transition: background .15s, color .15s, border-color .15s;
+}
+.ms-icon-btn:hover:not(:disabled) { background: var(--ms-accent-soft); color: var(--ms-accent); border-color: var(--ms-accent-line); }
+.ms-icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ms-search { position: relative; }
+.ms-search i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ms-text-3); pointer-events: none; font-size: .85rem; }
+.ms-search input {
+    width: 100%; height: 42px; padding: 0 12px 0 38px; border-radius: 11px; font: inherit; font-size: .9rem;
+    border: 1px solid var(--ms-border); background: var(--ms-surface-2); color: var(--ms-text); transition: border-color .15s, box-shadow .15s;
+}
+.ms-search input::placeholder { color: var(--ms-text-3); }
+.ms-search input:hover { border-color: var(--ms-accent-line); }
+.ms-search input:focus { outline: none; border-color: var(--ms-accent); box-shadow: 0 0 0 3px var(--ms-accent-soft); background: var(--ms-surface); }
+.ms-list-label { padding: 10px 18px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ms-text-3); }
+.ms-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 10px; scrollbar-width: thin; }
+
+.ms-person {
+    position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 2px;
+    border: none; border-radius: 12px; background: transparent; color: var(--ms-text); cursor: pointer; text-align: left;
+    transition: background .15s;
+}
+.ms-person:hover { background: var(--ms-hover); }
+.ms-person.active { background: var(--ms-accent-soft); }
+.ms-person.active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--ms-accent); }
+.ms-person-info { flex: 1; min-width: 0; }
+.ms-person-name { display: block; font-weight: 600; font-size: .95rem; color: var(--ms-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-person-last { display: block; margin-top: 2px; font-size: .82rem; color: var(--ms-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-person.unread .ms-person-name { font-weight: 700; }
+.ms-person.unread .ms-person-last { color: var(--ms-text); font-weight: 600; }
+.ms-person-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.ms-person-time { font-size: .72rem; color: var(--ms-text-3); white-space: nowrap; }
+.ms-person.unread .ms-person-time { color: var(--ms-accent); font-weight: 700; }
+.ms-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ms-accent); color: #fff; font-size: .7rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ms-new { font-size: .7rem; font-weight: 700; color: var(--ms-accent); }
+
+.ms-av {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; overflow: hidden; position: relative;
+    display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 1.05rem;
+    background: linear-gradient(135deg, var(--ms-accent), var(--ms-accent-2));
+}
+.ms-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ms-av.sm { width: 40px; height: 40px; font-size: .95rem; }
+.ms-av.xs { width: 34px; height: 34px; font-size: .85rem; }
+
+.ms-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 30px 18px; color: var(--ms-text-3); }
+.ms-empty i { font-size: 2.2rem; color: var(--ms-accent); opacity: .5; margin-bottom: 6px; }
+.ms-empty h3 { margin: 0; font-size: 1rem; color: var(--ms-text); }
+.ms-empty p { margin: 0; font-size: .88rem; line-height: 1.5; max-width: 300px; }
+.ms-empty.full { height: 100%; }
+.ms-empty .ms-btn { margin-top: 10px; }
+
+/* ---------- chat pane ---------- */
+.ms-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--ms-surface-2); }
+.ms-chat-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--ms-surface); border-bottom: 1px solid var(--ms-border); flex-shrink: 0; }
+.ms-back { display: none; }
+.ms-chat-who { flex: 1; min-width: 0; }
+.ms-chat-who h3 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--ms-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-chat-who a { color: inherit; text-decoration: none; }
+.ms-chat-who a:hover { color: var(--ms-accent); }
+.ms-chat-who span { display: block; font-size: .8rem; color: var(--ms-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-chat-actions { display: flex; gap: 8px; }
+
+.ms-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px; scrollbar-width: thin; }
+.ms-day { display: flex; justify-content: center; margin: 14px 0 10px; }
+.ms-day span { padding: 4px 12px; border-radius: 999px; background: var(--ms-surface); border: 1px solid var(--ms-border); font-size: .74rem; font-weight: 600; color: var(--ms-text-3); }
+.ms-msg { display: flex; margin-bottom: 6px; }
+.ms-msg.out { justify-content: flex-end; }
+.ms-msg.gap { margin-top: 12px; }
+.ms-bubble {
+    max-width: min(72%, 560px); padding: 9px 14px 7px; border-radius: 16px; font-size: .94rem; line-height: 1.5;
+    white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 1px 2px rgba(15, 23, 42, .08);
+}
+.ms-msg.in .ms-bubble { background: var(--ms-bubble-in); color: var(--ms-text); border: 1px solid var(--ms-border); border-bottom-left-radius: 5px; }
+.ms-msg.out .ms-bubble { background: linear-gradient(135deg, var(--ms-accent), var(--ms-accent-2)); color: #fff; border-bottom-right-radius: 5px; }
+.ms-time { display: block; margin-top: 3px; font-size: .68rem; opacity: .72; text-align: right; }
+.ms-msg.in .ms-time { text-align: left; }
+.ms-msg.anim { animation: msIn .22s ease-out; }
+@keyframes msIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ms-sys { display: flex; justify-content: center; margin: 10px 0; }
+.ms-sys span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--ms-info-soft); color: var(--ms-text-2); }
+.ms-sys.missed span { background: var(--ms-bad-soft); color: var(--ms-bad); }
+.ms-sys small { font-weight: 500; opacity: .8; }
+
+.ms-compose { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px; background: var(--ms-surface); border-top: 1px solid var(--ms-border); flex-shrink: 0; }
+.ms-compose textarea {
+    flex: 1; min-width: 0; min-height: 44px; max-height: 140px; padding: 11px 16px; resize: none; border-radius: 22px; font: inherit; font-size: .95rem; line-height: 1.45;
+    border: 1px solid var(--ms-border); background: var(--ms-surface-2); color: var(--ms-text); transition: border-color .15s, box-shadow .15s;
+}
+.ms-compose textarea::placeholder { color: var(--ms-text-3); }
+.ms-compose textarea:hover:not(:disabled) { border-color: var(--ms-accent-line); }
+.ms-compose textarea:focus { outline: none; border-color: var(--ms-accent); box-shadow: 0 0 0 3px var(--ms-accent-soft); background: var(--ms-surface); }
+.ms-compose textarea:disabled { opacity: .6; cursor: not-allowed; }
+.ms-send {
+    height: 44px; padding: 0 20px; border-radius: 22px; border: none; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: .92rem; color: #fff;
+    background: linear-gradient(135deg, var(--ms-accent), var(--ms-accent-2)); transition: filter .15s, box-shadow .15s;
+}
+.ms-send:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 6px 16px color-mix(in srgb, var(--ms-accent) 35%, transparent); }
+.ms-send:disabled { opacity: .5; cursor: not-allowed; }
+.ms-note { display: none; align-items: flex-start; gap: 8px; margin: 0 14px 12px; padding: 9px 12px; border-radius: 10px; font-size: .85rem; line-height: 1.45; background: var(--ms-info-soft); color: var(--ms-text-2); }
+.ms-note.show { display: flex; }
+.ms-note.warn { background: var(--ms-bad-soft); color: var(--ms-bad); }
+.ms-note i { margin-top: 3px; }
+
+.ms-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 11px; cursor: pointer;
+    font-weight: 700; font-size: .9rem; border: 1px solid transparent; transition: background .15s, border-color .15s, filter .15s;
+}
+.ms-btn.primary { background: var(--ms-accent); color: #fff; }
+.ms-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.ms-btn.ghost { background: var(--ms-surface); color: var(--ms-text); border-color: var(--ms-border); }
+.ms-btn.ghost:hover:not(:disabled) { background: var(--ms-hover); }
+.ms-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- group call picker ---------- */
+.ms-gc[hidden] { display: none; }
+.ms-gc { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); }
+.ms-gc-box { width: min(520px, 100%); max-height: min(720px, 100%); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--ms-surface); border: 1px solid var(--ms-border); box-shadow: 0 24px 60px rgba(0, 0, 0, .35); color: var(--ms-text); }
+.ms-gc-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--ms-border); }
+.ms-gc-head .ms-hero-ic { width: 42px; height: 42px; font-size: 1.05rem; color: var(--ms-accent); background: var(--ms-accent-soft); border-radius: 12px; }
+.ms-gc-head h2 { margin: 0; font-size: 1.08rem; }
+.ms-gc-head p { margin: 2px 0 0; font-size: .82rem; color: var(--ms-text-3); }
+.ms-gc-head .ms-icon-btn { margin-left: auto; }
+.ms-gc-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.ms-gc-label { font-size: .8rem; font-weight: 700; color: var(--ms-text-2); }
+.ms-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ms-kind button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 12px; cursor: pointer; font-weight: 700; font-size: .9rem; border: 2px solid var(--ms-border); background: var(--ms-surface); color: var(--ms-text-2); transition: border-color .15s, background .15s; }
+.ms-kind button:hover { background: var(--ms-hover); }
+.ms-kind button[aria-checked="true"] { border-color: var(--ms-accent); background: var(--ms-accent-soft); color: var(--ms-accent); }
+.ms-gc input[type="text"] { width: 100%; height: 42px; padding: 0 12px; border-radius: 11px; font: inherit; font-size: .9rem; border: 1px solid var(--ms-border); background: var(--ms-surface-2); color: var(--ms-text); }
+.ms-gc input[type="text"]:focus { outline: none; border-color: var(--ms-accent); box-shadow: 0 0 0 3px var(--ms-accent-soft); }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 8px; }
+.ms-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 600; background: var(--ms-accent-soft); color: var(--ms-accent); }
+.ms-chip button { width: 22px; height: 22px; border-radius: 50%; border: none; background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.ms-chip button:hover { background: var(--ms-accent-line); }
+.ms-pick { max-height: 280px; overflow-y: auto; border: 1px solid var(--ms-border); border-radius: 12px; padding: 4px; }
+.ms-pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.ms-pick-row:hover { background: var(--ms-hover); }
+.ms-pick-row input { width: 18px; height: 18px; accent-color: var(--ms-accent); flex-shrink: 0; }
+.ms-pick-row span { flex: 1; min-width: 0; font-weight: 600; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-pick-row.off { opacity: .5; cursor: not-allowed; }
+.ms-gc-foot { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--ms-border); }
+.ms-gc-foot small { flex: 1; color: var(--ms-text-3); font-size: .82rem; }
+.ms-gc .ms-note { margin: 0; }
+
+/* ---------- phone: list and chat take turns ---------- */
+@media (max-width: 860px) {
+    .ms-hero { padding: 14px 16px; border-radius: 14px; margin-bottom: 10px; }
+    .ms-hero-ic { width: 42px; height: 42px; font-size: 1.1rem; border-radius: 12px; }
+    .ms-hero h1 { font-size: 1.25rem; }
+    .ms-hero p { display: none; }
+    .ms-hero-btn span { display: none; }
+    .ms-hero-btn { padding: 10px 12px; }
+    .ms-layout { grid-template-columns: minmax(0, 1fr); border-radius: 14px; }
+    .ms-layout .ms-chat { display: none; }
+    .ms-layout.chat-open .ms-chat { display: flex; }
+    .ms-layout.chat-open .ms-side { display: none; }
+    .ms-side { border-right: 0; }
+    .ms-back { display: inline-flex; }
+    .ms-chat-head { padding: 10px 10px; gap: 8px; }
+    .ms-chat-actions { gap: 6px; }
+    .ms-thread { padding: 12px; }
+    .ms-bubble { max-width: 86%; font-size: .92rem; }
+    .ms-compose { padding: 10px; gap: 8px; }
+    .ms-compose textarea { font-size: 16px; }
+    .ms-send { width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+    .ms-send span { display: none; }
+    .ms-gc { padding: 0; align-items: flex-end; }
+    .ms-gc-box { max-height: 92vh; border-radius: 18px 18px 0 0; }
+}
+@media (max-width: 380px) { .ms-chat-head .ms-av { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ms *, .ms *::before, .ms *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- teacher extras: who's who, filters, quick replies ---------- */
+.ms-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.ms-filters button { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--ms-border); background: var(--ms-surface-2); color: var(--ms-text-2); font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.ms-filters button:hover { border-color: var(--ms-accent-line); color: var(--ms-text); }
+.ms-filters button[aria-pressed="true"] { background: var(--ms-accent); border-color: var(--ms-accent); color: #fff; }
+.ms-filters button em { font-style: normal; opacity: .8; margin-left: 3px; }
+.ms-role { display: inline-flex; align-items: center; margin-left: 6px; padding: 0 7px; height: 18px; border-radius: 999px; font-size: .64rem; font-weight: 800; vertical-align: 1px; }
+.ms-role.student { background: rgba(16, 185, 129, .14); color: #059669; }
+.ms-role.parent { background: rgba(245, 158, 11, .16); color: #b45309; }
+.ms-role.teacher, .ms-role.admin { background: var(--ms-accent-soft); color: var(--ms-accent); }
+body.dark-mode .ms-role.student { color: #34d399; } body.dark-mode .ms-role.parent { color: #fbbf24; }
+.ms-person.active .ms-role { background: rgba(255, 255, 255, .22); color: #fff; }
+.ms-qr { border-top: 1px solid var(--ms-border); background: var(--ms-surface-2); padding: 10px 14px; flex-shrink: 0; max-height: 220px; overflow-y: auto; }
+.ms-qr-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.ms-qr-head b { font-size: .84rem; color: var(--ms-text); }
+.ms-qr-head span { font-size: .74rem; color: var(--ms-text-3); }
+.ms-qr-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-qr-item { display: inline-flex; align-items: center; max-width: 100%; border-radius: 999px; border: 1px solid var(--ms-border); background: var(--ms-surface); overflow: hidden; }
+.ms-qr-item button { border: 0; background: none; font: inherit; color: var(--ms-text); cursor: pointer; }
+.ms-qr-item .use { padding: 6px 4px 6px 12px; font-size: .8rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.ms-qr-item .x { width: 28px; height: 28px; color: var(--ms-text-3); }
+.ms-qr-item:hover { border-color: var(--ms-accent-line); }
+.ms-qr-item .use:hover { color: var(--ms-accent); }
+.ms-qr-item .x:hover { color: var(--ms-bad); }
+.ms-qr-add { margin-top: 8px; }
+.ms-qr-add .ms-btn { height: 32px; font-size: .78rem; }
+#qrBtn[aria-expanded="true"] { background: var(--ms-accent-soft); color: var(--ms-accent); border-color: var(--ms-accent-line); }
+</style>
+
+<div class="ms" data-no-theme>
+    <header class="ms-hero">
+        <div class="ms-hero-ic" aria-hidden="true"><i class="fas fa-comments"></i></div>
+        <div class="ms-hero-txt">
+            <h1>Messages</h1>
+            <p>Message learners, parents and colleagues. Call one person, or a whole study group at once.</p>
+        </div>
+        <button type="button" class="ms-hero-btn" id="heroGroupCall"><i class="fas fa-users"></i><span>Group call</span></button>
+    </header>
+
+    <div class="ms-layout" id="msLayout">
+        <!-- people -->
+        <aside class="ms-side" aria-label="Conversations">
+            <div class="ms-side-head">
+                <div class="ms-side-top">
+                    <h2>Chats</h2>
+                    <button type="button" class="ms-icon-btn" id="sideGroupCall" aria-label="Start a group call"><i class="fas fa-users"></i></button>
+                </div>
+                <label class="ms-search">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" id="searchUsers" placeholder="Search anyone by name" autocomplete="off" aria-label="Search people">
+                </label>
+                <div class="ms-filters" id="filters" role="group" aria-label="Show"></div>
+            </div>
+            <div class="ms-list-label" id="listLabel">Recent chats</div>
+            <div class="ms-list" id="userList" role="list"></div>
+        </aside>
+
+        <!-- chat -->
+        <section class="ms-chat" aria-label="Chat">
+            <div class="ms-chat-head">
+                <button type="button" class="ms-icon-btn ms-back" id="backBtn" aria-label="Back to chats"><i class="fas fa-arrow-left"></i></button>
+                <div class="ms-av sm" id="chatAvatar"><i class="fas fa-user" aria-hidden="true"></i></div>
+                <div class="ms-chat-who">
+                    <h3 id="chatUserName">Pick a chat</h3>
+                    <span id="chatUserStatus">Choose someone on the left, or search for a person</span>
+                </div>
+                <div class="ms-chat-actions">
+                    <button type="button" class="ms-icon-btn" id="voiceCallBtn" aria-label="Voice call" disabled><i class="fas fa-phone"></i></button>
+                    <button type="button" class="ms-icon-btn" id="videoCallBtn" aria-label="Video call" disabled><i class="fas fa-video"></i></button>
+                    <button type="button" class="ms-icon-btn" id="groupCallBtn" aria-label="Group call with this person and others"><i class="fas fa-users"></i></button>
+                </div>
+            </div>
+            <div class="ms-thread" id="chatMessages" aria-live="polite">
+                <div class="ms-empty full">
+                    <i class="fas fa-comment-dots"></i>
+                    <h3>No chat open</h3>
+                    <p>Pick someone from your chats, or search for a person to start messaging.</p>
+                </div>
+            </div>
+            <div class="ms-note" id="chatStatus" role="status"></div>
+            <div class="ms-qr" id="qrBox" hidden>
+                <div class="ms-qr-head"><b>Quick replies</b><span>Tap one to put it in your message. Saved on this device.</span></div>
+                <div class="ms-qr-list" id="qrList"></div>
+                <div class="ms-qr-add"><button type="button" class="ms-btn ghost" id="qrSave"><i class="fas fa-plus"></i> Save what I’ve typed as a reply</button></div>
+            </div>
+            <div class="ms-compose">
+                <button type="button" class="ms-icon-btn" id="qrBtn" aria-label="Quick replies" aria-expanded="false" disabled><i class="fas fa-bolt"></i></button>
+                <textarea id="messageInput" rows="1" maxlength="2000" placeholder="Type a message…" aria-label="Message" disabled></textarea>
+                <button type="button" class="ms-send" id="sendBtn" aria-label="Send message" disabled><i class="fas fa-paper-plane"></i><span>Send</span></button>
+            </div>
+        </section>
+    </div>
+
+    <!-- group call picker -->
+    <div class="ms-gc" id="gcPicker" hidden>
+        <div class="ms-gc-box" role="dialog" aria-modal="true" aria-labelledby="gcTitle">
+            <div class="ms-gc-head">
+                <div class="ms-hero-ic" aria-hidden="true"><i class="fas fa-users"></i></div>
+                <div><h2 id="gcTitle">Start a group call</h2><p>Call up to 7 people at once. They can join from any page.</p></div>
+                <button type="button" class="ms-icon-btn" id="gcClose" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="ms-gc-body">
+                <div>
+                    <div class="ms-gc-label">Type of call</div>
+                    <div class="ms-kind" role="radiogroup" aria-label="Type of call" id="gcKind">
+                        <button type="button" role="radio" data-kind="audio" aria-checked="true"><i class="fas fa-phone"></i> Voice</button>
+                        <button type="button" role="radio" data-kind="video" aria-checked="false"><i class="fas fa-video"></i> Video</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="ms-gc-label" for="gcName">Name of the call <span style="font-weight:500;color:var(--ms-text-3)">(optional)</span></label>
+                    <input type="text" id="gcName" maxlength="60" placeholder="e.g. Maths revision group">
+                </div>
+                <div>
+                    <div class="ms-gc-label" id="gcCountLbl">People (0 of 7)</div>
+                    <div class="ms-chips" id="gcChips"></div>
+                </div>
+                <label class="ms-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="gcSearch" placeholder="Search your chats" autocomplete="off" aria-label="Search people for the call"></label>
+                <div class="ms-pick" id="gcList"></div>
+                <div class="ms-note" id="gcNote" role="status"></div>
+            </div>
+            <div class="ms-gc-foot">
+                <small>Everyone needs to allow their microphone<span id="gcCamHint" hidden> and camera</span>.</small>
+                <button type="button" class="ms-btn ghost" id="gcCancel">Cancel</button>
+                <button type="button" class="ms-btn primary" id="gcStart" disabled><i class="fas fa-phone"></i> Start call</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const SEARCH_USERS_ENDPOINT = '/messages/search_users';
+    const SEND_MESSAGE_ENDPOINT = '/messages/send';
+    const CONVERSATIONS_ENDPOINT = '/messages/conversations';
+    const THREAD_ENDPOINT = id => `/messages/conversation/${id}`;
+    const ME = {{ session.get('user_id') | tojson }};
+    const MAX_GROUP = 7;                 // people you can invite (8 with you)
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let current = null;                  // the person whose chat is open
+    let conversations = [];
+    let people = {};                     // everyone shown in a list, by id
+    let threadKey = '';
+    let sending = false;
+    let searchTimer = null;
+
+    /* ---------- small helpers ---------- */
+    function avatar(p, cls) {
+        const name = (p && p.name) || '';
+        const initial = ((p && p.avatar && !/[\/.]/.test(p.avatar)) ? p.avatar : (name.trim()[0] || '?')).toUpperCase();
+        const src = p && (p.avatar_url || (p.avatar && /^(https?:)?\//.test(p.avatar) ? p.avatar : ''));
+        if (src) return `<div class="ms-av ${cls || ''}"><img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${esc(initial)}'"></div>`;
+        return `<div class="ms-av ${cls || ''}">${esc(initial)}</div>`;
+    }
+    let noteTimer = null;
+    function note(text, kind) {
+        const el = $('chatStatus');
+        el.className = 'ms-note' + (text ? ' show' : '') + (kind === 'warn' ? ' warn' : '');
+        el.innerHTML = text ? `<i class="fas ${kind === 'warn' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i><span>${esc(text)}</span>` : '';
+        clearTimeout(noteTimer);
+        if (text) noteTimer = setTimeout(() => note(''), kind === 'warn' ? 12000 : 6000);
+    }
+    function ago(iso) {
+        const d = new Date(iso); if (!iso || isNaN(d)) return '';
+        const s = (Date.now() - d) / 1000;
+        if (s < 60) return 'now';
+        if (s < 3600) return Math.floor(s / 60) + 'm';
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        if (d >= today) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (s < 7 * 86400) return d.toLocaleDateString([], { weekday: 'short' });
+        return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+    }
+    function clock(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    function dayLabel(d) {
+        const t = new Date(); t.setHours(0, 0, 0, 0);
+        const x = new Date(d); x.setHours(0, 0, 0, 0);
+        const diff = Math.round((t - x) / 86400000);
+        if (diff === 0) return 'Today';
+        if (diff === 1) return 'Yesterday';
+        return x.toLocaleDateString([], { weekday: diff < 7 ? 'long' : undefined, day: 'numeric', month: 'long', year: x.getFullYear() !== t.getFullYear() ? 'numeric' : undefined });
+    }
+    async function getJSON(url, opt) {
+        const r = await fetch(url, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opt || {}));
+        if (r.status === 401) { location.href = '/Login'; throw new Error('Please sign in again.'); }
+        let d = null; try { d = await r.json(); } catch (e) { /* none */ }
+        if (!r.ok || (d && d.success === false)) throw Object.assign(new Error((d && d.message) || `Something went wrong (${r.status}).`), { status: r.status });
+        return d;
+    }
+
+    /* ---------- fit the chat to the screen ---------- */
+    function fit() {
+        const el = $('msLayout'); if (!el) return;
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        let h = vh - top - 16;
+        if (h < vh * 0.6) h = vh - 24;
+        el.style.setProperty('--chat-h', Math.max(440, Math.round(h)) + 'px');
+    }
+    window.addEventListener('resize', fit);
+    window.addEventListener('load', fit);
+
+    /* ---------- the list ---------- */
+    function rowHTML(p, conv) {
+        people[p.id] = Object.assign(people[p.id] || {}, p);
+        const unread = conv ? (conv.unread || 0) : 0;
+        const last = conv && conv.lastMessage ? conv.lastMessage : (conv ? 'No messages yet' : 'Start a new chat');
+        return `<button type="button" role="listitem" class="ms-person ${current && current.id === p.id ? 'active' : ''} ${unread ? 'unread' : ''}" data-uid="${Number(p.id)}"
+                    aria-label="Chat with ${esc(p.name)}${unread ? ', ' + Number(unread) + ' unread' : ''}">
+                    ${avatar(p)}
+                    <span class="ms-person-info"><span class="ms-person-name">${esc(p.name)}${roleTag(p.role)}</span><span class="ms-person-last">${esc(last)}</span></span>
+                    <span class="ms-person-meta">
+                        ${conv && conv.lastTimestamp ? `<span class="ms-person-time">${esc(ago(conv.lastTimestamp))}</span>` : (conv ? '' : '<span class="ms-new"><i class="fas fa-plus"></i> New</span>')}
+                        ${unread ? `<span class="ms-badge">${unread > 99 ? '99+' : Number(unread)}</span>` : ''}
+                    </span>
+                </button>`;
+    }
+    async function loadConversations(fromTimer) {
+        const box = $('userList');
+        try {
+            const d = await getJSON(CONVERSATIONS_ENDPOINT);
+            conversations = (Array.isArray(d) ? d : []).filter(c => c && c.id > 0 && c.name);
+        } catch (e) {
+            if (fromTimer) return;
+            box.innerHTML = `<div class="ms-empty"><i class="fas fa-triangle-exclamation"></i><h3>Couldn't load your chats</h3><p>${esc(e.message)}</p><button type="button" class="ms-btn ghost" id="retryList">Try again</button></div>`;
+            $('retryList').addEventListener('click', () => loadConversations());
+            return;
+        }
+        if ($('searchUsers').value.trim()) return;     // a search started meanwhile
+        $('listLabel').textContent = 'Recent chats';
+        drawFilters();
+        let list = conversations.filter(passes);
+        if (current && !list.some(c => c.id === current.id)) list.unshift(Object.assign({}, current, { lastMessage: null, unread: 0 }));
+        if (!list.length) {
+            box.innerHTML = filter !== 'all' && conversations.length
+                ? `<div class="ms-empty"><i class="fas fa-filter"></i><h3>Nothing here</h3><p>No chats match this filter.</p></div>`
+                : `<div class="ms-empty"><i class="fas fa-user-plus"></i><h3>No chats yet</h3><p>Search for a learner, parent or teacher above to start your first chat.</p></div>`;
+            return;
+        }
+        box.innerHTML = list.map(c => rowHTML(c, c)).join('');
+    }
+    function search() {
+        clearTimeout(searchTimer);
+        const q = $('searchUsers').value.trim();
+        if (!q) { loadConversations(); return; }
+        searchTimer = setTimeout(() => runSearch(q), 280);
+    }
+    async function runSearch(q) {
+        const box = $('userList');
+        $('listLabel').textContent = 'People';
+        box.innerHTML = '<div class="ms-empty"><i class="fas fa-spinner fa-spin"></i><p>Searching…</p></div>';
+        try {
+            const res = await getJSON(`${SEARCH_USERS_ENDPOINT}?q=${encodeURIComponent(q)}`);
+            if ($('searchUsers').value.trim() !== q) return;
+            const list = (Array.isArray(res) ? res : []).filter(p => p && p.name && Number(p.id) !== Number(ME));
+            box.innerHTML = list.length
+                ? list.map(p => rowHTML(p, conversations.find(c => c.id === p.id))).join('')
+                : `<div class="ms-empty"><i class="fas fa-magnifying-glass"></i><h3>Nobody found</h3><p>No one matches "${esc(q)}". Check the spelling, or try their first name.</p></div>`;
+        } catch (e) {
+            box.innerHTML = `<div class="ms-empty"><i class="fas fa-triangle-exclamation"></i><h3>Search didn't work</h3><p>${esc(e.message)}</p></div>`;
+        }
+    }
+    $('searchUsers').addEventListener('input', search);
+    $('searchUsers').addEventListener('keydown', e => { if (e.key === 'Escape') { e.target.value = ''; loadConversations(); } });
+    $('userList').addEventListener('click', e => {
+        const b = e.target.closest('[data-uid]'); if (!b) return;
+        const p = people[Number(b.dataset.uid)];
+        if (p) openChat(p);
+    });
+
+    /* ---------- a chat ---------- */
+    async function openChat(p) {
+        const switching = !current || current.id !== p.id;
+        current = p;
+        if (switching) { threadKey = ''; note(''); $('chatMessages').innerHTML = '<div class="ms-empty full"><i class="fas fa-spinner fa-spin"></i><p>Loading messages…</p></div>'; }
+        $('chatAvatar').outerHTML = avatar(p, 'sm').replace('class="ms-av sm"', 'class="ms-av sm" id="chatAvatar"');
+        $('chatUserName').innerHTML = `<a href="/profile/${Number(p.id)}">${esc(p.name)}</a>`;
+        const conv = conversations.find(c => c.id === p.id);
+        const role = p.role || (conv && conv.role);
+        $('chatUserStatus').innerHTML = `${role ? (ROLE[role] || '') + ' · ' : ''}<a href="/profile/${Number(p.id)}" style="color:inherit;font-weight:700">View profile</a>`;
+        $('msLayout').classList.add('chat-open');
+        $('messageInput').disabled = false; $('sendBtn').disabled = false; $('qrBtn').disabled = false;
+        document.querySelectorAll('.ms-person').forEach(x => x.classList.toggle('active', Number(x.dataset.uid) === p.id));
+        updateCallButtons();
+        try { const u = new URL(location.href); u.searchParams.set('user', p.id); history.replaceState({}, '', u); } catch (e) { /* ignore */ }
+        if ($('searchUsers').value.trim()) { $('searchUsers').value = ''; }
+        await loadThread(p.id);
+        loadConversations();
+        if (window.matchMedia('(min-width: 861px)').matches) $('messageInput').focus();
+    }
+    $('backBtn').addEventListener('click', () => { $('msLayout').classList.remove('chat-open'); });
+
+    function isCallLine(t) { return /^📞/.test(t || ''); }
+    async function loadThread(uid, fromTimer) {
+        const box = $('chatMessages');
+        let list;
+        try {
+            const d = await getJSON(THREAD_ENDPOINT(uid));
+            if (!current || current.id !== uid) return;
+            list = Array.isArray(d) ? d : [];
+        } catch (e) {
+            if (fromTimer) return;
+            box.innerHTML = `<div class="ms-empty full"><i class="fas fa-triangle-exclamation"></i><h3>Couldn't load the messages</h3><p>${esc(e.message)}</p><button type="button" class="ms-btn ghost" id="retryThread">Try again</button></div>`;
+            $('retryThread').addEventListener('click', () => loadThread(uid));
+            return;
+        }
+        const key = uid + ':' + list.length + ':' + (list.length ? list[list.length - 1].id : 0);
+        if (fromTimer && key === threadKey) return;
+        const first = !threadKey;
+        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+        threadKey = key;
+        if (!list.length) {
+            box.innerHTML = `<div class="ms-empty full"><i class="fas fa-comment-dots"></i><h3>Say hello to ${esc(current.name)}</h3><p>Your messages are private between the two of you.</p></div>`;
+            return;
+        }
+        let html = '', lastDay = '', lastSender = null, lastTime = 0;
+        list.forEach((m, i) => {
+            const t = new Date(m.timestamp), day = isNaN(t) ? '' : t.toDateString();
+            if (day && day !== lastDay) { html += `<div class="ms-day"><span>${esc(dayLabel(t))}</span></div>`; lastDay = day; lastSender = null; }
+            if (isCallLine(m.text)) {
+                const missed = /missed|declined/i.test(m.text);
+                html += `<div class="ms-sys ${missed ? 'missed' : ''}"><span><i class="fas ${missed ? 'fa-phone-slash' : 'fa-phone'}"></i>${esc(m.text.replace(/^📞\s*/, ''))} <small>${esc(clock(m.timestamp))}</small></span></div>`;
+                lastSender = null;
+                return;
+            }
+            const out = Number(m.sender_id) === Number(ME);
+            const gap = lastSender !== null && (lastSender !== out || t - lastTime > 5 * 60000);
+            html += `<div class="ms-msg ${out ? 'out' : 'in'} ${gap ? 'gap' : ''} ${!first && i === list.length - 1 ? 'anim' : ''}"><div class="ms-bubble">${esc(m.text)}<span class="ms-time">${esc(clock(m.timestamp))}</span></div></div>`;
+            lastSender = out; lastTime = t;
+        });
+        box.innerHTML = html;
+        if (first || nearBottom || !fromTimer) box.scrollTop = box.scrollHeight;
+    }
+
+    /* ---------- sending ---------- */
+    const input = $('messageInput');
+    function grow() { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight + 2) + 'px'; }
+
+    /* ---------- teacher extras ---------- */
+    const ROLE = { student: 'Learner', parent: 'Parent', teacher: 'Teacher', admin: 'eSchool team' };
+    const roleTag = r => r && ROLE[r] ? `<span class="ms-role ${esc(r)}">${ROLE[r]}</span>` : '';
+    let filter = 'all';
+    try { filter = localStorage.getItem('tmsg.filter') || 'all'; } catch (e) {}
+    function drawFilters() {
+        const n = k => k === 'all' ? conversations.length : k === 'unread' ? conversations.filter(c => c.unread).length : conversations.filter(c => (c.role || 'student') === k).length;
+        const items = [['all', 'All'], ['unread', 'Unread'], ['student', 'Learners'], ['parent', 'Parents'], ['teacher', 'Teachers']];
+        if (filter !== 'all' && !n(filter)) filter = 'all';
+        $('filters').innerHTML = items.filter(x => x[0] === 'all' || n(x[0])).map(x => `<button type="button" data-filter="${x[0]}" aria-pressed="${filter === x[0]}">${x[1]}<em>${n(x[0])}</em></button>`).join('');
+    }
+    function passes(c) { return filter === 'all' || (filter === 'unread' ? c.unread > 0 : (c.role || 'student') === filter) || (current && c.id === current.id); }
+    $('filters').addEventListener('click', e => {
+        const b = e.target.closest('[data-filter]'); if (!b) return;
+        filter = b.dataset.filter; try { localStorage.setItem('tmsg.filter', filter); } catch (x) {}
+        loadConversations();
+    });
+    const QR_KEY = 'tmsg.replies.' + ME;
+    const QR_DEFAULT = ['Thank you, I’ve received it. I’ll get back to you today.', 'Please check the notes I shared in Resources for this topic.', 'Great work! Keep it up.', 'Let’s go through this together in the next live class.', 'Could you send me a photo of your working so I can see where it went wrong?'];
+    function replies() { try { const r = JSON.parse(localStorage.getItem(QR_KEY) || 'null'); return Array.isArray(r) ? r : QR_DEFAULT.slice(); } catch (e) { return QR_DEFAULT.slice(); } }
+    function saveReplies(r) { try { localStorage.setItem(QR_KEY, JSON.stringify(r.slice(0, 20))); } catch (e) {} }
+    function drawReplies() {
+        const r = replies();
+        $('qrList').innerHTML = r.length ? r.map((t, i) => `<span class="ms-qr-item"><button type="button" class="use" data-use="${i}" title="${esc(t)}">${esc(t)}</button><button type="button" class="x" data-rm="${i}" aria-label="Remove this reply"><i class="fas fa-xmark"></i></button></span>`).join('')
+            : '<span style="font-size:.8rem;color:var(--ms-text-3)">No quick replies yet. Type a message and save it here.</span>';
+    }
+    $('qrBtn').addEventListener('click', () => { const open = $('qrBox').hidden; $('qrBox').hidden = !open; $('qrBtn').setAttribute('aria-expanded', String(open)); if (open) drawReplies(); });
+    $('qrList').addEventListener('click', e => {
+        const u = e.target.closest('[data-use]'), x = e.target.closest('[data-rm]');
+        if (u) { const t = replies()[Number(u.dataset.use)]; input.value = input.value.trim() ? input.value.trimEnd() + ' ' + t : t; grow(); input.focus(); $('qrBox').hidden = true; $('qrBtn').setAttribute('aria-expanded', 'false'); }
+        if (x) { const r = replies(); r.splice(Number(x.dataset.rm), 1); saveReplies(r); drawReplies(); }
+    });
+    $('qrSave').addEventListener('click', () => {
+        const t = input.value.trim();
+        if (!t) { note('Type the reply in the message box first, then save it.'); return; }
+        const r = replies(); if (!r.includes(t)) r.unshift(t); saveReplies(r); drawReplies(); note('Saved as a quick reply.');
+    });
+
+    input.addEventListener('input', grow);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    $('sendBtn').addEventListener('click', send);
+    async function send() {
+        const text = input.value.trim();
+        if (sending) return;
+        if (!current) { note('Open a chat first.', 'warn'); return; }
+        if (!text) { input.focus(); return; }
+        sending = true; $('sendBtn').disabled = true;
+        try {
+            await getJSON(SEND_MESSAGE_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receiver_id: current.id, text }) });
+            input.value = ''; grow(); note('');
+            await loadThread(current.id);
+            loadConversations();
+        } catch (e) {
+            note(e.message || "Couldn't send that message. Please try again.", 'warn');
+        } finally {
+            sending = false; $('sendBtn').disabled = !current; input.focus();
+        }
+    }
+
+    /* ---------- calls (1-to-1 and group, run by /eschool-calls.js on every page) ---------- */
+    function callProblem() {
+        if (!window.isSecureContext) return 'Calls need a secure address (https://…). Browsers block the microphone and camera on http://' + location.host + '.';
+        if (window.EschoolCallsMissing) return 'Calling is switched off: eschool-calls.js is missing on the server (static/js).';
+        if (!window.EschoolCalls) return 'Calling is still loading. Wait a second and try again, or refresh the page.';
+        if (!window.EschoolCalls.supported()) return 'This browser can\'t make calls. Use the latest Chrome, Edge, Firefox or Safari.';
+        return '';
+    }
+    function busy() { return !!(window.EschoolCalls && window.EschoolCalls.isActive()); }
+    function updateCallButtons() {
+        $('voiceCallBtn').disabled = !current || busy();
+        $('videoCallBtn').disabled = !current || busy();
+        ['groupCallBtn', 'sideGroupCall', 'heroGroupCall'].forEach(id => { $(id).disabled = busy(); });
+    }
+    function call(kind) {
+        if (!current) { note('Open a chat first, then tap call.'); return; }
+        const p = callProblem(); if (p) { note(p, 'warn'); return; }
+        window.EschoolCalls.start({ id: current.id, name: current.name, avatar_url: current.avatar_url || null }, kind);
+    }
+    $('voiceCallBtn').addEventListener('click', () => call('audio'));
+    $('videoCallBtn').addEventListener('click', () => call('video'));
+    document.addEventListener('eschool:call-state', updateCallButtons);
+    document.addEventListener('eschool:call-ended', e => {
+        const other = e.detail && e.detail.other;
+        if (current && other && Number(other.id) === Number(current.id)) setTimeout(() => loadThread(current.id), 700);
+    });
+    window.addEventListener('load', () => {
+        if (!window.EschoolCalls && !window.EschoolCallsMissing) {
+            const s = document.createElement('script'); s.src = '/eschool-calls.js?v=4'; s.onload = updateCallButtons; document.head.appendChild(s);
+        }
+        updateCallButtons();
+    });
+
+    /* ---------- group call picker ---------- */
+    const gc = { kind: 'audio', picked: new Map(), pool: [] };
+    function gcNote(t, kind) { const el = $('gcNote'); el.className = 'ms-note' + (t ? ' show' : '') + (kind === 'warn' ? ' warn' : ''); el.innerHTML = t ? `<i class="fas ${kind === 'warn' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i><span>${esc(t)}</span>` : ''; }
+    async function openGroupPicker(withCurrent) {
+        const p = callProblem(); if (p) { note(p, 'warn'); return; }
+        if (busy()) { note('You are already on a call.'); return; }
+        gc.picked.clear();
+        if (withCurrent && current) gc.picked.set(current.id, current);
+        $('gcName').value = ''; $('gcSearch').value = ''; gcNote('');
+        setKind('audio');
+        $('gcPicker').hidden = false;
+        document.body.style.overflow = 'hidden';
+        renderPicked();
+        $('gcList').innerHTML = '<div class="ms-empty"><i class="fas fa-spinner fa-spin"></i><p>Loading your chats…</p></div>';
+        try {
+            const d = await getJSON(CONVERSATIONS_ENDPOINT);
+            gc.pool = (Array.isArray(d) ? d : []).filter(c => c && c.id > 0 && c.name);
+        } catch (e) { gc.pool = conversations.slice(); }
+        if (current && !gc.pool.some(c => c.id === current.id)) gc.pool.unshift(current);
+        renderPool();
+        setTimeout(() => $('gcSearch').focus(), 60);
+    }
+    function closeGroupPicker() { $('gcPicker').hidden = true; document.body.style.overflow = ''; }
+    function setKind(k) {
+        gc.kind = k;
+        $('gcKind').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === k)));
+        $('gcCamHint').hidden = k !== 'video';
+        $('gcStart').innerHTML = `<i class="fas ${k === 'video' ? 'fa-video' : 'fa-phone'}"></i> Start ${k === 'video' ? 'video' : 'voice'} call`;
+    }
+    function renderPicked() {
+        $('gcCountLbl').textContent = `People (${gc.picked.size} of ${MAX_GROUP})`;
+        $('gcChips').innerHTML = [...gc.picked.values()].map(p => `<span class="ms-chip">${esc(p.name)}<button type="button" data-unpick="${Number(p.id)}" aria-label="Remove ${esc(p.name)}"><i class="fas fa-times"></i></button></span>`).join('')
+            || '<span style="font-size:.84rem;color:var(--ms-text-3)">Tick the people you want to call.</span>';
+        $('gcStart').disabled = gc.picked.size < 1;
+    }
+    function renderPool() {
+        const q = $('gcSearch').value.trim().toLowerCase();
+        const list = gc.pool.filter(p => !q || p.name.toLowerCase().includes(q));
+        if (!gc.pool.length) { $('gcList').innerHTML = '<div class="ms-empty"><i class="fas fa-user-plus"></i><p>You can call people you have chatted with. Send someone a message first.</p></div>'; return; }
+        if (!list.length) { $('gcList').innerHTML = '<div class="ms-empty"><p>Nobody in your chats matches that name.</p></div>'; return; }
+        const full = gc.picked.size >= MAX_GROUP;
+        $('gcList').innerHTML = list.map(p => {
+            const on = gc.picked.has(p.id), off = !on && full;
+            return `<label class="ms-pick-row ${off ? 'off' : ''}"><input type="checkbox" data-pick="${Number(p.id)}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}>${avatar(p, 'xs')}<span>${esc(p.name)}</span></label>`;
+        }).join('');
+    }
+    $('gcList').addEventListener('change', e => {
+        const c = e.target.closest('[data-pick]'); if (!c) return;
+        const p = gc.pool.find(x => x.id === Number(c.dataset.pick)); if (!p) return;
+        if (c.checked) { if (gc.picked.size >= MAX_GROUP) { c.checked = false; gcNote(`You can call up to ${MAX_GROUP} people at once.`, 'warn'); return; } gc.picked.set(p.id, p); }
+        else gc.picked.delete(p.id);
+        renderPicked(); renderPool();
+    });
+    $('gcChips').addEventListener('click', e => { const b = e.target.closest('[data-unpick]'); if (b) { gc.picked.delete(Number(b.dataset.unpick)); renderPicked(); renderPool(); } });
+    $('gcSearch').addEventListener('input', renderPool);
+    $('gcKind').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if (b) setKind(b.dataset.kind); });
+    $('gcClose').addEventListener('click', closeGroupPicker);
+    $('gcCancel').addEventListener('click', closeGroupPicker);
+    $('gcPicker').addEventListener('click', e => { if (e.target === $('gcPicker')) closeGroupPicker(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('gcPicker').hidden) closeGroupPicker(); });
+    $('gcStart').addEventListener('click', async function () {
+        if (!gc.picked.size) return;
+        const p = callProblem(); if (p) { gcNote(p, 'warn'); return; }
+        this.disabled = true; this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Starting…';
+        const ok = await window.EschoolCalls.startGroup([...gc.picked.values()].map(x => ({ id: x.id, name: x.name, avatar_url: x.avatar_url || null })), gc.kind, $('gcName').value.trim());
+        setKind(gc.kind); this.disabled = gc.picked.size < 1;
+        if (ok) closeGroupPicker();
+        else gcNote('The call could not start. The reason is shown at the bottom of the screen.', 'warn');
+    });
+    $('groupCallBtn').addEventListener('click', () => openGroupPicker(true));
+    $('sideGroupCall').addEventListener('click', () => openGroupPicker(false));
+    $('heroGroupCall').addEventListener('click', () => openGroupPicker(!!current));
+
+    /* ---------- start ---------- */
+    document.addEventListener('DOMContentLoaded', async () => {
+        fit();
+        await loadConversations();
+        updateCallButtons();
+        const want = new URLSearchParams(location.search).get('user');
+        if (want) {
+            const c = conversations.find(x => String(x.id) === want);
+            if (c) { people[c.id] = c; openChat(c); }
+            else {
+                try {
+                    const d = await getJSON(`/messages/user/${encodeURIComponent(want)}`);
+                    if (d.user) { people[d.user.id] = d.user; openChat(d.user); }
+                } catch (e) { note(e.message || "Couldn't open that chat.", 'warn'); }
+            }
+        }
+        if (location.hash === '#group') openGroupPicker(false);
+    });
+
+    // new messages from the other person show up without reloading
+    setInterval(() => {
+        if (document.hidden) return;
+        if (current) loadThread(current.id, true);
+        loadConversations(true);
+    }, 8000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (current) loadThread(current.id, true); loadConversations(true); } });
+})();
+</script>
+{% endblock %}

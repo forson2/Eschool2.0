@@ -1,0 +1,726 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+<link href="/vendor/fonts/g-4dbb3220ef.css" rel="stylesheet">
+<style>
+/* ======================================================================
+   TEACHER DASHBOARD
+   Data: GET /api/teacher/dashboard (refreshed every minute) and /api/teacher/todos.
+   Scoped to .td with its own light/dark colours (data-no-theme); the main
+   colour follows Settings > Appearance through --primary-color.
+   ====================================================================== */
+.td {
+    --td-accent: var(--primary-color, #4361ee);
+    --td-accent-2: var(--secondary-color, #7209b7);
+    --td-accent-soft: color-mix(in srgb, var(--td-accent) 10%, transparent);
+    --td-surface: #ffffff;
+    --td-surface-2: #f8fafc;
+    --td-hover: #f1f5f9;
+    --td-border: #e9edf3;
+    --td-line: #e2e8f0;
+    --td-text: #0f172a;
+    --td-text-2: #334155;
+    --td-text-3: #64748b;
+    --td-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .04);
+    --td-ok: #15803d; --td-ok-soft: #dcfce7;
+    --td-bad: #dc2626; --td-bad-soft: #fef2f2;
+    --td-warn: #b45309; --td-warn-soft: #fef3c7;
+    max-width: 1320px; margin: 0 auto; color: var(--td-text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body.dark-mode .td {
+    --td-accent-soft: color-mix(in srgb, var(--td-accent) 22%, transparent);
+    --td-surface: #111827;
+    --td-surface-2: #0f172a;
+    --td-hover: #1e293b;
+    --td-border: #1f2a3b;
+    --td-line: #263244;
+    --td-text: #e5e7eb;
+    --td-text-2: #cbd5e1;
+    --td-text-3: #94a3b8;
+    --td-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    --td-ok: #4ade80; --td-ok-soft: rgba(34, 197, 94, .15);
+    --td-bad: #f87171; --td-bad-soft: rgba(239, 68, 68, .14);
+    --td-warn: #fbbf24; --td-warn-soft: rgba(245, 158, 11, .15);
+}
+.td *, .td *::before, .td *::after { box-sizing: border-box; }
+.td button, .td input, .td select, .td textarea { font-family: inherit; }
+.td :focus-visible { outline: 3px solid var(--td-accent-soft); outline-offset: 2px; }
+.td a { color: inherit; }
+.td h1, .td h2 { font-family: 'Poppins', 'Inter', sans-serif; }
+.td .num { font-variant-numeric: tabular-nums; }
+
+/* ---------- top ---------- */
+.td-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 4px 0 22px; }
+.td-date { font-size: .74rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--td-text-3); }
+.td-top h1 { margin: 4px 0 6px; font-size: 1.7rem; font-weight: 700; color: var(--td-text); }
+.td-top p { margin: 0; color: var(--td-text-2); font-size: .94rem; line-height: 1.5; }
+.td-top > div:first-child { flex: 1 1 360px; min-width: 0; }
+.td-quick { display: flex; gap: 8px; flex-wrap: wrap; }
+.td-quick .td-btn { padding: 10px 16px; }
+.td-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: .7rem; display: inline-grid; place-items: center; }
+
+/* ---------- number cards ---------- */
+.td-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.td-kpi { position: relative; overflow: hidden; display: block; padding: 18px 20px 0; border-radius: 16px; background: var(--td-surface); border: 1px solid var(--td-border); box-shadow: var(--td-shadow); text-decoration: none; transition: border-color .15s, transform .15s; }
+.td-kpi:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--td-border)); transform: translateY(-1px); }
+.td-kpi-h { display: flex; align-items: center; gap: 10px; font-size: .8rem; font-weight: 600; color: var(--td-text-3); }
+.td-kpi-h i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: .8rem; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); }
+.td-kpi b { display: block; margin: 12px 0 4px; font: 700 1.6rem/1.1 'Poppins', sans-serif; color: var(--td-text); font-variant-numeric: tabular-nums; }
+.td-kpi b small { font: 600 .85rem 'Inter', sans-serif; color: var(--td-text-3); }
+.td-kpi-s { font-size: .78rem; color: var(--td-text-3); min-height: 1.2em; }
+.td-up { color: var(--td-ok); font-weight: 600; }
+.td-down { color: var(--td-bad); font-weight: 600; }
+.td-spark { display: block; width: calc(100% + 40px); height: 38px; margin: 10px -20px 0; }
+
+/* ---------- cards ---------- */
+.td-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; margin-bottom: 20px; align-items: start; }
+.td-row.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.td-card { min-width: 0; padding: 22px 24px; border-radius: 16px; background: var(--td-surface); box-shadow: var(--td-shadow); border: 1px solid var(--td-border); }
+.td-full { margin-bottom: 20px; }
+.td-col { display: grid; gap: 20px; min-width: 0; }
+.td-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.td-head h2 { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--td-text); display: flex; align-items: center; gap: 8px; }
+.td-head .td-sub { font-size: .8rem; color: var(--td-text-3); font-weight: 500; font-family: 'Inter', sans-serif; }
+.td-link { font-size: .82rem; font-weight: 600; color: var(--td-accent) !important; text-decoration: none; white-space: nowrap; }
+.td-link:hover { text-decoration: underline; }
+.td-empty { padding: 22px 8px; text-align: center; color: var(--td-text-3); font-size: .88rem; line-height: 1.5; }
+.td-skel { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--td-hover), var(--td-surface-2), var(--td-hover)); background-size: 200% 100%; animation: tdSk 1.2s infinite; margin: 12px 0; }
+@keyframes tdSk { to { background-position: -200% 0; } }
+
+/* ---------- buttons, fields, notes ---------- */
+.td-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 14px; border-radius: 9px; border: 1px solid transparent;
+    font-weight: 600; font-size: .82rem; cursor: pointer; text-decoration: none; white-space: nowrap; transition: background .15s, filter .15s; }
+.td-btn.primary { background: var(--td-accent); color: #fff !important; }
+.td-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.td-btn.ghost { background: var(--td-surface) !important; color: var(--td-text) !important; border-color: var(--td-line); }
+.td-btn.ghost:hover:not(:disabled) { background: var(--td-hover) !important; }
+.td-btn.danger { background: var(--td-surface); color: var(--td-bad) !important; border-color: var(--td-line); }
+.td-btn.danger:hover:not(:disabled) { background: var(--td-bad-soft); }
+.td-btn.sm { padding: 5px 10px; font-size: .78rem; }
+.td-btn:disabled { opacity: .55; cursor: not-allowed; }
+.td-input, .td-select { height: 38px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--td-line); background: var(--td-surface); color: var(--td-text); font-size: .88rem; width: 100%; }
+.td-textarea { width: 100%; min-height: 70px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--td-line); background: var(--td-surface); color: var(--td-text); font-size: .88rem; resize: vertical; }
+.td-input:focus, .td-select:focus, .td-textarea:focus { outline: none; border-color: var(--td-accent); box-shadow: 0 0 0 3px var(--td-accent-soft); }
+.td-input::placeholder, .td-textarea::placeholder { color: var(--td-text-3); }
+.td-note { display: none; margin-top: 8px; padding: 9px 12px; border-radius: 8px; font-size: .84rem; background: var(--td-accent-soft); color: var(--td-text); }
+.td-note.show { display: block; }
+.td-note.ok { background: var(--td-ok-soft); color: var(--td-ok); }
+.td-note.bad { background: var(--td-bad-soft); color: var(--td-bad); }
+#tdFlash { margin: -8px 0 20px; }
+
+/* ---------- this week ---------- */
+.td-wk-nav { display: flex; align-items: center; gap: 6px; }
+.td-wk-nav button { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--td-line); background: var(--td-surface); color: var(--td-text-2); cursor: pointer; }
+.td-wk-nav button:hover:not(:disabled) { background: var(--td-hover); }
+.td-wk-nav button:disabled { opacity: .4; cursor: default; }
+.td-wk-nav .lbl { min-width: 128px; text-align: center; font-size: .82rem; font-weight: 600; color: var(--td-text-2); }
+.td-next { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 16px; border-radius: 12px; color: #fff; background: linear-gradient(110deg, var(--td-accent), var(--td-accent-2)); }
+.td-next .td-ic { --c: #fff; background: rgba(255,255,255,.18); color: #fff; }
+.td-next b { display: block; font-size: .95rem; }
+.td-next span { font-size: .82rem; opacity: .9; }
+.td-next .grow { flex: 1; min-width: 0; }
+.td-next em { font-style: normal; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.2); white-space: nowrap; }
+.td-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.td-day { min-height: 104px; padding: 10px 8px; border-radius: 12px; background: var(--td-surface-2); border: 1px solid var(--td-border); min-width: 0; }
+.td-day.today { border-color: var(--td-accent); background: var(--td-accent-soft); }
+.td-day.past { opacity: .72; }
+.td-day-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.td-day-h span { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--td-text-3); }
+.td-day-h b { font: 700 1.05rem 'Poppins', sans-serif; color: var(--td-text); }
+.td-day.today .td-day-h b { color: var(--td-accent); }
+.td-ev { display: block; margin-top: 5px; padding: 5px 7px; border-radius: 7px; font-size: .72rem; line-height: 1.3; background: var(--td-surface); border-left: 3px solid var(--c); color: var(--td-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-ev b { display: block; font-weight: 600; color: var(--td-text); overflow: hidden; text-overflow: ellipsis; }
+.td-ev.done { opacity: .75; }
+.td-ev.missed b { text-decoration: line-through; }
+.td-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: .75rem; color: var(--td-text-3); }
+.td-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 6px; background: var(--c); }
+
+/* ---------- list rows (to do) ---------- */
+.td-item { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px solid var(--td-border); }
+.td-list > .td-item:first-child, .td-list > .td-wrap:first-child > .td-item { border-top: 0; padding-top: 4px; }
+.td-ic { width: 36px; height: 36px; border-radius: 10px; flex: none; display: grid; place-items: center; font-size: .9rem; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.td-txt { flex: 1; min-width: 0; }
+.td-txt b { display: block; font-weight: 600; font-size: .9rem; color: var(--td-text); overflow-wrap: anywhere; }
+.td-txt span { display: block; font-size: .8rem; color: var(--td-text-3); margin-top: 1px; line-height: 1.45; }
+.td-acts { display: flex; gap: 6px; flex: none; }
+.td-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 0 14px 50px; }
+.td-form:empty { display: none; }
+.td-form label { display: flex; flex-direction: column; gap: 4px; font-size: .76rem; font-weight: 600; color: var(--td-text-2); }
+.td-form .wide { grid-column: 1 / -1; }
+.td-form .td-hint { grid-column: 1 / -1; margin: 0; font-size: .78rem; color: var(--td-text-3); }
+.td-quote { grid-column: 1 / -1; padding: 8px 12px; border-left: 3px solid var(--td-accent); background: var(--td-surface-2); border-radius: 0 8px 8px 0; font-size: .84rem; color: var(--td-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.td-wrap .td-note { margin: 0 0 12px 50px; }
+.td-lab { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 2px; padding-top: 14px; border-top: 1px dashed var(--td-line); font-size: .7rem; font-weight: 700; letter-spacing: .08em; color: var(--td-text-3); }
+.td-lab button { border: 0; background: none; color: var(--td-text-3); font-size: .75rem; letter-spacing: 0; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.td-todo { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--td-border); }
+#tdTodos .td-todo:first-child { border-top: 0; }
+.td-todo input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--td-accent); flex: none; cursor: pointer; }
+.td-todo span:not(.td-due) { flex: 1; min-width: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.td-todo.done span:not(.td-due) { text-decoration: line-through; color: var(--td-text-3); }
+.td-due { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--td-hover); color: var(--td-text-2); white-space: nowrap; }
+.td-due.late { background: var(--td-bad-soft); color: var(--td-bad); }
+.td-due.today { background: var(--td-warn-soft); color: var(--td-warn); }
+.td-x { border: 0; background: none; color: var(--td-text-3); cursor: pointer; width: 28px; height: 28px; border-radius: 8px; flex: none; opacity: .6; }
+.td-todo:hover .td-x { opacity: 1; }
+.td-x:hover { background: var(--td-bad-soft); color: var(--td-bad); }
+.td-add { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; gap: 8px; margin-top: 10px; }
+.td-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: var(--td-hover); color: var(--td-text-2); }
+.td-pill.ok { background: var(--td-ok-soft); color: var(--td-ok); }
+.td-pill.warn { background: var(--td-warn-soft); color: var(--td-warn); }
+
+/* ---------- score ---------- */
+.td-ring { --p: 0; width: 112px; height: 112px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: conic-gradient(var(--td-accent) calc(var(--p) * 1%), var(--td-hover) 0); }
+.td-ring div { width: 88px; height: 88px; border-radius: 50%; background: var(--td-surface); display: grid; place-items: center; text-align: center; }
+.td-ring b { display: block; font: 700 1.6rem/1 'Poppins', sans-serif; color: var(--td-text); }
+.td-ring small { font-size: .72rem; color: var(--td-text-3); }
+.td-score { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; }
+.td-score p { margin: 0; font-size: .82rem; color: var(--td-text-3); line-height: 1.55; }
+.td-score p strong { display: block; font-size: .95rem; color: var(--td-text); margin-bottom: 2px; }
+.td-part { display: grid; grid-template-columns: 92px minmax(0, 1fr) 34px; align-items: center; gap: 10px; padding: 6px 0; font-size: .8rem; color: var(--td-text-2); }
+.td-part em { font-style: normal; font-weight: 600; text-align: right; color: var(--td-text); font-variant-numeric: tabular-nums; }
+.td-bar { height: 7px; border-radius: 99px; background: var(--td-hover); overflow: hidden; }
+.td-bar i { display: block; height: 100%; border-radius: 99px; background: var(--c, var(--td-accent)); }
+
+/* ---------- learners ---------- */
+.td-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.td-table th { text-align: left; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--td-text-3); padding: 0 12px 10px 0; }
+.td-table td { padding: 13px 12px 13px 0; border-top: 1px solid var(--td-border); vertical-align: middle; }
+.td-table td:last-child, .td-table th:last-child { text-align: right; padding-right: 0; }
+.td-who { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.td-who small { display: block; font-weight: 400; font-size: .78rem; color: var(--td-text-3); }
+.td-av { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: .78rem; background: var(--c, var(--td-accent)); }
+.td-av img { width: 100%; height: 100%; object-fit: cover; }
+.td-muted { color: var(--td-text-3); }
+.td-prog { min-width: 150px; }
+.td-prog .td-bar { margin-bottom: 5px; }
+.td-prog span { font-size: .76rem; color: var(--td-text-3); }
+.td-prog span b { color: var(--td-text); }
+
+/* ---------- activity ---------- */
+.td-feed { position: relative; }
+.td-act { position: relative; display: flex; gap: 12px; padding: 0 0 16px; }
+.td-act:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 2px; width: 2px; background: var(--td-border); }
+.td-act .td-ic { width: 32px; height: 32px; border-radius: 50%; font-size: .78rem; }
+.td-act p { margin: 0; font-size: .85rem; color: var(--td-text-2); line-height: 1.45; overflow-wrap: anywhere; }
+.td-act time { display: block; font-size: .74rem; color: var(--td-text-3); margin-top: 2px; }
+
+/* ---------- earnings ---------- */
+.td-big { font: 700 1.9rem/1.1 'Poppins', sans-serif; color: var(--td-text); font-variant-numeric: tabular-nums; }
+.td-big small { font: 400 .82rem 'Inter', sans-serif; color: var(--td-text-3); }
+.td-bars { display: flex; align-items: flex-end; gap: 12px; height: 140px; margin: 22px 0 6px; padding-top: 18px; }
+.td-bars div { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.td-bars i { display: block; width: 100%; min-height: 3px; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--td-accent) 28%, transparent); }
+.td-bars div.cur i { background: var(--td-accent); }
+.td-bars em { position: absolute; left: 0; right: 0; text-align: center; font-style: normal; font-size: .68rem; font-weight: 600; color: var(--td-text-2); transform: translateY(-16px); white-space: nowrap; }
+.td-blab { display: flex; gap: 12px; }
+.td-blab span { flex: 1; text-align: center; font-size: .74rem; color: var(--td-text-3); }
+.td-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin-top: 16px; }
+.td-split div { padding: 12px 14px; border-radius: 12px; background: var(--td-surface-2); font-size: .76rem; color: var(--td-text-3); }
+.td-split b { display: block; margin-top: 3px; font: 600 1rem 'Poppins', sans-serif; color: var(--td-text); font-variant-numeric: tabular-nums; }
+
+/* ---------- ratings ---------- */
+.td-rsum { display: flex; gap: 22px; align-items: center; margin-bottom: 6px; }
+.td-rsum .left { text-align: center; flex: none; }
+.td-rsum .left small { display: block; font-size: .76rem; color: var(--td-text-3); margin-top: 4px; }
+.td-dist { flex: 1; min-width: 0; }
+.td-dist div { display: grid; grid-template-columns: 26px minmax(0, 1fr) 22px; align-items: center; gap: 8px; font-size: .76rem; color: var(--td-text-3); padding: 2px 0; }
+.td-dist div span:last-child { text-align: right; }
+.td-dist .td-bar i { background: #f59e0b; }
+.td-rev { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--td-surface-2); }
+.td-rev-top { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; }
+.td-rev p { margin: 4px 0 0; font-size: .84rem; color: var(--td-text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.td-rev time { font-size: .75rem; color: var(--td-text-3); }
+.td-stars { color: #f59e0b; letter-spacing: 1px; white-space: nowrap; }
+.td-stars .off { color: var(--td-line); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 1100px) { .td-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .td-row, .td-row.even { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+    .td-week { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .td-day { min-height: 0; display: flex; gap: 12px; align-items: flex-start; }
+    .td-day-h { flex-direction: column; align-items: center; width: 40px; flex: none; margin: 0; }
+    .td-day > div:last-child { flex: 1; min-width: 0; }
+    .td-day .td-ev:first-child { margin-top: 0; }
+    .td-day.empty { display: none; }
+    .td-day.empty.today { display: flex; }
+}
+@media (max-width: 640px) {
+    .td-top h1 { font-size: 1.35rem; }
+    .td-quick { width: 100%; }
+    .td-quick .td-btn { flex: 1; padding: 9px 8px; }
+    .td-kpis { gap: 10px; }
+    .td-kpi { padding: 14px 14px 0; }
+    .td-kpi b { font-size: 1.2rem; }
+    .td-spark { width: calc(100% + 28px); margin: 8px -14px 0; }
+    .td-card { padding: 18px 16px; }
+    .td-item { flex-wrap: wrap; }
+    .td-acts { width: 100%; padding-left: 50px; }
+    .td-form { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+    .td-wrap .td-note { margin-left: 0; }
+    .td-add { grid-template-columns: minmax(0, 1fr) auto; }
+    .td-add input[type="date"] { grid-column: 1 / -1; grid-row: 2; }
+    .td-table .hide-sm { display: none; }
+    .td-prog { min-width: 0; }
+    .td-wk-nav .lbl { min-width: 0; }
+    .td-next em { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .td *, .td *::before, .td *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="td" data-no-theme>
+    <header class="td-top">
+        <div>
+            <div class="td-date" id="tdDate"></div>
+            <h1 id="tdGreet" data-first="{{ firstname or '' }}">Hello, {{ firstname }}</h1>
+            <p id="tdSummary">Loading your day…</p>
+        </div>
+        <div class="td-quick">
+            <a class="td-btn primary" href="/teacher-live"><i class="fas fa-video"></i> Create live class</a>
+            <a class="td-btn ghost" href="/teacher-schedule"><i class="fas fa-calendar"></i> Schedule</a>
+            <a class="td-btn ghost" href="/teacher-messages"><i class="fas fa-envelope"></i> Messages <span class="td-count" id="tdUnread" hidden></span></a>
+        </div>
+    </header>
+
+    <div class="td-kpis">
+        <a class="td-kpi" style="--c:#16a34a" href="/teacher-settings#earnings"><div class="td-kpi-h"><i class="fas fa-coins"></i>Earned this month</div><b id="kEarn">–</b><div class="td-kpi-s" id="kEarnS"></div><svg class="td-spark" id="kEarnG" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></a>
+        <a class="td-kpi" style="--c:#0ea5e9" href="#tdWeekCard"><div class="td-kpi-h"><i class="fas fa-chalkboard-user"></i>Lessons this month</div><b id="kLes">–</b><div class="td-kpi-s" id="kLesS"></div><svg class="td-spark" id="kLesG" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></a>
+        <a class="td-kpi" style="--c:#8b5cf6" href="#tdLearners"><div class="td-kpi-h"><i class="fas fa-user-graduate"></i>Active learners</div><b id="kLrn">–</b><div class="td-kpi-s" id="kLrnS"></div><svg class="td-spark" id="kLrnG" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></a>
+        <a class="td-kpi" style="--c:#f59e0b" href="#tdScoreCard"><div class="td-kpi-h"><i class="fas fa-star"></i>Eschool score</div><b id="kSc">–</b><div class="td-kpi-s" id="kScS"></div><svg class="td-spark" id="kScG" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg></a>
+    </div>
+
+    <section class="td-card td-full" id="tdWeekCard" aria-labelledby="tdWeekH">
+        <div class="td-head"><h2 id="tdWeekH">Your week</h2>
+            <div class="td-wk-nav"><button type="button" id="tdWkPrev" aria-label="Previous week"><i class="fas fa-chevron-left"></i></button><span class="lbl" id="tdWkLbl">This week</span><button type="button" id="tdWkNext" aria-label="Next week"><i class="fas fa-chevron-right"></i></button></div>
+        </div>
+        <div id="tdNext"></div>
+        <div class="td-week" id="tdWeek"><div class="td-skel"></div></div>
+        <div class="td-legend"><span><i style="--c:#10b981"></i>Private lesson</span><span><i style="--c:#ef4444"></i>Live class</span><span><i style="--c:#94a3b8"></i>Done</span><span><i style="--c:#f59e0b"></i>Missed or being checked</span><a class="td-link" href="/teacher-schedule" style="margin-left:auto">Open full schedule →</a></div>
+    </section>
+
+    <div class="td-row">
+        <section class="td-card" aria-labelledby="tdTodoH">
+            <div class="td-head"><h2 id="tdTodoH">To do <span class="td-sub" id="tdTodoSub"></span></h2></div>
+            <div class="td-list" id="tdJobs"><div class="td-skel"></div><div class="td-skel" style="width:70%"></div></div>
+            <div class="td-lab"><span>MY TASKS</span><button type="button" id="tdTodoClear" hidden>Clear finished</button></div>
+            <div id="tdTodos"></div>
+            <form class="td-add" id="tdTodoForm" autocomplete="off">
+                <input class="td-input" id="tdTodoText" maxlength="160" placeholder="Add a task…" aria-label="New task">
+                <input class="td-input" type="date" id="tdTodoDue" aria-label="Due date (optional)">
+                <button class="td-btn primary" type="submit">Add</button>
+            </form>
+            <div class="td-note" id="tdTodoNote" role="status"></div>
+        </section>
+
+        <section class="td-card" id="tdScoreCard" aria-labelledby="tdScoreH">
+            <div class="td-head"><h2 id="tdScoreH">Eschool score</h2><a class="td-link" href="/teacher-rankings">Rankings →</a></div>
+            <div id="tdScore"><div class="td-skel"></div></div>
+        </section>
+    </div>
+
+    <span id="tdPrivate"></span>
+    <div class="td-row">
+        <section class="td-card" id="tdLearners" aria-labelledby="tdLearnH">
+            <div class="td-head"><h2 id="tdLearnH">My learners <span class="td-sub" id="tdLearnSub"></span></h2><a class="td-link" href="/teacher-parent">Lesson requests →</a></div>
+            <div id="tdLearn"><div class="td-skel"></div></div>
+        </section>
+        <section class="td-card" aria-labelledby="tdFeedH">
+            <div class="td-head"><h2 id="tdFeedH">Recent activity</h2></div>
+            <div class="td-feed" id="tdFeed"><div class="td-skel"></div></div>
+        </section>
+    </div>
+
+    <div class="td-row even">
+        <section class="td-card" aria-labelledby="tdEarnH">
+            <div class="td-head"><h2 id="tdEarnH">Earnings</h2><a class="td-link" href="/teacher-settings#earnings">Payouts →</a></div>
+            <div id="tdEarn"><div class="td-skel"></div></div>
+        </section>
+        <section class="td-card" id="tdRatingsCard" aria-labelledby="tdRateH">
+            <div class="td-head"><h2 id="tdRateH">Ratings</h2><a class="td-link" href="/teacher-profile#reviews">All reviews →</a></div>
+            <div id="tdRate"><div class="td-skel"></div></div>
+        </section>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    const money = n => '{{ CURRENCY }} ' + fmt(n);
+    const TZ = 'Africa/Nairobi';
+    const FIRST = ($('tdGreet').dataset.first || '').trim();
+    let D = null, weekOff = 0;
+
+    /* ---------- time ---------- */
+    const hm = d => new Date(d).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+    const dayName = (d, o) => new Date(d).toLocaleDateString('en-GB', Object.assign({ timeZone: TZ }, o));
+    const dayKey = d => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });
+    const addDays = (key, n) => { const t = new Date(key + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+    function ago(iso) {
+        const d = new Date(iso); if (!iso || isNaN(d)) return '';
+        const s = (Date.now() - d) / 1000;
+        if (s < 3600) return Math.max(1, Math.floor(s / 60)) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+        const days = Math.floor(s / 86400); if (days === 1) return 'yesterday'; if (days < 7) return days + ' days ago';
+        return dayName(d, { day: 'numeric', month: 'short' });
+    }
+    function until(iso) {
+        const m = Math.round((new Date(iso) - Date.now()) / 60000);
+        if (m <= 0) return 'now'; if (m < 60) return `in ${m} min`; if (m < 1440) return `in ${Math.round(m / 60)} h`;
+        const d = Math.round(m / 1440); return d === 1 ? 'tomorrow' : `in ${d} days`;
+    }
+    function header() {
+        const n = new Date(), h = Number(n.toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }));
+        $('tdDate').textContent = dayName(n, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const hello = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
+        $('tdGreet').textContent = FIRST ? `${hello}, ${FIRST}` : hello;
+    }
+    header(); setInterval(header, 60000);
+
+    async function api(url, method, body) {
+        const r = await fetch(url, { method: method || 'GET', credentials: 'same-origin', cache: 'no-store',
+            headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+        if (r.status === 401) { location.href = '/Login'; throw new Error('Please sign in again.'); }
+        let d = null; try { d = await r.json(); } catch (e) { /* none */ }
+        if (!r.ok || (d && d.success === false)) throw new Error((d && d.message) || `Something went wrong (${r.status}).`);
+        return d || {};
+    }
+    function note(el, text, kind) {
+        if (typeof el === 'string') el = $(el);
+        if (!el) return;
+        el.className = 'td-note' + (text ? ' show ' + (kind || '') : '');
+        el.textContent = text || '';
+        clearTimeout(el._t); if (text && kind !== 'bad') el._t = setTimeout(() => note(el, ''), 6000);
+    }
+    function flash(text) {
+        let el = $('tdFlash');
+        if (!el) { el = document.createElement('div'); el.id = 'tdFlash'; document.querySelector('.td-top').after(el); }
+        note(el, text, 'ok');
+    }
+    const COLORS = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#6366f1'];
+    function avatar(p) {
+        const name = (p && p.name) || '?', init = name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+        const c = COLORS[((p && p.id) || name.length) % COLORS.length];
+        return p && p.avatar_url
+            ? `<span class="td-av" style="--c:${c}"><img src="${esc(p.avatar_url)}" alt="" loading="lazy" onerror="this.parentNode.textContent='${esc(init)}'"></span>`
+            : `<span class="td-av" style="--c:${c}">${esc(init)}</span>`;
+    }
+    const stars = n => [0, 1, 2, 3, 4].map(i => `<span class="${i < Math.round(n || 0) ? '' : 'off'}">★</span>`).join('');
+    const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
+    const nextLessonFor = id => (D.upcoming || []).find(x => x.type === 'lesson' && x.tutoring_id === id && !['completed', 'missed'].includes(x.status));
+    const isOn = x => !['completed', 'missed'].includes(x.status);
+
+    /* small line chart for the number cards (last 30 days) */
+    function spark(id, vals) {
+        const v = (vals || []).length ? vals : [0, 0], max = Math.max(...v), n = v.length - 1;
+        const pts = v.map((y, i) => [(i / n) * 100, max ? 27 - (y / max) * 22 : 24]);
+        let cum = 0; const line = pts.map(p => p.join(',')).join(' ');
+        $(id).innerHTML = `<polygon points="0,30 ${line} 100,30" fill="var(--c)" opacity=".1"/><polyline points="${line}" fill="none" stroke="var(--c)" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+    }
+    function trend(now, before, unit) {
+        if (!before && !now) return '<span>No change from last month</span>';
+        if (!before) return `<span class="td-up">▲ new</span> vs last month`;
+        const p = Math.round((now - before) / before * 100);
+        return p === 0 ? 'Same as last month' : `<span class="${p > 0 ? 'td-up' : 'td-down'}">${p > 0 ? '▲' : '▼'} ${Math.abs(p)}%</span> vs last month${unit ? ' (' + unit + ')' : ''}`;
+    }
+
+    /* ---------- top + number cards ---------- */
+    function renderTop() {
+        const k = D.kpis, now = Date.now(), c = D.chart || {};
+        const left = D.todays.filter(x => new Date(x.start).getTime() + x.minutes * 60000 > now && isOn(x));
+        const next = (D.upcoming || []).find(x => new Date(x.start).getTime() + x.minutes * 60000 > now && isOn(x));
+        const what = x => x.type === 'live' ? `the live class "${x.title}"` : x.type === 'lesson' ? `${x.subject} with ${x.student}` : x.title;
+        let line;
+        if (left.length) line = `${plural(left.length, 'thing')} left today. Next: ${what(left[0])} at ${hm(left[0].start)}.`;
+        else if (next) line = `Nothing left today. Your next one is ${what(next)} on ${dayName(next.start, { weekday: 'long', day: 'numeric', month: 'short' })} at ${hm(next.start)}.`;
+        else line = 'Nothing is booked yet.';
+        $('tdSummary').textContent = line;
+        $('tdUnread').hidden = !k.unread.value; $('tdUnread').textContent = k.unread.value;
+
+        const lastMonth = (D.months || []).slice(-2)[0];
+        $('kEarn').textContent = money(k.earned.month);
+        $('kEarnS').innerHTML = (D.months || []).length > 1 ? trend(k.earned.month, lastMonth.amount) : '';
+        spark('kEarnG', c.earnings);
+        $('kLes').textContent = fmt(k.lessons.month);
+        $('kLesS').innerHTML = trend(k.lessons.month, k.lessons.last);
+        spark('kLesG', c.lessons);
+        $('kLrn').textContent = fmt(k.learners.value);
+        $('kLrnS').innerHTML = [k.to_book.value ? `<span class="td-down">${plural(k.to_book.value, 'lesson')} to book</span>` : 'All lessons booked',
+            k.learners.requests ? plural(k.learners.requests, 'new request') : ''].filter(Boolean).join(' · ');
+        spark('kLrnG', c.requests);
+        const sc = D.score && D.score.score;
+        $('kSc').innerHTML = sc != null ? `${sc}<small> / 10</small>` : '–';
+        $('kScS').innerHTML = `<span class="td-stars">★</span> ${Number(k.rating.value || 0).toFixed(1)} / 5 · ${k.rating.count ? plural(k.rating.count, 'rating') : 'no ratings yet'}${k.rating.new7 ? ` · <span class="td-up">${k.rating.new7} new</span>` : ''}`;
+        spark('kScG', (D.chart.days || []).map(d => (D.ratings.latest || []).filter(r => dayKey(r.at) === d).length));
+    }
+
+    /* ---------- your week ---------- */
+    function allEvents() {
+        const seen = new Set(), out = [];
+        (D.schedule || []).concat(D.upcoming || []).forEach(x => { const k = x.type + x.id; if (!seen.has(k)) { seen.add(k); out.push(x); } });
+        return out.sort((a, b) => new Date(a.start) - new Date(b.start));
+    }
+    function evColor(x) {
+        if (x.status === 'completed') return '#94a3b8';
+        if (x.status === 'missed' || x.status === 'review') return '#f59e0b';
+        return x.type === 'live' ? '#ef4444' : x.type === 'lesson' ? '#10b981' : '#6366f1';
+    }
+    function renderWeek() {
+        const now = Date.now(), today = D.today, ev = allEvents();
+        const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
+        const mon = addDays(today, weekOff * 7 - dow);
+        const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
+        $('tdWkLbl').textContent = weekOff === 0 ? 'This week' : weekOff === 1 ? 'Next week' : weekOff === -1 ? 'Last week'
+            : `${dayName(days[0] + 'T12:00:00Z', { day: 'numeric', month: 'short' })} – ${dayName(days[6] + 'T12:00:00Z', { day: 'numeric', month: 'short' })}`;
+        $('tdWkPrev').disabled = weekOff <= -4; $('tdWkNext').disabled = weekOff >= 8;
+        $('tdWeek').innerHTML = days.map(k => {
+            const items = ev.filter(x => dayKey(x.start) === k);
+            const chips = items.map(x => {
+                const title = x.type === 'lesson' ? `${x.subject}${x.student ? ' · ' + x.student : ''}` : x.title;
+                const cls = x.status === 'completed' ? 'done' : x.status === 'missed' ? 'missed' : '';
+                return `<span class="td-ev ${cls}" style="--c:${evColor(x)}" title="${esc(title + (x.topic ? ' — ' + x.topic : ''))}"><b>${esc(title)}</b>${hm(x.start)} · ${x.minutes} min</span>`;
+            }).join('');
+            const d = new Date(k + 'T12:00:00Z');
+            return `<div class="td-day ${k === today ? 'today' : ''} ${k < today ? 'past' : ''} ${items.length ? '' : 'empty'}">
+                <div class="td-day-h"><span>${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span><b>${d.getUTCDate()}</b></div><div>${chips}</div></div>`;
+        }).join('');
+        const nx = (D.upcoming || []).find(x => new Date(x.start).getTime() + x.minutes * 60000 > now && isOn(x));
+        if (!nx) { $('tdNext').innerHTML = ''; return; }
+        const live = new Date(nx.start).getTime() <= now;
+        const title = nx.type === 'lesson' ? `${nx.subject} with ${nx.student}` : nx.title;
+        const inside = /^\/(?!\/)/.test(nx.link || '');
+        const act = live && nx.link ? `<a class="td-btn ghost sm" href="${esc(nx.link)}" ${inside ? '' : 'target="_blank" rel="noopener"'}>${nx.type === 'live' ? 'Open studio' : 'Join'}</a>` : `<em>${live ? 'Now' : until(nx.start)}</em>`;
+        $('tdNext').innerHTML = `<div class="td-next"><span class="td-ic"><i class="fas ${nx.type === 'live' ? 'fa-video' : 'fa-chalkboard-user'}"></i></span>
+            <div class="grow"><span>Next up</span><b>${esc(title)}${nx.topic ? ' · ' + esc(nx.topic) : ''}</b><span>${dayName(nx.start, { weekday: 'long', day: 'numeric', month: 'short' })} at ${hm(nx.start)} · ${nx.minutes} min</span></div>${act}</div>`;
+    }
+    $('tdWkPrev').addEventListener('click', () => { weekOff--; renderWeek(); });
+    $('tdWkNext').addEventListener('click', () => { weekOff++; renderWeek(); });
+
+    /* ---------- to do: jobs from Eschool + my own tasks ---------- */
+    function jobs() {
+        const t = D.tutoring, k = D.kpis, out = [];
+        t.pending.forEach(r => out.push({ key: 'req-' + r.id, c: '#10b981', i: 'fa-hand', title: `Lesson request: ${r.subject} for ${r.child.name}`,
+            text: `${r.self_paid ? 'The learner is asking and will pay' : 'From ' + r.parent.name} · ${plural(r.sessions_per_week, 'lesson')} a week · ${r.mode_label}`,
+            acts: `<button type="button" class="td-btn primary" data-req-open="${r.id}">Accept…</button><button type="button" class="td-btn danger" data-req-decline="${r.id}">Decline</button>` }));
+        (D.attention || []).filter(a => a.icon === 'fa-video').forEach((a, n) => out.push({ key: 'live-' + n, c: '#ef4444', i: 'fa-video', title: a.title,
+            text: `${a.text}${a.start ? ' · starts ' + hm(a.start) : ''}`, acts: `<a class="td-btn primary" href="${esc(a.href)}">Open studio</a>` }));
+        t.engagements.filter(r => r.status === 'active' && r.sessions_left > 0).forEach(r => out.push({ key: 'book-' + r.id, c: '#0284c7', i: 'fa-calendar-plus',
+            title: `Book ${plural(r.sessions_left, `paid ${r.subject} lesson`)} for ${r.child.name}`,
+            text: 'Already paid. Pick the dates so you can teach and get paid.', acts: `<button type="button" class="td-btn primary" data-book-open="${r.id}">Book</button>` }));
+        t.to_record.forEach(l => out.push({ key: 'rec-' + l.id, c: '#d97706', i: 'fa-clipboard-check', title: `Add notes: ${l.subject} with ${l.student}`,
+            text: `${dayName(l.start, { weekday: 'short', day: 'numeric', month: 'short' })} · ${l.outcome_label || ''}`,
+            acts: `<button type="button" class="td-btn ghost" data-rec-open="${l.id}">Add notes</button>` }));
+        if (k.unread.value) out.push({ key: 'msg', c: '#4361ee', i: 'fa-envelope', title: plural(k.unread.value, 'unread message'),
+            text: `From ${plural(k.unread.people, 'person', 'people')}`, acts: '<a class="td-btn ghost" href="/teacher-messages">Open</a>' });
+        return out;
+    }
+    function renderJobs() {
+        const list = jobs();
+        $('tdTodoSub').textContent = list.length ? `· ${list.length} from Eschool` : '';
+        $('tdJobs').innerHTML = list.length ? list.map(j => `<div class="td-wrap" data-key="${j.key}">
+                <div class="td-item"><span class="td-ic" style="--c:${j.c}"><i class="fas ${j.i}"></i></span>
+                <div class="td-txt"><b>${esc(j.title)}</b><span>${esc(j.text)}</span></div><div class="td-acts">${j.acts}</div></div>
+                <div class="td-form" id="form-${j.key}"></div><div class="td-note" id="note-${j.key}"></div></div>`).join('')
+            : '<div class="td-empty" style="padding:12px 0 4px">You are all caught up.</div>';
+    }
+
+    let todos = [];
+    function renderTodos() {
+        const today = D ? D.today : dayKey(Date.now());
+        $('tdTodos').innerHTML = todos.map(t => {
+            let due = '';
+            if (t.due) {
+                const cls = !t.done && t.due < today ? 'late' : t.due === today ? 'today' : '';
+                due = `<span class="td-due ${cls}">${cls === 'late' ? 'Late · ' : ''}${t.due === today ? 'Today' : new Date(t.due + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
+            }
+            return `<div class="td-todo ${t.done ? 'done' : ''}"><input type="checkbox" data-tdone="${t.id}" ${t.done ? 'checked' : ''} aria-label="Done: ${esc(t.text)}"><span>${esc(t.text)}</span>${due}<button type="button" class="td-x" data-tdel="${t.id}" aria-label="Delete task"><i class="fas fa-xmark"></i></button></div>`;
+        }).join('');
+        $('tdTodoClear').hidden = !todos.some(t => t.done);
+    }
+    $('tdTodoForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = $('tdTodoText').value.trim();
+        if (!text) { $('tdTodoText').focus(); return; }
+        try { todos = (await api('/api/teacher/todos', 'POST', { text, due: $('tdTodoDue').value || null })).todos; $('tdTodoText').value = ''; $('tdTodoDue').value = ''; renderTodos(); }
+        catch (err) { note('tdTodoNote', err.message, 'bad'); }
+    });
+    $('tdTodos').addEventListener('change', async e => {
+        const c = e.target.closest('[data-tdone]'); if (!c) return;
+        try { todos = (await api('/api/teacher/todos/' + c.dataset.tdone, 'PATCH', { done: c.checked })).todos; renderTodos(); }
+        catch (err) { c.checked = !c.checked; note('tdTodoNote', err.message, 'bad'); }
+    });
+    $('tdTodos').addEventListener('click', async e => {
+        const b = e.target.closest('[data-tdel]'); if (!b) return;
+        try { todos = (await api('/api/teacher/todos/' + b.dataset.tdel, 'DELETE')).todos; renderTodos(); } catch (err) { note('tdTodoNote', err.message, 'bad'); }
+    });
+    $('tdTodoClear').addEventListener('click', async () => {
+        try { todos = (await api('/api/teacher/todos/0', 'DELETE')).todos; renderTodos(); } catch (err) { note('tdTodoNote', err.message, 'bad'); }
+    });
+
+    /* ---------- Eschool score ---------- */
+    function renderScore() {
+        const sc = D.score;
+        if (!sc || sc.score == null) { $('tdScore').innerHTML = '<div class="td-empty">Your score shows once you start teaching.</div>'; return; }
+        const p = sc.score_parts || {};
+        const parts = [['Quality', p.quality, '#10b981'], ['Reliability', p.reliability, '#0ea5e9'], ['Ratings', p.ratings, '#f59e0b'], ['Experience', p.experience, '#8b5cf6']]
+            .filter(x => x[1] != null);
+        const word = sc.score >= 8.5 ? 'Excellent' : sc.score >= 7 ? 'Very good' : sc.score >= 5.5 ? 'Good' : sc.score >= 4 ? 'Getting there' : 'Just starting';
+        $('tdScore').innerHTML = `<div class="td-score"><div class="td-ring" style="--p:${sc.score * 10}"><div><span><b>${sc.score}</b><small>out of 10</small></span></div></div>
+            <p><strong>${word}</strong>This is what families see on your profile.${sc.experience_label ? ' On Eschool for ' + esc(sc.experience_label) + '.' : ''}</p></div>`
+            + parts.map(([n, v, c]) => `<div class="td-part"><span>${n}</span><div class="td-bar" style="--c:${c}"><i style="width:${Math.max(2, v * 10)}%"></i></div><em>${Number(v).toFixed(1)}</em></div>`).join('')
+            + ((sc.score_reasons || []).length ? `<p class="td-muted" style="font-size:.78rem;margin:12px 0 0;line-height:1.5">${esc(sc.score_reasons.join(' · '))}</p>` : '');
+    }
+
+    /* ---------- my learners ---------- */
+    function renderLearners() {
+        const t = D.tutoring, rows = t.engagements;
+        $('tdLearnSub').textContent = rows.length ? `· ${rows.length}` : '';
+        if (!rows.length) {
+            $('tdLearn').innerHTML = `<div class="td-empty">No learners yet. When a family hires you, they show up here.${t.profile && t.profile.exists ? '' : ' <a class="td-link" href="/teacher-settings#teaching">Set up your teaching profile</a> so families can find you.'}</div>`;
+            return;
+        }
+        $('tdLearn').innerHTML = `<table class="td-table"><thead><tr><th>Learner</th><th>Lessons</th><th class="hide-sm">Next lesson</th><th></th></tr></thead><tbody>` +
+            rows.map(r => {
+                const nx = nextLessonFor(r.id), paid = r.sessions_paid || 0;
+                const lessons = r.status === 'accepted' ? '<span class="td-pill warn">Waiting for payment</span>'
+                    : r.status !== 'active' || !paid ? `<span class="td-pill">${r.status === 'ended' ? 'Finished' : 'Not active'}</span> <span class="td-muted" style="font-size:.78rem">${plural(r.sessions_used || 0, 'lesson')} taught</span>`
+                    : `<div class="td-prog"><div class="td-bar"><i style="width:${paid ? Math.min(100, r.sessions_used / paid * 100) : 0}%"></i></div><span><b>${r.sessions_used} of ${paid}</b> taught${r.sessions_left ? ` · <b style="color:var(--td-warn)">${r.sessions_left} to book</b>` : r.sessions_booked ? ` · ${r.sessions_booked} booked` : ''}</span></div>`;
+                const next = nx ? `${dayName(nx.start, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(nx.start)}${nx.topic ? `<br><span class="td-muted" style="font-size:.78rem">${esc(nx.topic)}</span>` : ''}`
+                    : r.status === 'active' && r.sessions_left ? '<span class="td-pill warn">Not booked</span>' : '<span class="td-muted">—</span>';
+                const act = r.status === 'active' && r.sessions_left ? `<button type="button" class="td-btn primary sm" data-book-open="${r.id}">Book</button>` : '';
+                return `<tr><td><div class="td-who">${avatar(r.child)}<div>${esc(r.child.name)}<small>${esc(r.subject)} · ${r.self_paid ? 'pays for themselves' : 'paid by ' + esc(r.parent.name)}</small></div></div></td>
+                    <td>${lessons}</td><td class="hide-sm">${next}</td><td>${act}</td></tr>`;
+            }).join('') + '</tbody></table>';
+    }
+
+    /* ---------- recent activity ---------- */
+    function renderFeed() {
+        const f = (D.feed || []).slice(0, 6);
+        $('tdFeed').innerHTML = f.length ? f.map(x => `<div class="td-act"><span class="td-ic" style="--c:${esc(x.color || '#64748b')}"><i class="fas ${esc(x.icon || 'fa-circle')}"></i></span>
+            <div><p>${esc(x.text)}</p><time>${ago(x.at)}</time></div></div>`).join('') : '<div class="td-empty">Nothing yet. Requests, payments, lessons and reviews show here.</div>';
+    }
+
+    /* ---------- earnings ---------- */
+    function renderEarnings() {
+        const k = D.kpis, m = D.months || [], max = Math.max(1, ...m.map(x => x.amount));
+        const short = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : fmt(n);
+        $('tdEarn').innerHTML = `<div class="td-big">${money(k.earned.month)} <small>this month</small></div>
+            <div class="td-bars" role="img" aria-label="Earnings for the last 6 months">${m.map((x, i) => `<div class="${i === m.length - 1 ? 'cur' : ''}" title="${money(x.amount)}"><i style="height:${Math.max(2, x.amount / max * 100)}%"><em>${x.amount ? short(x.amount) : ''}</em></i></div>`).join('')}</div>
+            <div class="td-blab">${m.map(x => `<span>${new Date(x.month + '-15T12:00:00').toLocaleDateString('en-US', { month: 'short' })}</span>`).join('')}</div>
+            <div class="td-split"><div>All time<b>${money(k.earned.total)}</b></div><div>6-month total<b>${money(m.reduce((s, x) => s + x.amount, 0))}</b></div>
+            ${k.pending.value ? `<div>Being checked<b>${money(k.pending.value)}</b></div>` : `<div>This week<b>${money(k.earned.this)}</b></div>`}</div>`;
+    }
+
+    /* ---------- ratings ---------- */
+    function renderRatings() {
+        const r = D.ratings, dist = r.dist || [0, 0, 0, 0, 0], most = Math.max(1, ...dist);
+        if (!r.count) { $('tdRate').innerHTML = '<div class="td-rsum"><div class="left"><div class="td-big">0.0</div><div class="td-stars">' + stars(0) + '</div><small>No ratings yet</small></div><p class="td-muted" style="font-size:.84rem;line-height:1.5;margin:0">Every teacher starts at 0. Profile reviews, live class ratings and private lesson ratings all count.</p></div>'; return; }
+        const revs = (r.latest || []).slice(0, 2).map(v => `<div class="td-rev"><div class="td-rev-top"><b>${esc(v.name)}</b><span class="td-stars">${stars(v.stars)}</span></div>
+            ${v.comment ? `<p>“${esc(v.comment)}”</p>` : ''}<time>${ago(v.at)}</time></div>`).join('');
+        $('tdRate').innerHTML = `<div class="td-rsum"><div class="left"><div class="td-big">${Number(r.avg).toFixed(1)}</div><div class="td-stars">${stars(r.avg)}</div><small>${plural(r.count, 'rating')}</small></div>
+            <div class="td-dist">${dist.map((n, i) => `<div><span>${5 - i} ★</span><div class="td-bar"><i style="width:${n / most * 100}%"></i></div><span>${n}</span></div>`).join('')}</div></div>` + revs;
+    }
+
+    /* ---------- forms inside the to-do list ---------- */
+    function openForm(key) {
+        const box = $('form-' + key);
+        if (!box) return null;
+        if (box.innerHTML) { box.innerHTML = ''; return null; }
+        document.querySelectorAll('.td-form').forEach(f => { if (f !== box) f.innerHTML = ''; });
+        return box;
+    }
+    document.querySelector('.td').addEventListener('click', async e => {
+        let b;
+        if ((b = e.target.closest('[data-req-open]'))) {
+            const id = +b.dataset.reqOpen, box = openForm('req-' + id); if (!box) return;
+            const t = D.tutoring.pending.find(x => x.id === id) || {};
+            box.innerHTML = `<div class="td-quote">${esc(t.message || 'No message.')}${t.goals ? '\nGoals: ' + esc(t.goals) : ''}${t.preferred_times ? '\nPreferred times: ' + esc(t.preferred_times) : ''}</div>
+                <label>Price per lesson ({{ CURRENCY }})<input class="td-input" type="number" min="{{ LESSON_MIN }}" max="{{ LESSON_MAX }}" step="{{ LESSON_STEP }}" value="${Number(t.rate || (D.tutoring.profile && D.tutoring.profile.rate) || {{ LESSON_MIN }})}" data-f="rate"></label>
+                <label>Lesson length<select class="td-select" data-f="minutes">${[30, 45, 60, 90, 120].map(m => `<option value="${m}" ${m === (t.session_minutes || 60) ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label>
+                <label>&nbsp;<button type="button" class="td-btn primary" data-req-accept="${id}">Accept request</button></label>
+                <label class="wide">Note to the family (optional)<input class="td-input" maxlength="400" data-f="note" placeholder="e.g. I can start next Monday at 4 pm."></label>`;
+            box.querySelector('[data-f="rate"]').focus();
+            return;
+        }
+        if ((b = e.target.closest('[data-req-accept]'))) {
+            const id = +b.dataset.reqAccept, box = $('form-req-' + id), f = s => box.querySelector(`[data-f="${s}"]`).value;
+            b.disabled = true;
+            try { await api(`/api/tutoring/${id}/respond`, 'POST', { action: 'accept', rate: +f('rate'), session_minutes: +f('minutes'), note: f('note') }); flash('Request accepted. They have been told the price and can now pay for lessons.'); await load(); }
+            catch (err) { b.disabled = false; note('note-req-' + id, err.message, 'bad'); }
+            return;
+        }
+        if ((b = e.target.closest('[data-req-decline]'))) {
+            if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to decline'; return; }
+            b.disabled = true;
+            try { await api(`/api/tutoring/${b.dataset.reqDecline}/respond`, 'POST', { action: 'decline' }); flash('Request declined. They have been told.'); await load(); }
+            catch (err) { b.disabled = false; note('note-req-' + b.dataset.reqDecline, err.message, 'bad'); }
+            return;
+        }
+        if ((b = e.target.closest('[data-book-open]'))) {
+            const id = +b.dataset.bookOpen, key = 'book-' + id;
+            const inTable = !!b.closest('.td-table');
+            const box = $('form-' + key);
+            if (inTable && box && box.innerHTML) { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+            if (!openForm(key)) return;
+            const r = D.tutoring.engagements.find(x => x.id === id) || {};
+            const d = new Date(Date.now() + 86400000); d.setMinutes(0, 0, 0);
+            const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            box.innerHTML = `<label>Date and time<input class="td-input" type="datetime-local" data-b="when" value="${local}"></label>
+                <label>Length<select class="td-select" data-b="min">${[30, 45, 60, 90, 120].map(m => `<option ${m === (r.session_minutes || 60) ? 'selected' : ''} value="${m}">${m} minutes</option>`).join('')}</select></label>
+                <label>&nbsp;<button type="button" class="td-btn primary" data-book="${id}">Book lesson</button></label>
+                <label class="wide">Topic (optional)<input class="td-input" maxlength="160" data-b="topic" placeholder="e.g. Acids and bases"></label>
+                <p class="td-hint">Online lessons happen in an Eschool call: call the learner from Messages at lesson time.</p>`;
+            if (inTable) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if ((b = e.target.closest('[data-book]'))) {
+            const id = +b.dataset.book, box = $('form-book-' + id), v = s => box.querySelector(`[data-b="${s}"]`).value;
+            if (!v('when')) { note('note-book-' + id, 'Choose the date and time.', 'bad'); return; }
+            b.disabled = true;
+            try {
+                await api(`/api/tutoring/${id}/sessions`, 'POST', { starts_at: new Date(v('when')).toISOString(), minutes: +v('min'), topic: v('topic') });
+                flash('Lesson booked. The learner and the family have been told.'); await load();
+            } catch (err) { b.disabled = false; note('note-book-' + id, err.message, 'bad'); }
+            return;
+        }
+        if ((b = e.target.closest('[data-rec-open]'))) {
+            const id = +b.dataset.recOpen, box = openForm('rec-' + id); if (!box) return;
+            box.innerHTML = `<label class="wide">What you covered (the learner and the family can read this)<textarea class="td-textarea" maxlength="1000" data-r="notes" placeholder="What you covered and how the learner did"></textarea></label>
+                <label class="wide">Homework (optional)<input class="td-input" maxlength="400" data-r="hw" placeholder="e.g. Exercise 4B, questions 1 to 10"></label>
+                <label>&nbsp;<button type="button" class="td-btn primary" data-record="${id}">Save notes</button></label>
+                <p class="td-hint">Eschool already knows the lesson happened from the call. Just write what you covered.</p>`;
+            box.querySelector('textarea').focus();
+            return;
+        }
+        if ((b = e.target.closest('[data-record]'))) {
+            const id = +b.dataset.record, box = $('form-rec-' + id), q = s => box.querySelector(`[data-r="${s}"]`);
+            if (!q('notes').value.trim()) { note('note-rec-' + id, 'Write what you covered first.', 'bad'); return; }
+            b.disabled = true;
+            try { await api(`/api/tutoring/sessions/${id}`, 'PATCH', { teacher_notes: q('notes').value, homework: q('hw').value }); flash('Lesson notes saved. The learner and the family can read them now.'); await load(); }
+            catch (err) { b.disabled = false; note('note-rec-' + id, err.message, 'bad'); }
+        }
+    });
+
+    /* ---------- load ---------- */
+    async function load() {
+        try { D = await api('/api/teacher/dashboard'); }
+        catch (err) { $('tdSummary').textContent = "Couldn't load your dashboard: " + err.message; return; }
+        todos = D.todos || [];
+        const run = f => { try { f(); } catch (e) { console.error(e); } };
+        [renderTop, renderWeek, renderJobs, renderTodos, renderScore, renderLearners, renderFeed, renderEarnings, renderRatings].forEach(run);
+    }
+    load();
+    // keep it current, but never while something is being typed or a form is open
+    setInterval(() => {
+        if (document.hidden) return;
+        const a = document.activeElement;
+        if (a && a.closest && a.closest('.td') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+        if (document.querySelector('.td .td-form:not(:empty)')) return;
+        load();
+    }, 60000);
+})();
+</script>
+{% endblock %}

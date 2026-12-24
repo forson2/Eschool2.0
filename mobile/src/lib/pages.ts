@@ -33,14 +33,14 @@ export const OTHER: Page[] = [
 export const PARENT_SIDEBAR: Page[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'family', to: '/', web: '/parent-dashboard' },
   { key: 'children', label: 'My children', icon: 'users', to: '/children', web: '/parent-children' },
-  { key: 'parent-teachers', label: 'Teachers', icon: 'briefcase', to: '/soon/parent-teachers', web: '/parent-teacher', soon: true, blurb: 'Find teachers for your children and book private lessons.' },
+  { key: 'parent-teachers', label: 'Teachers', icon: 'briefcase', to: '/parent/teachers', web: '/parent-teacher' },
   { key: 'parent-link', label: 'Link a child', icon: 'userPlus', to: '/parent/link', web: '/parent-link' },
   { key: 'parent-progress', label: 'Learner progress', icon: 'chart', to: '/parent/progress', web: '/parent-progress' },
-  { key: 'parent-controls', label: 'Manage learner', icon: 'sliders', to: '/soon/parent-controls', web: '/parent-controls', soon: true, blurb: 'Screen time, quiet hours, who your child can talk to, and pausing Eschool.' },
+  { key: 'parent-controls', label: 'Manage learner', icon: 'sliders', to: '/parent/controls', web: '/parent-controls' },
   { key: 'messages', label: 'Messages', icon: 'message', to: '/messages', web: '/parent-message' },
   { key: 'goals', label: 'Goals & rewards', icon: 'trophy', to: '/goals', web: '/parent-goals' },
-  { key: 'parent-settings', label: 'Settings', icon: 'cog', to: '/soon/parent-settings', web: '/parent-settings', soon: true, blurb: 'Your profile, notifications, security and account.' },
-  { key: 'parent-support', label: 'Help & Support', icon: 'message', to: '/soon/parent-support', web: '/parent-support', soon: true, blurb: 'Find a quick answer, or send a message to the Eschool team.' },
+  { key: 'parent-settings', label: 'Settings', icon: 'cog', to: '/parent/settings', web: '/parent-settings' },
+  { key: 'parent-support', label: 'Help & Support', icon: 'message', to: '/parent/support', web: '/parent-support' },
 ];
 
 /** The sidebar for an account's role (the Menu lists it). */

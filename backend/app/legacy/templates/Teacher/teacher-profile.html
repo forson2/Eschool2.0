@@ -1,0 +1,1146 @@
+{% extends "Teacher/teacher-body.html" %}
+
+{% block allcontent %}
+<link href="/vendor/fonts/g-4dbb3220ef.css" rel="stylesheet">
+<style>
+/* ======================================================================
+   PROFILE (teacher layout)
+   Shown for a teacher's own profile, and when a teacher or parent opens
+   anyone's profile. Everything comes from real records:
+     /api/users/<id>/teacher-overview   header numbers, about, private lessons
+     /api/users/<id>/live-classes       live classes
+     /api/users/<id>/ratings            reviews (+ POST, + replies)
+     /api/users/<id>/learner-profile    when the profile is a learner's
+     /api/tutor-profile                 the teacher edits their About
+   Teachers earn from private lessons families hire them for, so a teacher's
+   profile shows their teaching, lessons, live classes and reviews. Teachers
+   don't upload resources (Eschool does) and can't be followed. Learners are
+   friends with learners; parents can't be followed. Scoped to .pf with its own light/dark colours
+   (data-no-theme); the main colour follows Settings > Appearance.
+   No pop-ups: every message is shown on the page.
+   ====================================================================== */
+.pf {
+    --pf-accent: var(--primary-color, #4361ee);
+    --pf-accent-2: var(--secondary-color, #7209b7);
+    --pf-accent-soft: color-mix(in srgb, var(--pf-accent) 11%, transparent);
+    --pf-accent-line: color-mix(in srgb, var(--pf-accent) 35%, transparent);
+    --pf-surface: #ffffff;
+    --pf-surface-2: #f8fafc;
+    --pf-hover: #f1f5f9;
+    --pf-border: #e5e7eb;
+    --pf-text: #0f172a;
+    --pf-text-2: #475569;
+    --pf-text-3: #64748b;
+    --pf-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .06);
+    --pf-ok: #059669; --pf-ok-soft: #ecfdf5;
+    --pf-bad: #dc2626; --pf-bad-soft: #fef2f2;
+    --pf-warn: #b45309; --pf-warn-soft: #fffbeb;
+    --pf-star: #f59e0b;
+    max-width: 1180px; margin: 0 auto; color: var(--pf-text);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body.dark-mode .pf {
+    --pf-accent-soft: color-mix(in srgb, var(--pf-accent) 22%, transparent);
+    --pf-accent-line: color-mix(in srgb, var(--pf-accent) 50%, transparent);
+    --pf-surface: #111827;
+    --pf-surface-2: #0f172a;
+    --pf-hover: #1e293b;
+    --pf-border: #263244;
+    --pf-text: #e5e7eb;
+    --pf-text-2: #cbd5e1;
+    --pf-text-3: #94a3b8;
+    --pf-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
+    --pf-ok: #34d399; --pf-ok-soft: rgba(16, 185, 129, .14);
+    --pf-bad: #f87171; --pf-bad-soft: rgba(239, 68, 68, .14);
+    --pf-warn: #fbbf24; --pf-warn-soft: rgba(245, 158, 11, .14);
+}
+.pf *, .pf *::before, .pf *::after { box-sizing: border-box; }
+.pf button, .pf input, .pf select, .pf textarea { font-family: inherit; }
+.pf :focus-visible { outline: 3px solid var(--pf-accent-line); outline-offset: 2px; }
+.pf [hidden] { display: none !important; }
+.pf h1, .pf h2, .pf h3, .pf h4, .pf p { margin: 0; }
+.pf a { color: inherit; }
+
+/* ---------- buttons ---------- */
+.pf-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 11px;
+    border: 1px solid var(--pf-border); background: var(--pf-surface); color: var(--pf-text); font-weight: 600; font-size: .88rem;
+    cursor: pointer; text-decoration: none; white-space: nowrap; transition: background .15s, border-color .15s, color .15s;
+}
+.pf-btn:hover { background: var(--pf-hover); }
+.pf-btn.primary { background: var(--pf-accent); border-color: transparent; color: #fff; }
+.pf-btn.primary:hover { background: var(--primary-dark, var(--pf-accent-2)); }
+.pf-btn.soft { background: var(--pf-accent-soft); border-color: transparent; color: var(--pf-accent); }
+.pf-btn.soft:hover { background: color-mix(in srgb, var(--pf-accent) 20%, transparent); }
+.pf-btn.ghost { border-color: transparent; background: transparent; color: var(--pf-text-2); }
+.pf-btn.ghost:hover { background: var(--pf-hover); color: var(--pf-text); }
+.pf-btn.danger { color: var(--pf-bad); }
+.pf-btn.danger:hover { background: var(--pf-bad-soft); }
+.pf-btn.sm { height: 34px; padding: 0 12px; font-size: .8rem; border-radius: 9px; }
+.pf-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pf-btn.following { background: var(--pf-surface); color: var(--pf-text); border-color: var(--pf-border); }
+.pf-btn.following:hover { background: var(--pf-bad-soft); color: var(--pf-bad); border-color: color-mix(in srgb, var(--pf-bad) 30%, transparent); }
+
+/* ---------- header ---------- */
+.pf-head { background: var(--pf-surface); border: 1px solid var(--pf-border); border-radius: 20px; box-shadow: var(--pf-shadow); overflow: hidden; margin-bottom: 16px; }
+.pf-cover { position: relative; height: 150px; background: linear-gradient(135deg, var(--pf-accent), var(--pf-accent-2)); overflow: hidden; }
+.pf-cover::before { content: ''; position: absolute; right: -60px; top: -100px; width: 280px; height: 280px; border-radius: 50%; background: rgba(255, 255, 255, .1); }
+.pf-cover::after { content: ''; position: absolute; left: 30%; bottom: -120px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255, 255, 255, .07); }
+.pf-cover-tag { position: absolute; right: 18px; bottom: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: .78rem; font-weight: 700; color: #fff; background: rgba(15, 23, 42, .28); border: 1px solid rgba(255, 255, 255, .3); }
+.pf-cover-tag i.dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .3); }
+.pf-top { display: flex; gap: 22px; align-items: flex-start; padding: 0 26px; margin-top: -58px; position: relative; z-index: 2; flex-wrap: wrap; }
+.pf-avatar { width: 128px; height: 128px; border-radius: 50%; flex: 0 0 auto; overflow: hidden; display: grid; place-items: center; font: 800 2.6rem 'Poppins', sans-serif; color: #fff; background: linear-gradient(135deg, var(--pf-accent), var(--pf-accent-2)); border: 5px solid var(--pf-surface); box-shadow: 0 8px 22px rgba(15, 23, 42, .2); }
+.pf-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* learners: the profile picture is a badge they have earned */
+.pf-avatar.badge { font-size: 3rem; background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--b) 55%, #fff) 0%, var(--b) 55%, color-mix(in srgb, var(--b) 70%, #000) 100%); box-shadow: 0 0 0 4px var(--t), 0 8px 22px rgba(15, 23, 42, .2); }
+.pf-avatar.badge.empty { background: linear-gradient(135deg, #e2e8f0, #cbd5e1); color: #64748b; }
+.pf-avatar.badge i { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .25)); }
+.pf-badge-cap { font-size: .8rem; color: var(--pf-text-3); margin-top: 4px; }
+.pf-badge-cap b { color: var(--t); }
+.pf-ubio { margin: 10px 0 0; font-size: .92rem; line-height: 1.55; color: var(--pf-text-2); white-space: pre-line; max-width: 640px; overflow-wrap: anywhere; }
+.pf-id { flex: 1 1 320px; min-width: 0; padding-top: 70px; }
+.pf-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-name h1 { font: 800 1.65rem/1.2 'Poppins', sans-serif; color: var(--pf-text); overflow-wrap: anywhere; }
+.pf-role { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 700; background: var(--pf-accent-soft); color: var(--pf-accent); }
+.pf-role.learner { background: var(--pf-ok-soft); color: var(--pf-ok); }
+.pf-role.parent { background: var(--pf-warn-soft); color: var(--pf-warn); }
+.pf-handle { font-size: .88rem; color: var(--pf-text-3); margin-top: 2px; }
+.pf-headline { margin-top: 8px; font-size: .98rem; font-weight: 600; color: var(--pf-text-2); line-height: 1.45; }
+.pf-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: .83rem; color: var(--pf-text-3); }
+.pf-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.pf-meta .stars-inline { color: var(--pf-star); font-weight: 700; }
+.pf-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 74px; }
+.pf-actnote { padding: 0 26px; margin-top: 10px; font-size: .82rem; font-weight: 600; min-height: 0; }
+.pf-actnote:empty { display: none; }
+.pf-actnote.ok { color: var(--pf-ok); } .pf-actnote.bad { color: var(--pf-bad); }
+
+.pf-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 20px; border-top: 1px solid var(--pf-border); }
+.pf-stat { padding: 14px 10px; text-align: center; border-left: 1px solid var(--pf-border); min-width: 0; background: none; border-top: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; }
+.pf-stat:first-child { border-left: 0; }
+button.pf-stat { cursor: pointer; transition: background .15s; }
+button.pf-stat:hover { background: var(--pf-hover); }
+.pf-stat b { display: block; font: 700 1.3rem 'Poppins', sans-serif; color: var(--pf-text); font-variant-numeric: tabular-nums; }
+.pf-stat span { font-size: .76rem; color: var(--pf-text-3); }
+
+/* ---------- tabs ---------- */
+.pf-tabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 4px; padding: 6px; margin-bottom: 16px; border-radius: 14px; background: var(--pf-surface); border: 1px solid var(--pf-border); box-shadow: var(--pf-shadow); overflow-x: auto; scrollbar-width: none; }
+.pf-tabs::-webkit-scrollbar { display: none; }
+.pf-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--pf-text-2); font-weight: 600; font-size: .9rem; cursor: pointer; transition: background .15s, color .15s; }
+.pf-tab:hover { background: var(--pf-hover); color: var(--pf-text); }
+.pf-tab[aria-selected="true"] { background: var(--pf-accent); color: #fff; }
+.pf-tab .n { padding: 0 7px; border-radius: 999px; font-size: .72rem; background: var(--pf-hover); color: var(--pf-text-2); }
+.pf-tab[aria-selected="true"] .n { background: rgba(255, 255, 255, .22); color: #fff; }
+
+/* ---------- cards ---------- */
+.pf-card { background: var(--pf-surface); border: 1px solid var(--pf-border); border-radius: 18px; box-shadow: var(--pf-shadow); padding: 20px; min-width: 0; }
+.pf-card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.pf-card-h h2 { font: 700 1.02rem 'Poppins', sans-serif; color: var(--pf-text); display: flex; align-items: center; gap: 8px; }
+.pf-card-h h2 i { color: var(--pf-accent); }
+.pf-card-h .r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.pf-card-h small { color: var(--pf-text-3); font-size: .8rem; }
+.pf-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pf-muted { color: var(--pf-text-3); font-size: .88rem; line-height: 1.5; }
+.pf-link { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 700; color: var(--pf-accent); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.pf-link:hover { text-decoration: underline; }
+.pf-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; font-size: .86rem; line-height: 1.45; }
+.pf-note.ok { background: var(--pf-ok-soft); color: var(--pf-ok); }
+.pf-note.bad { background: var(--pf-bad-soft); color: var(--pf-bad); }
+.pf-note.info { background: var(--pf-accent-soft); color: var(--pf-text); }
+.pf-empty { text-align: center; padding: 40px 16px; color: var(--pf-text-3); }
+.pf-empty i { font-size: 2rem; color: var(--pf-text-3); opacity: .6; margin-bottom: 10px; display: block; }
+.pf-empty h3 { font: 700 1rem 'Poppins', sans-serif; color: var(--pf-text); margin-bottom: 4px; }
+.pf-empty p { font-size: .86rem; max-width: 420px; margin: 0 auto 14px; }
+.pf-skel { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--pf-hover), var(--pf-surface-2), var(--pf-hover)); background-size: 200% 100%; animation: pfSk 1.2s infinite; margin-bottom: 10px; }
+@keyframes pfSk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- about ---------- */
+.pf-bio { font-size: .94rem; line-height: 1.65; color: var(--pf-text); white-space: pre-line; overflow-wrap: anywhere; }
+.pf-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.pf-fact { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--pf-surface-2); border: 1px solid var(--pf-border); min-width: 0; }
+.pf-fact i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: 0 0 auto; background: var(--pf-accent-soft); color: var(--pf-accent); font-size: .85rem; }
+.pf-fact b { display: block; font-size: .74rem; color: var(--pf-text-3); font-weight: 600; }
+.pf-fact span { font-size: .88rem; font-weight: 600; color: var(--pf-text); overflow-wrap: anywhere; }
+.pf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--pf-hover); color: var(--pf-text-2); }
+.pf-chip.acc { background: var(--pf-accent-soft); color: var(--pf-accent); }
+.pf-chip.ok { background: var(--pf-ok-soft); color: var(--pf-ok); }
+.pf-chip.warn { background: var(--pf-warn-soft); color: var(--pf-warn); }
+.pf-sub { margin-top: 16px; }
+.pf-sub > b { display: block; font-size: .78rem; color: var(--pf-text-3); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; }
+.pf-quals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pf-quals li { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; color: var(--pf-text); }
+.pf-quals li i { color: var(--pf-ok); margin-top: 3px; }
+
+/* edit form */
+.pf-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pf-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pf-f.wide { grid-column: 1 / -1; }
+.pf-f > label, .pf-f > .lbl { font-size: .8rem; font-weight: 700; color: var(--pf-text-2); }
+.pf-in, .pf-sel, .pf-ta { width: 100%; border-radius: 10px; border: 1px solid var(--pf-border); background: var(--pf-surface-2); color: var(--pf-text); font-size: .9rem; }
+.pf-in, .pf-sel { height: 42px; padding: 0 12px; }
+.pf-ta { min-height: 96px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+.pf-in:focus, .pf-sel:focus, .pf-ta:focus { outline: none; border-color: var(--pf-accent); box-shadow: 0 0 0 3px var(--pf-accent-soft); }
+.pf-hint { font-size: .74rem; color: var(--pf-text-3); }
+.pf-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-pick label { position: relative; cursor: pointer; }
+.pf-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.pf-pick span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--pf-border); background: var(--pf-surface-2); font-size: .8rem; font-weight: 600; color: var(--pf-text-2); transition: background .15s, border-color .15s, color .15s; }
+.pf-pick label:hover span { border-color: var(--pf-accent-line); }
+.pf-pick input:checked + span { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
+.pf-pick input:focus-visible + span { outline: 3px solid var(--pf-accent-line); outline-offset: 2px; }
+.pf-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--pf-border); background: var(--pf-surface-2); }
+.pf-switch b { display: block; font-size: .88rem; } .pf-switch small { font-size: .76rem; color: var(--pf-text-3); }
+.pf-toggle { position: relative; width: 44px; height: 24px; flex: 0 0 auto; }
+.pf-toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.pf-toggle i { position: absolute; inset: 0; border-radius: 999px; background: var(--pf-border); transition: background .15s; }
+.pf-toggle i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.pf-toggle input:checked + i { background: var(--pf-accent); }
+.pf-toggle input:checked + i::after { transform: translateX(20px); }
+.pf-toggle input:focus-visible + i { outline: 3px solid var(--pf-accent-line); outline-offset: 2px; }
+.pf-form-foot { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.pf-form-foot .msg { margin-right: auto; font-size: .82rem; font-weight: 600; }
+.pf-form-foot .msg.bad { color: var(--pf-bad); } .pf-form-foot .msg.ok { color: var(--pf-ok); }
+
+/* ---------- strength ---------- */
+.pf-meter { height: 8px; border-radius: 999px; background: var(--pf-hover); overflow: hidden; margin-bottom: 12px; }
+.pf-meter div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--pf-accent), var(--pf-ok)); transition: width .3s; }
+.pf-check { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.pf-check li { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--pf-text-2); min-width: 0; }
+.pf-check li i { width: 20px; height: 20px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: .6rem; border: 2px solid var(--pf-border); color: transparent; }
+.pf-check li.on { color: var(--pf-text-3); text-decoration: line-through; }
+.pf-check li.on i { background: var(--pf-ok); border-color: var(--pf-ok); color: #fff; }
+.pf-check a, .pf-check button { color: var(--pf-accent); font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-size: .84rem; text-align: left; }
+.pf-check a:hover, .pf-check button:hover { text-decoration: underline; }
+
+/* ---------- bars (subjects/grades) ---------- */
+.pf-bars { display: flex; flex-direction: column; gap: 10px; }
+.pf-bar { display: grid; grid-template-columns: 110px minmax(0, 1fr) 36px; gap: 10px; align-items: center; font-size: .84rem; }
+.pf-bar span:first-child { color: var(--pf-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-bar .t { height: 8px; border-radius: 999px; background: var(--pf-hover); overflow: hidden; }
+.pf-bar .t div { height: 100%; border-radius: 999px; background: var(--pf-accent); }
+.pf-bar span:last-child { text-align: right; color: var(--pf-text-3); font-variant-numeric: tabular-nums; }
+
+/* ---------- small lists ---------- */
+.pf-mini { display: flex; flex-direction: column; gap: 6px; }
+.pf-mini button { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px; border: 0; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; color: inherit; transition: background .15s; }
+.pf-mini button:hover { background: var(--pf-hover); }
+.pf-mini .th { position: relative; width: 54px; height: 40px; border-radius: 9px; overflow: hidden; display: grid; place-items: center; color: #fff; font-size: .9rem; }
+.pf-mini .th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-mini b { display: block; font-size: .88rem; color: var(--pf-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-mini small { font-size: .76rem; color: var(--pf-text-3); }
+.pf-next { display: flex; gap: 14px; align-items: center; }
+.pf-date { width: 56px; flex: 0 0 auto; text-align: center; padding: 8px 0; border-radius: 12px; background: var(--pf-accent-soft); color: var(--pf-accent); }
+.pf-date .m { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; }
+.pf-date .d { display: block; font: 800 1.35rem/1.1 'Poppins', sans-serif; }
+.pf-date.live { background: var(--pf-bad-soft); color: var(--pf-bad); }
+.pf-date.past { background: var(--pf-hover); color: var(--pf-text-3); }
+
+/* ---------- toolbar ---------- */
+.pf-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.pf-search { position: relative; flex: 1 1 240px; }
+.pf-search i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--pf-text-3); pointer-events: none; }
+.pf-search input { padding-left: 38px; }
+.pf-tools .pf-sel { width: auto; flex: 0 1 190px; min-width: 140px; }
+.pf-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.pf-filter { height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--pf-border); background: var(--pf-surface); color: var(--pf-text-2); font-size: .82rem; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.pf-filter:hover { border-color: var(--pf-accent-line); color: var(--pf-text); }
+.pf-filter[aria-pressed="true"] { background: var(--pf-accent); border-color: var(--pf-accent); color: #fff; }
+.pf-filter em { font-style: normal; opacity: .75; margin-left: 4px; }
+.pf-count { font-size: .82rem; color: var(--pf-text-3); margin-bottom: 10px; }
+
+/* ---------- resource cards ---------- */
+.pf-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.pf-rc { display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--pf-border); background: var(--pf-surface); cursor: pointer; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.pf-rc:hover { border-color: var(--pf-accent-line); box-shadow: var(--pf-shadow); }
+.pf-rc-img { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; color: #fff; font-size: 1.6rem; }
+.pf-rc-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-rc-badge { position: absolute; left: 8px; top: 8px; z-index: 1; display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: rgba(15, 23, 42, .74); color: #fff; }
+.pf-rc-len { position: absolute; right: 8px; bottom: 8px; z-index: 1; padding: 2px 6px; border-radius: 6px; font-size: .7rem; font-weight: 700; background: rgba(15, 23, 42, .78); color: #fff; }
+.pf-rc-priv { position: absolute; right: 8px; top: 8px; z-index: 1; display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #fef3c7; color: #92400e; }
+.pf-rc-b { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.pf-rc-b b { font-size: .9rem; color: var(--pf-text); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pf-rc-m { display: flex; gap: 6px; flex-wrap: wrap; }
+.pf-rc-m span { padding: 1px 8px; border-radius: 999px; font-size: .7rem; font-weight: 600; background: var(--pf-hover); color: var(--pf-text-2); }
+.pf-rc-n { display: flex; gap: 12px; margin-top: auto; padding-top: 4px; font-size: .76rem; color: var(--pf-text-3); }
+.pf-rc-n span { display: inline-flex; gap: 5px; align-items: center; }
+.k-video { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+.k-pdf { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.k-doc { background: linear-gradient(135deg, #0ea5e9, #0369a1); }
+.k-presentation { background: linear-gradient(135deg, #f97316, #c2410c); }
+.k-spreadsheet { background: linear-gradient(135deg, #10b981, #047857); }
+.k-image { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+.k-audio { background: linear-gradient(135deg, #db2777, #9d174d); }
+.k-code { background: linear-gradient(135deg, #475569, #1e293b); }
+.k-zip { background: linear-gradient(135deg, #a855f7, #6b21a8); }
+.k-other { background: linear-gradient(135deg, #64748b, #334155); }
+
+/* ---------- rankings ---------- */
+.pf .pt-rk-big{display:flex;gap:18px;align-items:center}
+.pf .pt-rk-n{font-size:2.6rem;font-weight:800;color:var(--pf-accent);min-width:90px;text-align:center}
+.pf .pt-rk-list>div{display:flex;align-items:baseline;gap:8px;padding:10px 0;border-top:1px solid var(--pf-border)}
+.pf .pt-rk-list>div:first-child{border-top:0}
+.pf .pt-rk-list span{flex:1}
+.pf .pt-rk-list small{opacity:.65}
+.pf-rk { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.pf-rk-big { display: flex; align-items: center; gap: 12px; padding-right: 18px; border-right: 1px solid var(--pf-border); }
+.pf-rk-big b { font-family: 'Poppins', sans-serif; font-size: 2.6rem; line-height: 1; color: #d97706; }
+.pf-rk-big span { font-size: .82rem; color: var(--pf-text-3); line-height: 1.4; }
+.pf-rk-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pf-rk-facts div { background: var(--pf-surface-2); border: 1px solid var(--pf-border); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.pf-rk-facts b { display: block; font-family: 'Poppins', sans-serif; font-size: 1.05rem; color: var(--pf-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-rk-facts b small { font-size: .7rem; color: var(--pf-text-3); }
+.pf-rk-facts span { font-size: .72rem; color: var(--pf-text-3); }
+.pf-rk-subj { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.pf-rk-subj span { font-size: .78rem; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, #d97706 10%, transparent); color: var(--pf-text-2); }
+.pf-rk-mini { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.pf-rk-mini > b { font-family: 'Poppins', sans-serif; font-size: 1.8rem; color: #d97706; }
+.pf-rk-mini span { font-size: .8rem; color: var(--pf-text-3); line-height: 1.45; }
+.pf-rk-mini span b { color: var(--pf-text); }
+@media (max-width: 760px) { .pf-rk { grid-template-columns: 1fr; } .pf-rk-big { border-right: 0; padding-right: 0; } .pf-rk-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* ---------- badges ---------- */
+.pf-lvl { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.pf-lvl b { font-family: 'Poppins', sans-serif; font-size: 1.15rem; color: var(--pf-text); }
+.pf-lvl span { font-size: .8rem; color: var(--pf-text-3); }
+.pf-bdg-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-bdg-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 1px solid var(--pf-border); border-radius: 12px; }
+.pf-bdg-chip b { display: block; font-size: .8rem; color: var(--pf-text); line-height: 1.2; }
+.pf-bdg-chip small { font-size: .7rem; color: var(--pf-text-3); }
+.pf-bdg-ic { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #fff; font-size: .8em;
+    background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--bc) 55%, #fff), var(--bc)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bc) 22%, transparent); }
+.pf-bdg .pf-bdg-ic { font-size: 1.1rem; }
+.pf-bdgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pf-bdg { display: flex; gap: 14px; align-items: flex-start; background: var(--pf-surface); border: 1px solid var(--pf-border); border-radius: 14px; padding: 14px; }
+.pf-bdg.none .pf-bdg-ic { filter: grayscale(1); opacity: .45; }
+.pf-bdg-b { min-width: 0; flex: 1; }
+.pf-bdg h4 { font-size: .95rem; color: var(--pf-text); margin: 0 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pf-bdg p { font-size: .8rem; color: var(--pf-text-2); margin: 0; line-height: 1.45; }
+.pf-bdg-t { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; color: var(--bc); background: color-mix(in srgb, var(--bc) 14%, transparent); }
+.pf-bdg-t.none { color: var(--pf-text-3); background: var(--pf-border); }
+.pf-bdg-steps { display: flex; gap: 4px; margin: 8px 0 6px; }
+.pf-bdg-steps i { height: 5px; flex: 1; border-radius: 99px; background: var(--pf-border); }
+.pf-bdg-n { color: var(--pf-text-3) !important; font-size: .76rem !important; }
+/* ---------- live ---------- */
+.pf-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pf-sum div { padding: 14px; border-radius: 14px; background: var(--pf-surface); border: 1px solid var(--pf-border); box-shadow: var(--pf-shadow); }
+.pf-sum b { display: block; font: 700 1.3rem 'Poppins', sans-serif; color: var(--pf-text); }
+.pf-sum span { font-size: .78rem; color: var(--pf-text-3); }
+.pf-lc { display: flex; flex-direction: column; gap: 10px; }
+.pf-lci { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--pf-surface); border: 1px solid var(--pf-border); }
+.pf-lci.live { border-color: color-mix(in srgb, var(--pf-bad) 50%, transparent); }
+.pf-lci-main { flex: 1; min-width: 0; }
+.pf-lci-main h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; color: var(--pf-text); margin-bottom: 4px; }
+.pf-lci-main p { font-size: .84rem; color: var(--pf-text-3); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 6px; }
+.pf-lci-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .78rem; color: var(--pf-text-3); }
+.pf-lci-meta span { display: inline-flex; gap: 6px; align-items: center; }
+.pf-st { padding: 2px 9px; border-radius: 999px; font-size: .7rem; font-weight: 800; }
+.pf-st.upcoming { background: var(--pf-accent-soft); color: var(--pf-accent); }
+.pf-st.past { background: var(--pf-hover); color: var(--pf-text-3); }
+.pf-st.live { background: var(--pf-bad); color: #fff; }
+
+/* ---------- reviews ---------- */
+.pf-rsum { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: center; }
+.pf-score { text-align: center; }
+.pf-score b { display: block; font: 800 3rem/1 'Poppins', sans-serif; color: var(--pf-text); }
+.pf-score b small { font-size: 1.1rem; color: var(--pf-text-3); font-weight: 600; }
+.pf-score > span:not(.stars) { display: block; margin-top: 6px; font-size: .8rem; color: var(--pf-text-3); }
+.stars { position: relative; display: inline-block; font-size: 1.15rem; letter-spacing: 2px; line-height: 1; margin-top: 8px; }
+.stars .bg { color: var(--pf-border); }
+.stars .fg { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: var(--pf-star); }
+.stars.sm { font-size: .9rem; margin-top: 0; letter-spacing: 1px; }
+.pf-dist { display: flex; flex-direction: column; gap: 8px; }
+.pf-dist div { display: grid; grid-template-columns: 34px minmax(0, 1fr) 30px; gap: 10px; align-items: center; font-size: .82rem; color: var(--pf-text-3); }
+.pf-dist div b { color: var(--pf-text); font-weight: 700; }
+.pf-dist .t { height: 8px; border-radius: 999px; background: var(--pf-hover); overflow: hidden; }
+.pf-dist .t i { display: block; height: 100%; background: var(--pf-star); border-radius: 999px; }
+.pf-picker { display: flex; gap: 2px; margin-bottom: 10px; }
+.pf-picker button { width: 40px; height: 40px; border: 0; background: none; font-size: 1.7rem; line-height: 1; color: var(--pf-border); cursor: pointer; border-radius: 8px; transition: color .1s; }
+.pf-picker button.on { color: var(--pf-star); }
+.pf-picker button:hover { background: var(--pf-hover); }
+.pf-reviews { display: flex; flex-direction: column; gap: 10px; }
+.pf-rv { display: flex; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--pf-surface); border: 1px solid var(--pf-border); }
+.pf-rv-av { width: 40px; height: 40px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--pf-accent), var(--pf-accent-2)); }
+.pf-rv-av img { width: 100%; height: 100%; object-fit: cover; }
+.pf-rv-b { flex: 1; min-width: 0; }
+.pf-rv-h { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+.pf-rv-h b { font-size: .9rem; color: var(--pf-text); }
+.pf-rv-h small { font-size: .76rem; color: var(--pf-text-3); }
+.pf-rv-h .when { margin-left: auto; }
+.pf-rv-t { font-size: .9rem; line-height: 1.55; color: var(--pf-text); white-space: pre-line; overflow-wrap: anywhere; }
+.pf-rv-t.none { color: var(--pf-text-3); font-style: italic; }
+.pf-reply { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--pf-surface-2); border-left: 3px solid var(--pf-accent); }
+.pf-reply b { display: block; font-size: .78rem; color: var(--pf-accent); margin-bottom: 4px; }
+.pf-reply p { font-size: .86rem; line-height: 1.5; color: var(--pf-text); white-space: pre-line; overflow-wrap: anywhere; }
+.pf-reply-form { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pf-reply-form .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.pf-reply-form .row .msg { margin-right: auto; font-size: .78rem; font-weight: 600; color: var(--pf-bad); }
+
+/* ---------- learner view ---------- */
+.pf-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.pf-kpi { padding: 16px; border-radius: 16px; background: var(--pf-surface); border: 1px solid var(--pf-border); box-shadow: var(--pf-shadow); min-width: 0; }
+.pf-kpi i { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 10px; background: color-mix(in srgb, var(--c, var(--pf-accent)) 14%, transparent); color: var(--c, var(--pf-accent)); }
+.pf-kpi b { display: block; font: 700 1.35rem 'Poppins', sans-serif; color: var(--pf-text); }
+.pf-kpi span { font-size: .78rem; color: var(--pf-text-3); }
+.pf-kpi.dull { opacity: .55; filter: grayscale(.7); }
+.pf-ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pf-ach div { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--pf-border); background: var(--pf-surface-2); min-width: 0; }
+.pf-ach i { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px; display: grid; place-items: center; color: #fff; }
+.pf-ach b { font-size: .8rem; color: var(--pf-text); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px) {
+    .pf-grid { grid-template-columns: minmax(0, 1fr); }
+    .pf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+    .pf-cover { height: 110px; }
+    .pf-top { padding: 0 16px; margin-top: -48px; gap: 14px; }
+    .pf-avatar { width: 96px; height: 96px; font-size: 2rem; border-width: 4px; }
+    .pf-name h1 { font-size: 1.3rem; }
+    .pf-id { padding-top: 0; flex-basis: 100%; }
+    .pf-actions { width: 100%; padding-top: 0; }
+    .pf-actions .pf-btn { flex: 1 1 auto; }
+    .pf-actnote { padding: 0 16px; }
+    .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pf-stat:nth-child(4) { border-left: 0; }
+    .pf-stat:nth-child(n+4) { border-top: 1px solid var(--pf-border); }
+    .pf-card { padding: 16px; border-radius: 16px; }
+    .pf-facts, .pf-form, .pf-check { grid-template-columns: minmax(0, 1fr); }
+    .pf-sum { grid-template-columns: minmax(0, 1fr); }
+    .pf-rsum { grid-template-columns: minmax(0, 1fr); }
+    .pf-lci { flex-wrap: wrap; }
+    .pf-lci > .pf-btn { width: 100%; }
+    .pf-tab { padding: 0 12px; font-size: .84rem; }
+    .pf-res { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .pf-rv-h .when { margin-left: 0; width: 100%; }
+    .pf-cover-tag { right: 10px; bottom: 10px; font-size: .72rem; }
+    .pf-tools .pf-sel { flex: 1 1 140px; }
+}
+@media (max-width: 420px) {
+    .pf-res { grid-template-columns: minmax(0, 1fr); }
+}
+/* ======================================================================
+   TEACHER PROFILE: same layout as the learner profile
+   photo with a ring in the colour of the best badge, counts, labels,
+   underline tabs, level + rank, numbers, and the badges as medals
+   ====================================================================== */
+.pt-head { display: flex; gap: 40px; align-items: flex-start; padding: 8px 4px 26px; flex-wrap: wrap; }
+.pt-pic { flex: none; }
+.pt-av { width: 128px; height: 128px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font: 800 2.6rem 'Poppins', sans-serif; color: #fff;
+    background: linear-gradient(135deg, var(--pf-accent), var(--pf-accent-2)); border: 5px solid var(--pf-surface); box-shadow: 0 8px 22px rgba(15, 23, 42, .2); }
+.pt-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pt-av.dp { background: radial-gradient(circle at 50% 40%, #1e293b, #0b1020); }
+.pt-av.dp img { object-fit: contain; padding: 8px; }
+/* Teacher Legends on the Badges tab */
+.pt-vault { margin-bottom: 14px; padding: 22px 20px; border-radius: 18px; color: #e5e7eb; border: 1px solid #1f2937;
+    background: radial-gradient(700px 300px at 85% -10%, rgba(251, 191, 36, .13), transparent), #0b1020; }
+.pt-vault h2 { margin: 0 0 4px; font: 700 1.3rem 'Poppins', sans-serif; background: linear-gradient(90deg, #fde68a, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pt-vault > p { margin: 0 0 16px; color: #9ca3af; font-size: .86rem; line-height: 1.55; }
+.pt-vault .eb { color: #fbbf24; letter-spacing: .28em; font-size: .66rem; font-weight: 700; }
+.pt-dpbox { display: flex; gap: 16px; align-items: center; padding: 14px 16px; margin-bottom: 16px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid #1f2937; }
+.pt-dpbox img { width: 76px; height: 76px; flex: none; }
+.pt-dpbox b { display: block; color: #fff; font-size: .95rem; }
+.pt-dpbox span { font-size: .8rem; color: #9ca3af; line-height: 1.5; }
+.pt-lgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pt-lg { text-align: center; padding: 14px 10px 12px; border-radius: 14px; background: linear-gradient(180deg, #121826, #0d121c); border: 1px solid #1f2937; min-width: 0; }
+.pt-lg.on { border-color: color-mix(in srgb, var(--g) 70%, transparent); box-shadow: 0 0 28px -12px var(--g); }
+.pt-lg img { width: 92px; height: 92px; display: block; margin: 0 auto 6px; }
+.pt-lg b { display: block; color: #fff; font-size: .86rem; }
+.pt-lg small { display: block; font-size: .72rem; color: #9ca3af; margin-top: 3px; }
+.pt-lg.on small { color: #fbbf24; }
+.pt-lg .bar { height: 4px; border-radius: 9px; background: #1f2937; margin: 8px 6px 0; overflow: hidden; }
+.pt-lg .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--g), #fde68a); }
+.pt-id { flex: 1 1 380px; min-width: 0; padding-top: 6px; }
+.pt-name { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; }
+.pt-name h1 { font: 600 1.55rem/1.2 'Inter', sans-serif; color: var(--pf-text); overflow-wrap: anywhere; }
+.pt-name .pf-actions { padding-top: 0; }
+.pt-handle { margin-top: 2px; font-size: .86rem; color: var(--pf-text-3); }
+.pt-counts { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 16px 0 14px; font-size: .98rem; color: var(--pf-text-2); }
+.pt-counts b { color: var(--pf-text); font-weight: 700; }
+.pt-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 999px; font-size: .76rem; font-weight: 600; background: var(--pf-accent-soft); color: var(--pf-accent); }
+.pt-pill.lvl { background: color-mix(in srgb, #7c3aed 13%, transparent); color: #7c3aed; }
+.pt-pill.rank { background: color-mix(in srgb, #d97706 14%, transparent); color: #b45309; }
+.pt-pill.ok { background: var(--pf-ok-soft); color: var(--pf-ok); }
+.pt-pill i.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pf .pt-bio { margin-top: 14px; font-size: .95rem; color: var(--pf-text-2); line-height: 1.55; overflow-wrap: anywhere; }
+.pt-bio em { color: var(--pf-text-3); }
+.pt-subj { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pt-tabs { position: sticky; top: 0; z-index: 6; display: flex; justify-content: center; gap: 56px; margin: 0 0 22px; background: var(--pf-bg, transparent);
+    border-top: 1px solid var(--pf-border); border-bottom: 1px solid var(--pf-border); overflow-x: auto; scrollbar-width: none; }
+.pt-tabs::-webkit-scrollbar { display: none; }
+.pt-tab { display: inline-flex; align-items: center; gap: 8px; padding: 16px 6px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+    font-size: .8rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--pf-text-2); box-shadow: inset 0 0 0 transparent; transition: color .15s, box-shadow .15s; }
+.pt-tab:hover { color: var(--pf-text); }
+.pt-tab[aria-selected="true"] { color: var(--pf-accent); box-shadow: inset 0 3px 0 var(--pf-accent); }
+.pt-tab .n { padding: 0 7px; border-radius: 999px; font-size: .7rem; letter-spacing: 0; background: var(--pf-hover); color: var(--pf-text-2); }
+.pt-tab .n:empty { display: none; }
+.pt-r1 { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; margin-bottom: 16px; }
+.pt-lvl { display: flex; gap: 20px; align-items: center; }
+.pt-lb { width: 78px; height: 78px; flex: none; border-radius: 16px; display: grid; place-items: center; text-align: center; color: #fff;
+    background: linear-gradient(135deg, var(--pf-accent), #7c3aed); box-shadow: 0 10px 20px color-mix(in srgb, var(--pf-accent) 30%, transparent); }
+.pt-lb small { display: block; font-size: .62rem; font-weight: 700; letter-spacing: .12em; opacity: .9; }
+.pt-lb b { font: 700 1.4rem/1 'Poppins', sans-serif; }
+.pt-lvl h3 { font: 600 1.15rem 'Poppins', sans-serif; color: var(--pf-text); }
+.pt-lvl .pf-meter { margin: 12px 0 8px; height: 9px; }
+.pt-lvl .pf-meter div { background: linear-gradient(90deg, var(--pf-accent), #7c3aed); }
+.pt-rank { text-align: center; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.pt-rank:hover { border-color: var(--pf-accent-line); }
+.pt-rank b { font: 700 2.1rem/1.1 'Poppins', sans-serif; color: var(--pf-text); }
+.pt-rank span { font-size: .84rem; color: var(--pf-text-3); }
+.pt-rank em { margin-top: 8px; font-style: normal; font-size: .76rem; font-weight: 600; padding: 3px 12px; border-radius: 999px; background: color-mix(in srgb, #d97706 14%, transparent); color: #b45309; }
+.pt-r2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.pt-st { display: flex; gap: 14px; align-items: flex-start; padding: 16px; }
+.pt-si { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.pt-st b { display: block; font: 700 1.35rem/1.15 'Poppins', sans-serif; color: var(--pf-text); }
+.pt-st b small { font: 400 .8rem 'Inter', sans-serif; color: var(--pf-text-3); }
+.pt-st span { display: block; font-size: .82rem; font-weight: 600; color: var(--pf-text); margin-top: 2px; }
+.pt-st em { display: block; font-style: normal; font-size: .74rem; color: var(--pf-text-3); margin-top: 2px; }
+.pt-medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 10px; text-align: center; }
+.pt-m { min-width: 0; font-size: .8rem; font-weight: 600; color: var(--pf-text); line-height: 1.3; }
+.pt-m small { display: block; margin-top: 3px; font-size: .66rem; font-weight: 700; letter-spacing: .07em; color: var(--bc); }
+.pt-ball { --bc: #94a3b8; width: 70px; height: 70px; margin: 0 auto 9px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 1.5rem;
+    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--bc) 40%, #fff) 0, var(--bc) 62%, color-mix(in srgb, var(--bc) 70%, #000) 100%);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--bc) 30%, #fff), 0 8px 16px color-mix(in srgb, var(--bc) 35%, transparent); }
+.pt-ball i { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); }
+.pt-m.lock { color: var(--pf-text-3); }
+.pt-m.lock .pt-ball { background: var(--pf-hover); color: var(--pf-text-3); box-shadow: inset 0 0 0 2px var(--pf-border); font-size: 1.3rem; }
+.pt-m.lock .pt-ball i { filter: none; }
+.pt-m.lock small { color: var(--pf-text-3); letter-spacing: 0; font-weight: 600; }
+.pt-pb { width: 64px; height: 5px; margin: 6px auto 0; border-radius: 9px; background: var(--pf-border); overflow: hidden; }
+.pt-pb i { display: block; height: 100%; background: var(--pf-text-3); }
+.pt-strength-todo { margin: 0; font-size: .86rem; line-height: 1.8; color: var(--pf-text-3); }
+.pt-strength-todo a, .pt-strength-todo button { color: var(--pf-accent); font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-size: .86rem; }
+.pt-strength-todo a:hover, .pt-strength-todo button:hover { text-decoration: underline; }
+.pf-bdg.lock .pf-bdg-ic { background: var(--pf-hover); color: var(--pf-text-3); box-shadow: inset 0 0 0 2px var(--pf-border); }
+@media (max-width: 960px) { .pt-r2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+    .pt-head { gap: 16px; justify-content: center; }
+    .pt-pic { width: 100%; display: flex; justify-content: center; }
+    .pt-av { width: 104px; height: 104px; font-size: 2.1rem; }
+    .pt-id { flex-basis: 100%; }
+    .pt-name h1 { font-size: 1.3rem; }
+    .pt-counts { gap: 6px 18px; font-size: .9rem; }
+    .pt-tabs { gap: 26px; justify-content: flex-start; padding: 0 4px; }
+    .pt-r1 { grid-template-columns: minmax(0, 1fr); }
+    .pt-r2 { gap: 10px; }
+    .pt-st { padding: 12px; gap: 10px; }
+    .pt-si { width: 34px; height: 34px; }
+    .pt-medals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pt-ball { width: 58px; height: 58px; font-size: 1.25rem; }
+}
+</style>
+
+{% set viewer_role = session.get('role') or 'student' %}
+{% set full_name = ((firstname or '') ~ ' ' ~ (lastname or '')) | trim %}
+{% set hidden = hidden_parts or [] %}
+<div class="pf" data-no-theme id="pf"
+     data-user="{{ profile_user_id }}" data-role="{{ profile_role or 'student' }}"
+     data-own="{{ 'true' if is_own_profile else 'false' }}" data-viewer="{{ viewer_role }}">
+
+    {% if profile_role == 'teacher' %}
+    <!-- ================= HEADER (teacher: like the learner profile) ================= -->
+    <section class="pt-head">
+        <div class="pt-pic">
+            <div class="pt-av{% if avatar_url and '/teacher-dp/' in avatar_url %} dp{% endif %}">{% if avatar_url %}<img src="{{ avatar_url }}" alt="{{ full_name or username }}">{% else %}{{ ((firstname or username or '?')[0]) | upper }}{{ ((lastname or '')[:1]) | upper }}{% endif %}</div>
+        </div>
+        <div class="pt-id">
+            <div class="pt-name">
+                <h1>{{ full_name or username }}</h1>
+                <div class="pf-actions" id="actions">
+                    {% if is_own_profile %}
+                    <button type="button" class="pf-btn soft" id="editAboutTop"><i class="fas fa-pen"></i> Edit profile</button>
+                    <a class="pf-btn" href="/teacher-settings"><i class="fas fa-gear"></i> Settings</a>
+                    {% else %}
+                        {% if viewer_role == 'parent' %}<a class="pf-btn primary" href="/parent-teacher?teacher={{ profile_user_id }}" id="hireBtn"><i class="fas fa-handshake"></i> Ask for lessons</a>{% endif %}
+                    <a class="pf-btn" href="/messages?user={{ profile_user_id }}"><i class="fas fa-message"></i> Message</a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="pt-handle">@{{ username }}</div>
+            <div class="pt-counts" id="ptCounts"><span class="pf-skel" style="width:60%;margin:0"></span></div>
+            <div class="pt-pills" id="ptPills"><span class="pt-pill"><i class="fas fa-chalkboard-teacher"></i> Teacher</span></div>
+            <p class="pt-bio" id="headline"></p>
+            <div class="pt-subj" id="ptSubj"></div>
+        </div>
+    </section>
+    <div class="pf-actnote" id="actNote" role="status"></div>
+    {% else %}
+    <!-- ================= HEADER ================= -->
+    <section class="pf-head">
+        <div class="pf-cover">
+            <span class="pf-cover-tag" id="acceptTag" hidden><i class="dot"></i> Taking private students</span>
+        </div>
+        <div class="pf-top">
+            {% if profile_role == 'student' %}
+            {% set b = dp.badge if dp else None %}
+            <div class="pf-avatar badge {{ '' if b else 'empty' }}" style="--b:{{ b.color if b else '#94a3b8' }};--t:{{ b.tier_color if b else '#cbd5e1' }}"
+                 role="img" aria-label="{{ ('Profile picture: the ' ~ b.title ~ ' badge') if b else 'No badge yet' }}" {% if b %}title="{{ b.title }}: {{ b.description }}"{% endif %}>
+                <i class="fas {{ b.icon if b else 'fa-seedling' }}" aria-hidden="true"></i>
+            </div>
+            {% else %}
+            <div class="pf-avatar">
+                {% if avatar_url %}<img src="{{ avatar_url }}" alt="{{ full_name or username }}">{% else %}{{ ((firstname or username or '?')[0]) | upper }}{{ ((lastname or '')[:1]) | upper }}{% endif %}
+            </div>
+            {% endif %}
+            <div class="pf-id">
+                <div class="pf-name">
+                    <h1>{{ full_name or username }}</h1>
+                    {% if profile_role == 'teacher' %}<span class="pf-role"><i class="fas fa-chalkboard-teacher"></i> Teacher</span>
+                    {% elif profile_role == 'parent' %}<span class="pf-role parent"><i class="fas fa-user-group"></i> Parent</span>
+                    {% elif profile_role == 'admin' %}<span class="pf-role"><i class="fas fa-shield-halved"></i> Eschool team</span>
+                    {% else %}<span class="pf-role learner"><i class="fas fa-user-graduate"></i> Learner</span>{% endif %}
+                </div>
+                <div class="pf-handle">@{{ username }}</div>
+                {% if profile_role == 'student' and dp and dp.badge %}
+                <div class="pf-badge-cap" style="--t:{{ dp.badge.tier_color }}"><i class="fas fa-medal"></i> {{ dp.badge.title }} · <b>{{ dp.badge.tier_label }}</b> · {{ dp.earned }} badge{{ '' if dp.earned == 1 else 's' }} earned</div>
+                {% endif %}
+                {% if bio and profile_role != 'teacher' %}<p class="pf-ubio">{{ bio }}</p>{% endif %}
+                {% if profile_role == 'teacher' %}
+                <p class="pf-headline" id="headline"><span class="pf-skel" style="display:block;width:60%;margin:0"></span></p>
+                <div class="pf-meta" id="metaLine"></div>
+                {% endif %}
+            </div>
+            <div class="pf-actions" id="actions">
+                {% if is_own_profile %}
+                    {% if profile_role == 'teacher' %}<button type="button" class="pf-btn primary" id="editAboutTop"><i class="fas fa-pen"></i> Edit profile</button>{% endif %}
+                    <a class="pf-btn" href="/teacher-settings"><i class="fas fa-gear"></i> Settings</a>
+                {% else %}
+                    {% if profile_role == 'teacher' and viewer_role == 'parent' %}
+                    <a class="pf-btn primary" href="/parent-teacher?teacher={{ profile_user_id }}" id="hireBtn"><i class="fas fa-handshake"></i> Ask for lessons</a>
+                    {% endif %}
+                    <a class="pf-btn" href="/messages?user={{ profile_user_id }}"><i class="fas fa-message"></i> Message</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="pf-actnote" id="actNote" role="status"></div>
+
+        {% if profile_role == 'teacher' %}
+        <div class="pf-stats">
+            <div class="pf-stat"><b id="sLessons">–</b><span>lessons taught</span></div>
+            <div class="pf-stat"><b id="sStudents">–</b><span>private learners</span></div>
+            <div class="pf-stat"><b id="sAtt">–</b><span>lessons held</span></div>
+            <button type="button" class="pf-stat" data-go="reviews"><b id="sRating">–</b><span id="sRatingL">rating</span></button>
+            <button type="button" class="pf-stat" data-go="rankings"><b id="sRank">–</b><span id="sRankL">ranking</span></button>
+        </div>
+        {% elif profile_role == 'student' %}
+        <div class="pf-stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+            <div class="pf-stat"><b>{{ friends_count if 'follows' not in hidden else '–' }}</b><span>friends</span></div>
+            <div class="pf-stat"><b id="sAch">–</b><span>achievements</span></div>
+            <div class="pf-stat"><b id="sLevel">–</b><span>level</span></div>
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+{% if profile_role == 'teacher' %}
+    <!-- ================= TEACHER ================= -->
+    <nav class="pt-tabs" role="tablist" aria-label="Profile sections">
+        <button class="pt-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button class="pt-tab" role="tab" data-tab="badges" aria-selected="false">Badges <span class="n" id="tBdgN"></span></button>
+        <button class="pt-tab" role="tab" data-tab="rankings" aria-selected="false">Rankings <span class="n" id="tBadges"></span></button>
+        <button class="pt-tab" role="tab" data-tab="reviews" aria-selected="false">Reviews <span class="n" id="tRev"></span></button>
+    </nav>
+
+    <!-- overview -->
+    <div data-panel="overview">
+        <div id="ovNote"></div>
+        <div class="pt-r1">
+            <section class="pf-card pt-lvl" id="ptLevel"><div class="pf-skel" style="width:100%"></div></section>
+            <button type="button" class="pf-card pt-rank" id="ptRank" data-go="rankings"><div class="pf-skel" style="width:80%"></div></button>
+        </div>
+        <div class="pt-r2">
+            <div class="pf-card pt-st"><span class="pt-si" style="--c:#0284c7"><i class="fas fa-chalkboard-user"></i></span><div><b id="sLessons">–</b><span>Lessons taught</span><em>proved by the Eschool call</em></div></div>
+            <div class="pf-card pt-st"><span class="pt-si" style="--c:#16a34a"><i class="fas fa-calendar-check"></i></span><div><b id="sAtt">–</b><span>Lessons held</span><em>of booked lessons</em></div></div>
+            <button type="button" class="pf-card pt-st" data-go="reviews" style="font:inherit;color:inherit;text-align:left;cursor:pointer"><span class="pt-si" style="--c:#f59e0b"><i class="fas fa-star"></i></span><div><b id="sRating">–</b><span>Rating</span><em id="sRatingL">no reviews yet</em></div></button>
+            <div class="pf-card pt-st"><span class="pt-si" style="--c:#7c3aed"><i class="fas fa-user-graduate"></i></span><div><b id="sStudents">–</b><span id="sStudentsL">Private learners</span><em>learning with them now</em></div></div>
+        </div>
+        <section class="pf-card" style="margin-bottom:16px">
+            <div class="pf-card-h"><h2>Badges</h2><div class="r"><small id="ptMedalsN"></small><button type="button" class="pf-link" data-go="badges">See all <i class="fas fa-arrow-right"></i></button></div></div>
+            <div class="pt-medals" id="ptMedals"><div class="pf-skel"></div></div>
+        </section>
+        <div class="pf-grid">
+            <div class="pf-col">
+                {% if is_own_profile %}
+                <section class="pf-card" id="strengthCard" hidden>
+                    <div class="pf-card-h"><h2>Profile strength</h2><div class="r"><small id="strengthPct"></small></div></div>
+                    <div class="pf-meter"><div id="strengthBar"></div></div>
+                    <p class="pt-strength-todo" id="strengthList"></p>
+                </section>
+                {% endif %}
+                <section class="pf-card" id="aboutCard">
+                    <div class="pf-card-h"><h2>About</h2>
+                        {% if is_own_profile %}<div class="r"><button type="button" class="pf-btn sm" id="editAbout"><i class="fas fa-pen"></i> Edit</button></div>{% endif %}
+                    </div>
+                    <div id="aboutView"><div class="pf-skel"></div><div class="pf-skel" style="width:80%"></div><div class="pf-skel" style="width:55%"></div></div>
+                    {% if is_own_profile %}<form id="aboutForm" hidden novalidate></form>{% endif %}
+                </section>
+            </div>
+            <div class="pf-col">
+                <section class="pf-card">
+                    <div class="pf-card-h"><h2>Private lessons</h2></div>
+                    <div id="teachMix"><div class="pf-skel"></div><div class="pf-skel"></div></div>
+                </section>
+                <section class="pf-card">
+                    <div class="pf-card-h"><h2>Latest reviews</h2><div class="r"><button type="button" class="pf-link" data-go="reviews">All reviews <i class="fas fa-arrow-right"></i></button></div></div>
+                    <div id="latestRev"><div class="pf-skel"></div><div class="pf-skel" style="width:70%"></div></div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- badges -->
+    <div data-panel="badges" hidden><div id="badgeBox"><div class="pf-skel"></div><div class="pf-skel"></div></div></div>
+    <div data-panel="rankings" hidden><div id="rankBox"><div class="pf-skel"></div><div class="pf-skel"></div></div></div>
+
+    <!-- reviews -->
+    <div data-panel="reviews" hidden><div id="revBox"><div class="pf-skel"></div><div class="pf-skel"></div></div></div>
+
+{% elif profile_role == 'student' %}
+    <!-- ================= LEARNER (seen by a teacher or parent) ================= -->
+    <div id="learnerBox"><div class="pf-card"><div class="pf-skel"></div><div class="pf-skel" style="width:70%"></div></div></div>
+
+{% else %}
+    <!-- ================= PARENT / OTHER ================= -->
+    <section class="pf-card">
+        <div class="pf-empty" style="padding:28px 10px">
+            <i class="fas fa-user-group"></i>
+            <h3>{{ 'Your parent account' if is_own_profile else 'Parent account' }}</h3>
+            <p>Parent profiles only show a name and photo. Parents can't be followed or added as friends{{ '' if is_own_profile else ', but you can send them a message' }}.</p>
+        </div>
+    </section>
+{% endif %}
+</div>
+
+
+<script>
+(() => {
+"use strict";
+const root = document.getElementById("pf");
+const UID = Number(root.dataset.user), ROLE = root.dataset.role, OWN = root.dataset.own === "true", VIEWER = root.dataset.viewer;
+const $ = id => document.getElementById(id);
+
+/* ---------------- helpers ---------------- */
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const count = n => { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(n); };
+const safeUrl = u => (/^https?:\/\//i.test(u || "") || /^\/(?!\/)/.test(u || "")) ? u : "";
+const parseT = v => { if (!v) return NaN; const s = String(v).replace(" ", "T"); return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); };
+function ago(v) {
+    const t = parseT(v); if (isNaN(t)) return "";
+    const s = (Date.now() - t) / 1000;
+    if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    if (s < 86400 * 7) return Math.floor(s / 86400) + " day" + (s < 172800 ? "" : "s") + " ago";
+    return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+async function api(url, opts) {
+    const r = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
+    if (r.status === 401) { location.href = "/login"; throw new Error("Please sign in again."); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.success === false) throw Object.assign(new Error(d.message || d.error || `Something went wrong (${r.status}).`), { data: d, status: r.status });
+    return d;
+}
+const postJSON = (url, body, method) => api(url, { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+function actNote(text, kind) {
+    const n = $("actNote"); n.textContent = text || ""; n.className = "pf-actnote " + (kind || "");
+    clearTimeout(actNote.t); if (text) actNote.t = setTimeout(() => { n.textContent = ""; }, 5000);
+}
+const SUBJ = { mathematics: "Mathematics", science: "Science", programming: "Physics", arts: "Chemistry", business: "Business", languages: "Languages", general: "General" };
+const LIVE_SUBJ = { math: "Mathematics", english: "English", kiswahili: "Kiswahili", csl: "CSL" };
+const subjName = v => LIVE_SUBJ[String(v || "").toLowerCase()] || String(v || "").replace(/^./, c => c.toUpperCase());
+const gradeLabel = g => /^grade-(\d+)$/.test(g || "") ? "Grade " + g.split("-")[1] : "";
+function starsHTML(outOf5, sm) {
+    const pct = Math.max(0, Math.min(100, (Number(outOf5) || 0) / 5 * 100));
+    return `<span class="stars ${sm ? "sm" : ""}" role="img" aria-label="${(Number(outOf5) || 0).toFixed(1)} out of 5 stars"><span class="bg">★★★★★</span><span class="fg" style="width:${pct}%">★★★★★</span></span>`;
+}
+
+/* ======================================================================
+   TEACHER PROFILE
+   ====================================================================== */
+if (ROLE === "teacher") {
+    let ov = null, bd = null, ratings = null;
+    let pickedStars = 0, editingReply = new Set();
+    const TABS = ["overview", "badges", "rankings", "reviews"];
+
+    /* ---------- tabs ---------- */
+    function showTab(name, push) {
+        if (name === "live") name = "rankings";          // old links
+        if (!TABS.includes(name)) name = "overview";
+        document.querySelectorAll(".pt-tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+        document.querySelectorAll("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== name; });
+        if (push !== false) history.replaceState(null, "", "#" + name);
+        if ((name === "rankings" || name === "badges") && !bd) loadBadges();
+        if (name === "reviews" && !ratings) loadRatings();
+    }
+    document.querySelectorAll(".pt-tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
+    root.addEventListener("click", e => {
+        const g = e.target.closest("[data-go]"); if (!g) return;
+        showTab(g.dataset.go);
+        document.querySelector(".pt-tabs").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    /* ---------- overview ---------- */
+    async function loadOverview() {
+        try { ov = await api(`/api/users/${UID}/teacher-overview`); }
+        catch (e) {
+            $("headline").textContent = "";
+            $("ovNote").innerHTML = `<div class="pf-note bad" style="margin-bottom:16px"><i class="fas fa-circle-exclamation"></i><div>Couldn’t load this profile: ${esc(e.message)}</div></div>`;
+            ["aboutView", "teachMix", "latestRev"].forEach(id => { $(id).innerHTML = '<p class="pf-muted">Not available right now.</p>'; });
+            return;
+        }
+        drawHeader(); drawAbout(); drawStrength(); drawMix();
+        loadRatings(true); loadBadges();
+    }
+    const plural = (n, w, ws) => `${count(n)} ${Number(n) === 1 ? w : (ws || w + "s")}`;
+    // name, counts, labels and the short line under the name (the learner profile's layout)
+    function drawHeader() {
+        if (!ov) return;
+        const a = ov.about, s = ov.stats;
+        const got = bd ? bd.badges.filter(b => b.tier) : null;
+        $("ptCounts").innerHTML = [
+            `<span><b>${count(s.lessons_done)}</b> lesson${s.lessons_done === 1 ? "" : "s"} taught</span>`,
+            `<span><b>${count(s.private_students)}</b> private learner${s.private_students === 1 ? "" : "s"}</span>`,
+            got ? `<span><b>${got.length}</b> badge${got.length === 1 ? "" : "s"}</span>` : "",
+            `<span><b>${Number(s.rating_avg || 0).toFixed(1)} ★</b> from ${count(s.rating_count)} rating${s.rating_count === 1 ? "" : "s"}</span>`
+        ].join("");
+        $("ptPills").innerHTML = '<span class="pt-pill"><i class="fas fa-chalkboard-teacher"></i> Teacher</span>'
+            + (bd ? `<span class="pt-pill lvl">${esc(bd.level.name)}</span>` : "")
+            + (bd && bd.rank ? `<span class="pt-pill rank">#${bd.rank} of ${bd.of} teachers</span>` : "")
+            + (a.has_profile && a.accepting ? '<span class="pt-pill ok"><i class="dot"></i> Taking private learners</span>' : "");
+        const line = a.headline ? `<b style="color:var(--pf-text);font-weight:600">${esc(a.headline)}</b>` : "";
+        const bio = a.bio ? ` ${esc(a.bio.length > 220 ? a.bio.slice(0, 220).trim() + "…" : a.bio)}` : (OWN ? ' <em>No bio yet.</em> <button type="button" class="pf-link" data-edit-about>Add a bio</button>' : "");
+        $("headline").innerHTML = line + (line && bio ? "." : "") + bio;
+        $("ptSubj").innerHTML = (a.subjects || []).map(x => `<span class="pf-chip acc">${esc(x)}</span>`).join("");
+        $("sLessons").textContent = count(s.lessons_done);
+        $("sStudents").textContent = count(s.private_students);
+        $("sStudentsL").textContent = s.private_students === 1 ? "Private learner" : "Private learners";
+        $("sAtt").textContent = s.attendance_rate != null ? s.attendance_rate + "%" : "–";
+        $("sRating").innerHTML = `${Number(s.rating_avg || 0).toFixed(1)}<small> / 5</small>`;
+        $("sRatingL").textContent = s.rating_count ? plural(s.rating_count, "rating") : "no ratings yet";
+        $("tRev").textContent = s.rating_count || "";
+    }
+    function drawAbout() {
+        const a = ov.about, s = ov.stats;
+        const facts = [];
+        if (a.experience_label) facts.push(["fa-briefcase", "Teaching on Eschool", a.experience_years || a.experience_label !== "New this month" ? a.experience_label : "Joined this month"]);
+        const empty = !a.bio && !a.subjects.length && !a.levels.length && !a.qualifications.length && !facts.length;
+        $("aboutView").innerHTML = empty
+            ? `<div class="pf-empty" style="padding:20px 10px"><i class="fas fa-user-pen"></i><h3>${OWN ? "Tell people about yourself" : "No details yet"}</h3><p>${OWN ? "Add what you teach, the grades you teach, your experience and qualifications. Parents and learners read this before asking you for lessons." : "This teacher hasn’t added their details yet. Their rankings and reviews are below."}</p>${OWN ? '<button type="button" class="pf-btn primary" data-edit-about><i class="fas fa-pen"></i> Add your details</button>' : ""}</div>`
+            : `${a.bio ? `<p class="pf-bio">${esc(a.bio)}</p>` : (OWN ? '<p class="pf-muted">Add a few sentences about how you teach. <button type="button" class="pf-link" data-edit-about>Add now</button></p>' : "")}
+               ${facts.length ? `<div class="pf-facts">${facts.map(f => `<div class="pf-fact"><i class="fas ${f[0]}" aria-hidden="true"></i><div><b>${esc(f[1])}</b><span>${esc(f[2])}</span></div></div>`).join("")}</div>` : ""}
+               ${a.subjects.length ? `<div class="pf-sub"><b>Subjects</b><div class="pf-chips">${a.subjects.map(x => `<span class="pf-chip acc">${esc(x)}</span>`).join("")}</div></div>` : ""}
+               ${a.levels.length ? `<div class="pf-sub"><b>Grades</b><div class="pf-chips">${a.levels.map(x => `<span class="pf-chip">${esc(x)}</span>`).join("")}</div></div>` : ""}
+               ${a.qualifications.length ? `<div class="pf-sub"><b>Qualifications</b><ul class="pf-quals">${a.qualifications.map(x => `<li><i class="fas fa-certificate" aria-hidden="true"></i>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+               `;
+    }
+    function drawStrength() {
+        if (!OWN || !ov.checklist) return;
+        const c = ov.checklist, done = c.filter(x => x.done).length, pct = Math.round(done / c.length * 100);
+        $("strengthCard").hidden = pct === 100;
+        $("strengthPct").textContent = `${done} of ${c.length} done`;
+        $("strengthBar").style.width = pct + "%";
+        $("strengthList").innerHTML = "Still to add: " + c.filter(x => !x.done).map(x => x.href ? `<a href="${x.href}">${esc(x.label.toLowerCase())}</a>`
+            : `<button type="button" data-edit-about>${esc(x.label.toLowerCase())}</button>`).join(" · ");
+    }
+    function drawMix() {
+        // the private lessons this teacher offers: what families pay for
+        const a = ov.about, s = ov.stats, rows = [];
+        if (!a.has_profile) {
+            $("teachMix").innerHTML = `<p class="pf-muted">${OWN ? 'Set your price, lesson length and when you’re free so parents and learners can ask you for lessons. <button type="button" class="pf-link" data-edit-about>Set it up</button>' : "This teacher hasn’t set up private lessons yet."}</p>`;
+            return;
+        }
+        if (a.rate) rows.push(["fa-coins", "Price", `{{ CURRENCY }} ${Number(a.rate).toLocaleString()} a lesson`]);
+        rows.push(["fa-circle-check", "Lessons taught", s.lessons_done ? `${count(s.lessons_done)}${s.attendance_rate != null ? ` · ${s.attendance_rate}% of booked lessons held` : ""}` : "None yet"]);
+        rows.push(["fa-user-graduate", "Private learners now", count(s.private_students)]);
+        $("teachMix").innerHTML = `<div class="pf-facts">${rows.map(f => `<div class="pf-fact"><i class="fas ${f[0]}" aria-hidden="true"></i><div><b>${esc(f[1])}</b><span>${esc(f[2])}</span></div></div>`).join("")}</div>
+            <div class="pf-sub"><span class="pf-chip ${a.accepting ? "ok" : "warn"}"><i class="fas ${a.accepting ? "fa-circle-check" : "fa-circle-pause"}"></i> ${a.accepting ? "Taking new private learners" : "Not taking new private learners right now"}</span></div>
+            ${!OWN && VIEWER === "parent" && a.accepting ? `<a class="pf-btn primary" style="margin-top:12px" href="/parent-teacher?teacher=${UID}"><i class="fas fa-handshake"></i> Ask for lessons</a>` : ""}
+            ${OWN ? '<p class="pf-muted" style="margin-top:12px;font-size:.8rem">Lessons count as taught when the Eschool call shows they happened. Families pay through Eschool.</p>' : ""}`;
+    }
+
+    /* ---------- edit about (own) ---------- */
+    const GRADES = Array.from({ length: 11 }, (_, i) => "Grade " + (i + 1));
+    let tutor = null;
+    async function openEdit() {
+        const f = $("aboutForm"); if (!f) return;
+        showTab("overview");
+        f.hidden = false; $("aboutView").hidden = true; $("editAbout").hidden = true;
+        f.innerHTML = '<div class="pf-skel"></div><div class="pf-skel"></div>';
+        try { tutor = await api("/api/tutor-profile"); }
+        catch (e) { f.innerHTML = `<div class="pf-note bad"><i class="fas fa-circle-exclamation"></i><div>${esc(e.message)}</div></div>`; return; }
+        const p = tutor.profile || {}, parse = v => { try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+        const subs = parse(p.subjects), lv = parse(p.levels), quals = parse(p.qualifications);
+        const allSubs = Array.from(new Set([...(tutor.subjects || []), ...subs]));
+        const allLv = Array.from(new Set([...GRADES, ...lv]));
+        f.innerHTML = `<div class="pf-form">
+            <div class="pf-f wide"><label for="aHeadline">Headline</label><input class="pf-in" id="aHeadline" maxlength="120" value="${esc(p.headline || "")}" placeholder="e.g. Mathematics & Physics teacher · KCSE examiner"><span class="pf-hint">One line shown under your name.</span></div>
+            <div class="pf-f wide"><label for="aBio">About you</label><textarea class="pf-ta" id="aBio" maxlength="1500" placeholder="How you teach, what learners can expect, results you’re proud of.">${esc(p.bio || "")}</textarea><span class="pf-hint"><span id="aBioN">${(p.bio || "").length}</span> / 1500</span></div>
+            <div class="pf-f wide"><span class="lbl">Subjects you teach</span><div class="pf-pick" id="aSubs">${allSubs.map(x => `<label><input type="checkbox" value="${esc(x)}" ${subs.includes(x) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div></div>
+            <div class="pf-f wide"><span class="lbl">Grades you teach</span><div class="pf-pick" id="aLvls">${allLv.map(x => `<label><input type="checkbox" value="${esc(x)}" ${lv.includes(x) ? "checked" : ""}><span>${esc(x)}</span></label>`).join("")}</div></div>
+            <div class="pf-f"><label for="aRate">Private lesson fee ({{ CURRENCY }})</label><input class="pf-in" id="aRate" type="number" min="{{ LESSON_MIN }}" max="{{ LESSON_MAX }}" step="{{ LESSON_STEP }}" inputmode="numeric" value="${p.rate ?? ""}" placeholder="e.g. 800"><span class="pf-hint">Parents and learners see this before asking you for lessons.</span></div>
+            <div class="pf-f wide"><label for="aQuals">Qualifications</label><textarea class="pf-ta" id="aQuals" style="min-height:76px" placeholder="One per line, e.g.&#10;B.Ed Mathematics, Moi University&#10;TSC registered">${esc(quals.join("\n"))}</textarea></div>
+            <div class="pf-f wide"><div class="pf-switch"><div><b>Taking new private learners</b><small>Parents and learners can ask you for lessons.</small></div><label class="pf-toggle"><input type="checkbox" id="aAccept" ${p.accepting === 0 ? "" : "checked"} aria-label="Taking new private learners"><i></i></label></div></div>
+            <div class="pf-form-foot"><span class="msg" id="aMsg" role="status"></span><button type="button" class="pf-btn" id="aCancel">Cancel</button><button type="submit" class="pf-btn primary" id="aSave"><i class="fas fa-floppy-disk"></i> Save</button></div>
+        </div>`;
+        $("aBio").addEventListener("input", e => { $("aBioN").textContent = e.target.value.length; });
+        $("aHeadline").focus();
+    }
+    function closeEdit() {
+        const f = $("aboutForm"); if (!f) return;
+        f.hidden = true; f.innerHTML = ""; $("aboutView").hidden = false; $("editAbout").hidden = false;
+    }
+    if (OWN) {
+        $("editAbout").addEventListener("click", openEdit);
+        $("editAboutTop").addEventListener("click", () => { openEdit(); $("aboutCard").scrollIntoView({ behavior: "smooth", block: "start" }); });
+        root.addEventListener("click", e => { if (e.target.closest("[data-edit-about]")) { openEdit(); $("aboutCard").scrollIntoView({ behavior: "smooth", block: "start" }); } if (e.target.id === "aCancel") closeEdit(); });
+        $("aboutForm").addEventListener("submit", async e => {
+            e.preventDefault();
+            const msg = $("aMsg"), btn = $("aSave"), num = id => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+            const rate = num("aRate");
+            msg.className = "msg bad";
+            if (rate != null && (rate < {{ LESSON_MIN }} || rate > {{ LESSON_MAX }})) { msg.textContent = "The fee must be between {{ CURRENCY }} {{ LESSON_MIN }} and {{ LESSON_MAX }}, or left empty."; $("aRate").focus(); return; }
+            const picked = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+            const body = {
+                headline: $("aHeadline").value.trim(), bio: $("aBio").value.trim(), subjects: picked("aSubs"), levels: picked("aLvls"),
+                rate: rate, qualifications: $("aQuals").value.split("\n").map(s => s.trim()).filter(Boolean),
+                accepting: $("aAccept").checked
+            };
+            btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+            try {
+                await postJSON("/api/tutor-profile", body);
+                closeEdit(); await loadOverview();
+                actNote("Profile saved. This is what everyone sees now.", "ok");
+            } catch (err) { btn.disabled = false; msg.className = "msg bad"; msg.textContent = err.message; }
+        });
+    }
+
+    /* ---------- badges (earned by teaching on Eschool) ---------- */
+    const TIER_NAMES = ["", "Bronze", "Silver", "Gold", "Platinum", "Diamond"];
+    async function loadBadges() {
+        try { bd = await api(`/api/users/${UID}/teacher-badges`); }
+        catch (e) {
+            ["ptLevel", "ptRank", "ptMedals"].forEach(id => { $(id).innerHTML = '<p class="pf-muted">Not available right now.</p>'; });
+            $("badgeBox").innerHTML = $("rankBox").innerHTML = `<div class="pf-note bad"><i class="fas fa-circle-exclamation"></i><div>Couldn’t load badges: ${esc(e.message)}</div></div>`;
+            return;
+        }
+        drawHeader(); drawLevel(); drawMedals(); drawBadges();
+    }
+    const earned = () => bd.badges.filter(b => b.tier).sort((a, b) => b.tier - a.tier || parseT(b.earned_at) - parseT(a.earned_at));
+    const toEarn = () => bd.badges.filter(b => !b.tier).sort((a, b) => ((b.next && b.next.percent) || 0) - ((a.next && a.next.percent) || 0));
+    const medal = (b, size) => `<span class="pf-bdg-ic" style="--bc:${esc(b.tier_color || "#94a3b8")};width:${size}px;height:${size}px"><i class="fas ${esc(b.icon)}"></i></span>`;
+    function progressLabel(b) {
+        const need = b.next ? b.next.need : null;
+        if (need == null) return "";
+        if (b.unit.startsWith("%")) return `${b.value}% / ${need}%`;
+        if (b.unit === "days") return `${count(b.value)} / ${count(need)} days`;
+        return `${count(b.value)} / ${count(need)}`;
+    }
+    function drawLevel() {
+        const lv = bd.level, nx = lv.next;
+        $("ptLevel").innerHTML = `<div class="pt-lb"><div><small>LEVEL</small><b>${(lv.index || 0) + 1}</b></div></div>
+            <div style="flex:1;min-width:0"><h3>${esc(lv.name)} · ${plural(lv.points, "badge point")}</h3>
+            ${nx ? `<div class="pf-meter"><div style="width:${nx.percent}%"></div></div><p class="pf-muted" style="font-size:.84rem">${plural(Math.max(0, nx.points - lv.points), "more point")} to <b>${esc(nx.name)}</b>${nx.score ? ` and an Eschool score of ${nx.score}` : ""}. Earn a badge or move one up a tier.</p>`
+                 : '<div class="pf-meter"><div style="width:100%"></div></div><p class="pf-muted" style="font-size:.84rem">The highest level on Eschool.</p>'}</div>`;
+        $("ptRank").innerHTML = `<b>${bd.rank ? "#" + bd.rank : "–"}</b><span>${bd.rank ? `of ${bd.of} teachers on Eschool` : "not ranked yet"}</span><em>${bd.top_percent && bd.top_percent <= 50 ? `Top ${bd.top_percent}% · ` : ""}Score ${Number(bd.score).toFixed(1)} / 10</em>`;
+        $("tBadges").textContent = bd.rank ? "#" + bd.rank : "";
+    }
+    const ball = b => `<div class="pt-ball" style="--bc:${esc(b.tier_color || "#94a3b8")}"><i class="fas ${esc(b.icon)}"></i></div>`;
+    function drawMedals() {
+        const got = earned(), rest = toEarn();
+        $("ptMedalsN").textContent = `${got.length} of ${bd.badges.length} earned`;
+        $("ptMedals").innerHTML = got.map(b => `<div class="pt-m" title="${esc(b.what)}">${ball(b)}${esc(b.name)}<small style="--bc:${esc(b.tier_color)}">${esc(b.tier_label.toUpperCase())}</small></div>`).join("")
+            + rest.map(b => `<div class="pt-m lock" title="${esc(b.what + (b.next && (b.next.missing || []).length ? ". Still needed: " + b.next.missing.join(", ") : ""))}">${ball(b)}${esc(b.name)}<div class="pt-pb"><i style="width:${(b.next && b.next.percent) || 0}%"></i></div><small>${esc(progressLabel(b))}</small></div>`).join("");
+    }
+    function drawBadges() {
+        const got = earned(), rest = toEarn();
+        const subj = Object.keys(bd.subjects || {}).filter(k => bd.subjects[k].rank);
+        const unit = b => b.unit.startsWith("%") ? "%" : " " + esc(b.value === 1 && /s$/.test(b.unit) ? b.unit.replace(/s$/, "").replace("familie", "family") : b.unit);
+        const cards = got.map(b => {
+            const steps = [1, 2, 3, 4, 5].map(t => `<i style="${t <= b.tier ? "background:" + esc(bd.tiers[t - 1].color) : ""}"></i>`).join("");
+            const up = b.next ? `<p class="pf-bdg-n">Next: <b>${esc(b.next.label)}</b>${(b.next.missing || []).length ? " · " + esc(b.next.missing.join(", ")) : ""}</p>` : '<p class="pf-bdg-n">The highest tier.</p>';
+            return `<div class="pf-bdg">${medal(b, 44)}<div class="pf-bdg-b"><h4>${esc(b.name)} <span class="pf-bdg-t" style="--bc:${esc(b.tier_color)}">${esc(b.tier_label)}</span></h4>
+                <p>${esc(b.what)}: <b>${esc(String(b.value))}${unit(b)}</b></p><div class="pf-bdg-steps">${steps}</div>
+                ${b.earned_at ? `<p class="pf-bdg-n">Earned ${esc(new Date(parseT(b.earned_at)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }))}</p>` : ""}${OWN ? up : ""}</div></div>`;
+        }).join("");
+        const locked = rest.map(b => `<div class="pf-bdg lock">${medal(b, 44)}<div class="pf-bdg-b"><h4>${esc(b.name)} <span class="pf-bdg-t none">Not yet</span></h4>
+                <p>${esc(b.what)}: <b>${esc(String(b.value))}${unit(b)}</b></p><div class="pt-pb" style="width:100%;margin:8px 0 6px"><i style="width:${(b.next && b.next.percent) || 0}%;background:var(--pf-accent)"></i></div>
+                ${OWN && b.next && (b.next.missing || []).length ? `<p class="pf-bdg-n">Still needed for ${esc(b.next.label)}: ${esc(b.next.missing.join(", "))}</p>` : ""}</div></div>`).join("");
+        $("tBdgN").textContent = (got.length + (bd.legends || []).filter(g => g.earned).length) || "";
+        const sc = Number(bd.score) || 0;
+        $("rankBox").innerHTML = `<section class="pf-card pt-rk-big" style="margin-bottom:14px"><div class="pt-rk-n">${bd.rank ? "#" + bd.rank : "–"}</div>
+                <div style="flex:1;min-width:0"><h2 style="margin:0 0 4px">${bd.rank ? `Ranked ${bd.rank} of ${bd.of} teachers on Eschool` : "Not ranked yet"}</h2>
+                <p class="pf-muted" style="margin:0 0 10px">${bd.top_percent && bd.top_percent <= 50 ? `Top ${bd.top_percent}% · ` : ""}Eschool score <b>${sc.toFixed(1)} / 10</b></p>
+                <div class="pf-meter"><div style="width:${Math.min(100, sc * 10)}%"></div></div></div></section>`
+            + `<section class="pf-card" style="margin-bottom:14px"><div class="pf-card-h"><h2>Rank by subject</h2></div>`
+            + (subj.length ? `<div class="pt-rk-list">${subj.map(k => `<div><span>${esc(k)}</span><b>#${bd.subjects[k].rank}</b><small>of ${bd.subjects[k].of}</small></div>`).join("")}</div>` : '<p class="pf-muted">No subject rankings yet.</p>') + `</section>`
+            + (OWN ? '<p class="pf-muted">Your rank comes from your lessons, attendance and reviews. <a class="pf-link" href="/teacher-rankings">See the full Rankings</a></p>' : "");
+        const L = bd.legends || [], gotL = L.filter(g => g.earned), dp = bd.dp || {};
+        const vault = L.length ? `<section class="pt-vault"><div class="eb">THE TEACHER LEGENDS</div><h2>Legendary badges · ${gotL.length} of ${L.length}</h2>
+            <p>The rarest honours for teachers on Eschool. Each needs many months of real teaching.</p>
+            <div class="pt-dpbox"><img src="${esc(dp.key && dp.key !== "educator" ? "/teacher-legend/" + dp.key + ".svg" : "/teacher-dp/" + UID + ".svg")}" alt="">
+                <div><b>${OWN ? "Your profile picture" : "Profile picture"}: ${esc(dp.name || "Eschool Educator")}</b><span>${dp.key && dp.key !== "educator"
+                    ? (OWN ? "Your newest Legend is your picture on every page of Eschool. It changes by itself when you earn another." : "This teacher's newest Legend.")
+                    : (OWN ? `Every teacher starts with the Eschool Educator emblem, numbered by when they joined: you are Teacher No. ${Number(dp.number || 1).toLocaleString()}. Your first Legend replaces it by itself.` : `Teacher No. ${Number(dp.number || 1).toLocaleString()} on Eschool.`)}</span></div></div>
+            <div class="pt-lgs">${L.map(g => `<div class="pt-lg ${g.earned ? "on" : ""}" style="--g:${esc(g.color)}" title="${esc(g.quote + (OWN && !g.earned ? " · " + g.requirements.map(r => r.label + (r.have != null ? " (" + r.have + "/" + r.need + ")" : "")).join(", ") : ""))}">
+                <img src="/teacher-legend/${esc(g.key)}.svg${g.earned ? "" : "?locked=1"}" alt="" loading="lazy"><b>${esc(g.name)}</b>
+                <small>${g.earned ? (g.earned_at ? "Earned " + esc(new Date(parseT(g.earned_at)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })) : "Earned") : g.percent + "% there"}</small>
+                ${g.earned ? "" : `<div class="bar"><i style="width:${Math.max(2, g.percent)}%"></i></div>`}</div>`).join("")}</div>
+            ${OWN ? '<p style="margin:14px 0 0;font-size:.8rem;color:#9ca3af">See what each one needs on <a class="pf-link" href="/teacher-rankings" style="color:#fde68a">Rankings</a>.</p>' : ""}</section>` : "";
+        $("badgeBox").innerHTML = vault + `<section class="pf-card" style="margin-bottom:14px"><div class="pf-card-h"><h2>Badges earned</h2><div class="r"><small>${got.length} of ${bd.badges.length}</small></div></div>`
+            + (got.length ? `<div class="pf-bdgs">${cards}</div>` : `<p class="pf-muted">${OWN ? "No badges yet. Teach lessons, hold them as booked and get good reviews to earn them." : "No badges yet."}</p>`) + `</section>`
+            + (locked ? `<section class="pf-card"><div class="pf-card-h"><h2>Still to earn</h2></div><div class="pf-bdgs">${locked}</div>`
+                + (OWN ? '<p class="pf-muted" style="margin-top:12px">Badges, once earned, are kept. <a class="pf-link" href="/teacher-rankings">See every tier on Rankings</a></p>' : "") + `</section>` : "");
+    }
+
+    /* ---------- reviews ---------- */
+    let revSort = "newest";
+    async function loadRatings(quiet) {
+        try { ratings = await api(`/api/users/${UID}/ratings`); }
+        catch (e) { if (!quiet) $("revBox").innerHTML = `<div class="pf-note bad"><i class="fas fa-circle-exclamation"></i><div>Couldn’t load reviews: ${esc(e.message)}</div></div>`; $("latestRev").innerHTML = '<p class="pf-muted">Not available right now.</p>'; return; }
+        drawLatest(); drawReviews();
+    }
+    function avatar(r) {
+        const u = safeUrl(r.reviewer_avatar_url);
+        return u ? `<img src="${esc(u)}" alt="">` : esc((r.reviewer_name || "?").trim().charAt(0).toUpperCase() || "?");
+    }
+    function drawLatest() {
+        const list = (ratings.reviews || []).slice(0, 2);
+        $("latestRev").innerHTML = list.length ? `<div class="pf-reviews">${list.map(r => `<div class="pf-rv" style="padding:10px 12px"><div class="pf-rv-av" style="width:34px;height:34px">${avatar(r)}</div><div class="pf-rv-b"><div class="pf-rv-h"><b>${esc(r.reviewer_name)}</b>${starsHTML(r.stars, true)}</div><p class="pf-rv-t ${r.comment ? "" : "none"}" style="font-size:.84rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(r.comment || "Rated without a comment.")}</p></div></div>`).join("")}</div>`
+            : `<p class="pf-muted">${OWN ? "No reviews yet. Parents and learners you teach can review you here." : ratings.can_review ? 'No reviews yet. <button type="button" class="pf-link" data-go="reviews">Be the first</button>' : "No reviews yet."}</p>`;
+    }
+    function drawReviews() {
+        const n = Number(ratings.count) || 0, avg5 = Number(ratings.average != null ? ratings.average : (ratings.average_out_of_ten || 0) / 2) || 0, dist = ratings.distribution || {};
+        const mine = ratings.my_review;
+        if (mine && !pickedStars) pickedStars = Number(mine.stars) || 0;
+        const form = ratings.can_review ? `<section class="pf-card" style="margin-bottom:14px"><div class="pf-card-h"><h2><i class="fas fa-pen"></i> ${mine ? "Your review" : "Review this teacher"}</h2></div>
+            <div class="pf-picker" id="picker" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map(i => `<button type="button" role="radio" aria-checked="${i === pickedStars}" data-pick="${i}" class="${i <= pickedStars ? "on" : ""}" aria-label="${i} star${i > 1 ? "s" : ""}">★</button>`).join("")}</div>
+            <textarea class="pf-ta" id="rvText" maxlength="500" placeholder="What was it like learning from this teacher? (optional)">${esc(mine ? mine.comment : "")}</textarea>
+            <div class="pf-form-foot" style="margin-top:10px"><span class="msg" id="rvMsg" role="status">${pickedStars ? `${pickedStars} of 5 stars` : "Pick 1 to 5 stars"}</span><button type="button" class="pf-btn primary" id="rvSend">${mine ? "Update review" : "Post review"}</button></div></section>` : "";
+        if (!n) {
+            $("revBox").innerHTML = form + `<div class="pf-card"><div class="pf-empty"><i class="far fa-star"></i><h3>No reviews yet</h3><p>${OWN ? "Parents and learners you teach can review you here. You can answer each review." : ratings.can_review ? "Be the first to say what it’s like learning from this teacher." : "Learners and parents can review teachers."}</p></div></div>`;
+            return;
+        }
+        const list = (ratings.reviews || []).slice();
+        if (revSort === "high") list.sort((a, b) => b.stars - a.stars); else if (revSort === "low") list.sort((a, b) => a.stars - b.stars);
+        else list.sort((a, b) => parseT(b.created_at) - parseT(a.created_at));
+        $("revBox").innerHTML = `<section class="pf-card" style="margin-bottom:14px"><div class="pf-rsum"><div class="pf-score"><b>${avg5.toFixed(1)}<small> / 5</small></b>${starsHTML(avg5)}<span>${n} rating${n === 1 ? "" : "s"}</span></div>
+            <div class="pf-dist">${[5, 4, 3, 2, 1].map(s => { const c = Number(dist[s]) || 0; return `<div><b>${s} ★</b><span class="t"><i style="width:${Math.round(c / n * 100)}%"></i></span><span>${c}</span></div>`; }).join("")}</div></div></section>
+            ${form}
+            <div class="pf-tools" style="justify-content:space-between"><b style="font-size:.95rem">${n} review${n === 1 ? "" : "s"}</b>
+            <select class="pf-sel" id="revSort" aria-label="Sort reviews"><option value="newest" ${revSort === "newest" ? "selected" : ""}>Newest first</option><option value="high" ${revSort === "high" ? "selected" : ""}>Highest rated</option><option value="low" ${revSort === "low" ? "selected" : ""}>Lowest rated</option></select></div>
+            <div class="pf-reviews">${list.map(reviewHTML).join("")}</div>`;
+    }
+    function reviewHTML(r) {
+        const editing = editingReply.has(r.id);
+        return `<article class="pf-rv" data-rv="${Number(r.id)}"><div class="pf-rv-av">${avatar(r)}</div><div class="pf-rv-b">
+            <div class="pf-rv-h"><b>${esc(r.reviewer_name)}</b><small>${esc(r.reviewer_role || "")}</small>${starsHTML(r.stars, true)}<small class="when">${esc(ago(r.created_at))}</small></div>
+            <p class="pf-rv-t ${r.comment ? "" : "none"}">${esc(r.comment || "Rated without a comment.")}</p>
+            ${r.reply && !editing ? `<div class="pf-reply"><b><i class="fas fa-reply"></i> ${OWN ? "Your answer" : "Teacher’s answer"} · ${esc(ago(r.reply_at))}</b><p>${esc(r.reply)}</p></div>` : ""}
+            ${ratings.can_reply ? (editing
+                ? `<div class="pf-reply-form"><textarea class="pf-ta" style="min-height:70px" maxlength="600" data-reply-text="${r.id}" placeholder="Thank them, or answer what they raised. Everyone can read your answer.">${esc(r.reply || "")}</textarea>
+                   <div class="row"><span class="msg" data-reply-msg="${r.id}"></span>${r.reply ? `<button type="button" class="pf-btn sm danger" data-reply-del="${r.id}">Remove answer</button>` : ""}<button type="button" class="pf-btn sm" data-reply-cancel="${r.id}">Cancel</button><button type="button" class="pf-btn sm primary" data-reply-save="${r.id}">Post answer</button></div></div>`
+                : `<button type="button" class="pf-link" style="margin-top:8px" data-reply-open="${r.id}"><i class="fas fa-reply"></i> ${r.reply ? "Edit answer" : "Answer"}</button>`) : ""}
+        </div></article>`;
+    }
+    async function saveReply(id, text) {
+        const msg = document.querySelector(`[data-reply-msg="${id}"]`);
+        document.querySelectorAll(`[data-rv="${id}"] .pf-btn`).forEach(b => { b.disabled = true; });
+        try {
+            const d = await postJSON(`/api/ratings/${id}/reply`, { reply: text });
+            const r = ratings.reviews.find(x => x.id === id); r.reply = d.reply; r.reply_at = d.reply_at;
+            editingReply.delete(id); drawReviews();
+            actNote(text ? "Your answer is posted under the review." : "Your answer was removed.", "ok");
+        } catch (e) { if (msg) msg.textContent = e.message; document.querySelectorAll(`[data-rv="${id}"] .pf-btn`).forEach(b => { b.disabled = false; }); }
+    }
+    $("revBox").addEventListener("click", async e => {
+        const t = e.target;
+        const pick = t.closest("[data-pick]");
+        if (pick) {
+            pickedStars = Number(pick.dataset.pick);
+            document.querySelectorAll("#picker button").forEach(b => { const on = Number(b.dataset.pick) <= pickedStars; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(Number(b.dataset.pick) === pickedStars)); });
+            $("rvMsg").className = "msg"; $("rvMsg").textContent = `${pickedStars} of 5 stars`;
+            return;
+        }
+        if (t.closest("#rvSend")) {
+            const msg = $("rvMsg"), btn = $("rvSend");
+            if (!pickedStars) { msg.className = "msg bad"; msg.textContent = "Pick 1 to 5 stars first."; return; }
+            btn.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+            try {
+                await postJSON(`/api/users/${UID}/ratings`, { stars: pickedStars, comment: $("rvText").value.trim() });
+                pickedStars = 0; await loadRatings(); loadOverview();
+                actNote("Thanks, your review is posted.", "ok");
+            } catch (err) { btn.disabled = false; msg.className = "msg bad"; msg.textContent = err.message; }
+            return;
+        }
+        const o = t.closest("[data-reply-open]"); if (o) { const id = Number(o.dataset.replyOpen); editingReply.add(id); drawReviews(); const ta = document.querySelector(`[data-reply-text="${id}"]`); if (ta) ta.focus(); return; }
+        const c = t.closest("[data-reply-cancel]"); if (c) { editingReply.delete(Number(c.dataset.replyCancel)); drawReviews(); return; }
+        const s = t.closest("[data-reply-save]");
+        if (s) {
+            const id = Number(s.dataset.replySave), text = document.querySelector(`[data-reply-text="${id}"]`).value.trim();
+            if (!text) { document.querySelector(`[data-reply-msg="${id}"]`).textContent = "Write your answer first."; return; }
+            saveReply(id, text); return;
+        }
+        const d = t.closest("[data-reply-del]");
+        if (d) {
+            if (!d.dataset.sure) { d.dataset.sure = "1"; d.textContent = "Tap again to remove"; setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = "Remove answer"; } }, 4000); return; }
+            saveReply(Number(d.dataset.replyDel), "");
+        }
+    });
+    $("revBox").addEventListener("change", e => { if (e.target.id === "revSort") { revSort = e.target.value; drawReviews(); } });
+
+    showTab((location.hash || "#overview").slice(1), false);
+    loadOverview();
+}
+
+/* ======================================================================
+   LEARNER PROFILE (seen by a teacher or parent)
+   ====================================================================== */
+if (ROLE === "student") {
+    (async () => {
+        const box = $("learnerBox");
+        let d;
+        try { d = await api(`/api/users/${UID}/learner-profile`); }
+        catch (e) {
+            box.innerHTML = `<div class="pf-card"><div class="pf-empty"><i class="fas fa-lock"></i><h3>${e.data && e.data.private ? "This learner’s profile is private" : "Couldn’t load progress"}</h3><p>${esc(e.message)}</p></div></div>`;
+            return;
+        }
+        const st = d.stats || {}, hidden = d.hidden || [];
+        if ($("sLevel")) $("sLevel").textContent = st.level != null && !hidden.includes("progress") ? st.level : "–";
+        // the same number as "N unlocked" under Achievements
+        if ($("sAch")) $("sAch").textContent = hidden.includes("achievements") ? "–" : (d.unlocked_count != null ? d.unlocked_count : (d.achievements || []).filter(a => a.unlocked).length);
+        // a parent whose child keeps "Grades & GPA" off sees why, and where to ask for it
+        const parentLocked = VIEWER === "parent" && hidden.includes("progress");
+        const lockedNote = '<div class="pf-card"><div class="pf-empty"><i class="fas fa-lock"></i><h3>Grades and progress are hidden</h3><p>Results, streaks and achievements show here once <b>Grades</b> is turned on for you.</p><a class="pf-btn" style="margin-top:12px" href="/parent-children"><i class="fas fa-sliders"></i> Manage access on My Children</a></div></div>';
+        if (parentLocked) { box.innerHTML = lockedNote; return; }
+        if (!d.has_data) {
+            box.innerHTML = `<div class="pf-card"><div class="pf-empty"><i class="fas fa-seedling"></i><h3>Just getting started</h3><p>This learner hasn’t finished any quizzes or modules yet, so there’s no progress to show.</p></div></div>`;
+            return;
+        }
+        const kpi = (icon, color, val, label, dull) => `<div class="pf-kpi ${dull ? "dull" : ""}" style="--c:${color}"><i class="fas ${icon}" aria-hidden="true"></i><b>${val}</b><span>${label}</span></div>`;
+        const cards = [];
+        if (!hidden.includes("progress")) {
+            cards.push(kpi("fa-graduation-cap", "#4361ee", st.score_grade ? esc(st.score_grade) : "–", st.score_grade ? (st.avg_score != null ? `Overall grade · ${Math.round(st.avg_score)}% average` : `Overall grade · ${esc(st.grade_note || "")}`) : "Overall grade · needs more results"));
+            cards.push(kpi("fa-square-poll-vertical", "#0ea5e9", st.total_score != null ? `${count(st.total_score)}<small style="font-size:.8rem;color:var(--pf-text-3)"> / ${count(st.total_possible)}</small>` : "–", "Total score"));
+        }
+        if (st.quiz_streak !== undefined) {
+            cards.push(kpi("fa-bolt", "#f59e0b", st.quiz_streak, `Quiz streak · best ${st.best_quiz_streak || 0}`, !st.quiz_streak));
+            cards.push(kpi("fa-fire", "#ef4444", st.module_streak, `Module streak · best ${st.best_module_streak || 0}`, !st.module_streak));
+        }
+        if (!hidden.includes("progress")) {
+            cards.push(kpi("fa-star", "#7c3aed", `Level ${st.level}`, `${count(st.ep)} EP · ${st.ep_to_next} to next level`));
+            cards.push(kpi("fa-book-open", "#10b981", st.modules_completed || 0, `Modules done · ${st.courses_completed || 0} course${st.courses_completed === 1 ? "" : "s"} finished`));
+        }
+        if (d.rank) cards.push(kpi("fa-trophy", "#eab308", `#${d.rank}`, `This month · top ${d.top_percent}%`));
+        if (!hidden.includes("progress")) cards.push(kpi("fa-calendar-check", "#14b8a6", st.active_days || 0, "Active days"));
+        const unlocked = (d.achievements || []).filter(a => a.unlocked).sort((a, b) => parseT(b.unlocked_at) - parseT(a.unlocked_at));
+        box.innerHTML = `<section class="pf-card" style="margin-bottom:16px"><div class="pf-card-h"><h2><i class="fas fa-chart-line"></i> Progress</h2><div class="r"><small>${d.updated ? "Updated " + esc(d.updated) : ""}</small></div></div>
+            ${cards.length ? `<div class="pf-kpis">${cards.join("")}</div>` : '<p class="pf-muted">This learner keeps their progress private.</p>'}
+            ${hidden.length ? `<p class="pf-muted" style="margin-top:12px;font-size:.8rem"><i class="fas fa-eye-slash"></i> Some parts of this profile are private.</p>` : ""}</section>
+            <section class="pf-card"><div class="pf-card-h"><h2><i class="fas fa-medal"></i> Achievements</h2><div class="r"><small>${d.unlocked_count != null ? `${d.unlocked_count} unlocked` : ""}</small></div></div>
+            ${hidden.includes("achievements") ? '<p class="pf-muted">This learner keeps their achievements private.</p>'
+              : unlocked.length ? `<div class="pf-ach">${unlocked.slice(0, 12).map(a => `<div title="${esc(a.description)}"><i class="fas ${esc(a.icon)}" style="background:${esc(a.color || "#4361ee")}" aria-hidden="true"></i><b>${esc(a.title)}</b></div>`).join("")}</div>`
+              : '<p class="pf-muted">No achievements unlocked yet.</p>'}</section>`;
+    })();
+}
+})();
+</script>
+{% endblock %}

@@ -109,6 +109,18 @@ mail = Mail(app)
 CONTACT_RECEIVER_EMAIL = 'kibetdan4114@gmail.com'
 
 
+ALLOWED_EXTENSIONS = {
+    'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'mp4', 'mp3', 'mov', 'avi', 'mkv', 
+    'webm', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'zip', 'rar', '7z', 
+    'py', 'js', 'html', 'css', 'java', 'c', 'cpp', 'php', 'sql', 'json', 'xml',
+    'md', 'rtf', 'odt', 'epub', 'key', 'odp', 'ods', 'csv',
+    'wav', 'm4a', 'aac', 'ogg', 'flac', 'webp', 'm4v'
+}
+
+
+THUMBNAIL_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+
+
 QUOTES = [
     {"text": "Success is not the key to happiness. Happiness is the key to success. If you love what you are doing, you will be successful.", "author": "Albert Schweitzer"},
     {"text": "Education is the most powerful weapon which you can use to change the world.", "author": "Nelson Mandela"},
@@ -175,6 +187,61 @@ def get_daily_quote():
     """Today's quote: the same for the whole day (Nairobi time), a new one each day."""
     day = (datetime.now(timezone.utc) + timedelta(hours=3)).date().toordinal()
     return SHORT_QUOTES[day % len(SHORT_QUOTES)]
+
+
+def allowed_file(filename):
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def get_file_category(filename):
+    ext = filename.split('.')[-1].lower() if '.' in filename else ''
+    
+    if ext in ['mp4', 'avi', 'mov', 'wmv', 'flv', 'mkv', 'webm', 'm4v', 'mpg', 'mpeg']:
+        return 'video'
+    elif ext in ['mp3', 'wav', 'aac', 'flac', 'm4a', 'wma', 'ogg']:
+        return 'audio'
+    elif ext in ['jpg', 'jpeg', 'png', 'gif', 'svg', 'bmp', 'tiff', 'ico', 'webp']:
+        return 'image'
+    elif ext == 'pdf':
+        return 'pdf'
+    elif ext in ['doc', 'docx', 'txt', 'rtf', 'odt', 'epub', 'md']:
+        return 'doc'
+    elif ext in ['ppt', 'pptx', 'key', 'odp']:
+        return 'presentation'
+    elif ext in ['xls', 'xlsx', 'csv', 'ods']:
+        return 'spreadsheet'
+    elif ext in ['js', 'html', 'css', 'py', 'java', 'c', 'cpp', 'php', 'sql', 'json', 'xml', 'yml', 'yaml', 'sh', 'bat']:
+        return 'code'
+    elif ext in ['zip', 'rar', '7z', 'tar', 'gz', 'bz2']:
+        return 'zip'
+    else:
+        return 'other'
+
+
+def get_thumbnail_url(file_category, course='general'):
+    thumbnails = {
+        'mathematics': 'https://images.unsplash.com/photo-1509228468518-180dd4864904?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'science': 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'programming': 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'business': 'https://images.unsplash.com/photo-1552664730-d307ca884978?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'arts': 'https://images.unsplash.com/photo-1545239351-ef35f43d514b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'languages': 'https://images.unsplash.com/photo-1516321497487-e288fb19713f?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'projects': 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'assignments': 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80',
+        'general': 'https://images.unsplash.com/photo-1551989137-294a2c6a2c2b?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&h=169&q=80'
+    }
+    
+    if file_category == 'image':
+        return 'https://images.unsplash.com/photo-1579546929662-711aa81148cf?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&h=150&q=80'
+    elif file_category == 'pdf':
+        return 'https://images.unsplash.com/photo-1588666309990-d68f08e3d4c6?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&h=150&q=80'
+    elif file_category == 'doc':
+        return 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&h=150&q=80'
+    elif file_category == 'code':
+        return 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&h=150&q=80'
+    else:
+        return thumbnails.get(course, thumbnails['general'])
 
 
 def to_iso_utc(sqlite_timestamp):
@@ -317,6 +384,23 @@ def get_avatar_url(user_id, avatar_filename):
     return f"/static/uploads/avatars/{user_id}/{avatar_filename}"
 
 
+def get_display_username(firstname, lastname, email):
+    """
+    There's no dedicated `username` column on `users` (yet) — profile.html
+    displays a handle like "superior111_" though, so build a stable one
+    from what we do have: the local part of the email (before the @) when
+    there is one, otherwise a lowercased firstname+lastname slug. This is
+    derived, not stored, so it's automatically consistent everywhere this
+    helper is used.
+    """
+    if email and '@' in email:
+        local_part = email.split('@')[0].strip()
+        if local_part:
+            return local_part
+    slug = f"{firstname or ''}{lastname or ''}".strip().lower().replace(' ', '')
+    return slug or f"user"
+
+
 def serialize_resource(row, liked_by_current_user=False, following_uploader=False, uploader_followers_count=0):
     """
     Turn one `resources` row (joined with u.firstname, u.lastname,
@@ -441,6 +525,102 @@ def get_follow_counts_for_user(cursor, user_id):
     cursor.execute('SELECT COUNT(*) FROM follows WHERE follower_id = ?', (user_id,))
     following_count = cursor.fetchone()[0]
     return followers_count, following_count
+
+
+def build_profile_context(target_user_id):
+    """
+    Everything profile.html needs for a given user id: identity, follow
+    state relative to whoever's logged in, live counts, and their
+    resources shown in the "posts" grid. Returns None if the user
+    doesn't exist.
+    """
+    conn = sqlite3.connect('users.db')
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT id, firstname, lastname, email, avatar_filename, COALESCE(role, 'student') FROM users WHERE id = ?",
+        (target_user_id,)
+    )
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+
+    user_id, firstname, lastname, email, avatar_filename, profile_role = row
+
+    followers_count, following_count = get_follow_counts_for_user(cursor, user_id)
+    _friends_tables(conn)
+    n_friends = friends_count(conn, user_id)
+    n_teachers = teachers_followed_count(conn, user_id)
+    n_learners = teacher_learner_count(conn, user_id) if profile_role == 'teacher' else 0
+
+    cursor.execute('SELECT COUNT(*) FROM resources WHERE user_id = ?', (user_id,))
+    posts_count = cursor.fetchone()[0]
+
+    cursor.execute('''
+        SELECT id, thumbnail_url
+        FROM resources
+        WHERE user_id = ?
+        ORDER BY upload_date DESC
+        LIMIT 30
+    ''', (user_id,))
+    posts = [{'id': r[0], 'thumbnail_url': r[1]} for r in cursor.fetchall()]
+
+    viewer_id = session.get('user_id')
+    is_own_profile = viewer_id is not None and viewer_id == user_id
+    is_following = user_is_following(cursor, viewer_id, user_id) if (viewer_id and not is_own_profile) else False
+    try:
+        hidden_parts = profile_hidden_parts(conn, viewer_id, session.get('role'), user_id)
+    except sqlite3.Error:
+        hidden_parts = []
+    rel = relationship(conn, viewer_id, session.get('role'), user_id) if viewer_id else {'state': 'none', 'request_id': None}
+    n_requests = conn.execute("SELECT COUNT(*) FROM friend_requests WHERE to_id = ? AND status = 'pending'", (user_id,)).fetchone()[0] \
+        if is_own_profile else 0
+
+    conn.close()
+
+    # bio (Settings > Profile, or "Edit bio" on your own profile) and, for learners,
+    # the profile picture: a badge they have earned instead of a photo
+    bio, dp = '', None
+    c2 = _links_db()
+    try:
+        try:
+            r = c2.execute('SELECT bio FROM user_details WHERE user_id = ?', (user_id,)).fetchone()
+            bio = (r['bio'] or '').strip() if r else ''
+        except sqlite3.Error:
+            bio = ''
+        if profile_role == 'student':
+            try:
+                dp = _badge_dp(c2, user_id, with_choices=is_own_profile)
+            except sqlite3.Error as e:
+                app.logger.warning('badge picture skipped: %s', e)
+    finally:
+        c2.close()
+
+    return dict(
+        profile_user_id=user_id,
+        bio=bio,
+        dp=dp,                          # learners: {'badge': {...} or None, 'badges': n, 'earned': n, 'choices': [...]}
+        username=get_display_username(firstname, lastname, email),
+        firstname=firstname,
+        lastname=lastname,
+        avatar_url=get_avatar_url(user_id, avatar_filename),
+        is_own_profile=is_own_profile,
+        is_following=is_following,
+        profile_role=profile_role,      # 'teacher', 'student', 'parent' or 'admin'
+        posts_count=posts_count,
+        followers_count=followers_count,
+        following_count=following_count,
+        hidden_parts=hidden_parts,      # what this person keeps private from the viewer
+        friends_count=n_friends,        # learners: mutual friends
+        teachers_count=n_teachers,      # teachers this person follows
+        learners_count=n_learners,      # teachers: how many follow them
+        rel_state=rel['state'],         # self | teacher | friends | sent | received | none | parent | not_allowed
+        rel_request_id=rel.get('request_id'),
+        friend_requests_count=n_requests,
+        bio_lines=None,
+        posts=posts
+    )
 
 
 TIER_RANK = {'bronze': 1, 'silver': 2, 'gold': 3, 'platinum': 4, 'diamond': 5, 'legendary': 6}
@@ -1270,6 +1450,174 @@ def _opinion_tables(conn):
 
 def _opinion_moderator():
     return session.get('role') in ('admin', 'teacher')
+
+
+@app.route('/teacher-dashboard')
+def teacher_dashboard():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    # Only teachers belong here; everyone else goes to their own page.
+    if session.get('role') != 'teacher':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+
+    return render_template(
+        'Teacher/teacher_dashboard.html',
+        firstname=session['firstname'],
+        lastname=session['lastname']
+    )
+
+
+@app.route('/teacher-upload', methods=['GET', 'POST'])
+@app.route('/upload', methods=['GET', 'POST'])
+def upload():
+    """The resource upload form. Only Eschool (admins) adds resources."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for('teacher_tutoring_page') if session.get('role') == 'teacher' else url_for('resourses'))
+    
+    conn = sqlite3.connect('users.db')
+    try:
+        followers = conn.execute(
+            "SELECT COUNT(*) FROM follows f JOIN users u ON u.id = f.follower_id "
+            "WHERE f.following_id = ? AND COALESCE(u.role, 'student') = 'student'",
+            (session['user_id'],)).fetchone()[0]
+    except sqlite3.Error:
+        followers = 0
+    finally:
+        conn.close()
+    return render_template('Teacher/teacher-upload.html',
+                         firstname=session['firstname'],
+                         lastname=session['lastname'],
+                         user_id=session['user_id'],
+                         followers_count=followers)
+
+
+@app.route('/teacher-messages')
+def jmessage():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template('Teacher/teacher-messages.html')
+
+
+@app.route('/teacher-resourses')
+def jresourses():
+    # Teachers don't post resources (Eschool does). Their menu has Rankings in that place.
+    if session.get('role') == 'teacher':
+        return redirect('/teacher-rankings')
+    return render_template('Teacher/teacher-resourses.html')
+
+
+@app.route('/teacher-rankings')
+def teacher_rankings_page():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'teacher':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Teacher/teacher-rankings.html')
+
+
+@app.route('/teacher-parent')
+def teacher_parent_page():
+    """Teacher's Parents page: requests from parents, families taught, lessons, payments."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'teacher':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Teacher/teacher-parent.html')
+
+
+@app.route('/teacher-tutoring')
+def teacher_tutoring_page():
+    return redirect('/teacher-parent' + ('#' + request.args['tab'] if request.args.get('tab') else ''))
+
+
+@app.route('/api/tutoring/teacher/count')
+def tutoring_teacher_count():
+    """Small number for the teacher sidebar: requests from parents waiting for an answer."""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        n = conn.execute("SELECT COUNT(*) FROM tutoring WHERE teacher_id = ? AND status = 'pending'", (session['user_id'],)).fetchone()[0]
+        return jsonify({'success': True, 'pending': n})
+    finally:
+        conn.close()
+
+
+@app.route('/teacher-settings')
+def jsettings():
+    """Settings for teacher accounts: profile, teaching, notifications, security,
+    privacy, appearance and policies. Uses the shared account APIs
+    (/api/profile/details, /api/settings, /api/account/*, /api/notification-prefs,
+    /api/privacy) plus /api/tutor-profile for private-teaching details."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'teacher':
+        return redirect('/settings')
+    uid = session['user_id']
+    conn = _links_db()
+    stats = {'followers': 0, 'resources': 0, 'reviews': 0, 'rating': None, 'requests': 0}
+    try:
+        def one(sql, args=(uid,)):
+            try:
+                r = conn.execute(sql, args).fetchone()
+                return r[0] if r and r[0] is not None else 0
+            except sqlite3.Error:
+                return 0
+        stats['followers'] = teacher_learner_count(conn, uid)
+        stats['resources'] = one('SELECT COUNT(*) FROM resources WHERE user_id = ?')
+        _tutor_tables(conn)
+        stats['reviews'] = one('SELECT COUNT(*) FROM teacher_ratings WHERE teacher_id = ?')
+        rt = _rating_summary(conn, [uid])[uid]
+        stats['rating'], stats['ratings'] = rt['avg'], rt['count']
+        stats['requests'] = one("SELECT COUNT(*) FROM tutoring WHERE teacher_id = ? AND status = 'pending'")
+    finally:
+        conn.close()
+    return render_template('Teacher/teacher-settings.html', stats=stats)
+
+
+@app.route('/teacher-support')
+def jsupport():
+    """Help & Support for teachers: their tickets (/api/complaints), teacher FAQs and guides."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'teacher':
+        return redirect(url_for('support'))
+    return render_template('Teacher/teacher-support.html')
+
+
+@app.route('/teacher-schedule')
+def jschedule():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template('Teacher/teacher-schedule.html',
+                           firstname=session.get('firstname', ''), email=session.get('email', ''))
+
+
+@app.route('/teacher-live')
+def jlive():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template('Teacher/teacher-live.html', firstname=session.get('firstname', ''),
+                           live_subjects=[(k, EP_COURSE_NAMES.get(k, k).replace('Grade 10 ', '')) for k in EP_COURSE_MODULES])
+
+
+@app.route('/teacher-profile')
+def jprofile():
+    """The logged-in user's own profile page."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    ctx = build_profile_context(session['user_id'])
+    if ctx is None:
+        # Session points at a user_id that no longer exists in the DB
+        session.clear()
+        return redirect(url_for('login'))
+
+    return render_template('Teacher/teacher-profile.html', **ctx)
 
 
 @app.route('/parent-dashboard')
@@ -2379,6 +2727,19 @@ def _jlist(v):
         return []
 
 
+def _clean_list(v, limit=12, size=60):
+    if isinstance(v, str):
+        v = v.split(',')
+    if not isinstance(v, list):
+        return []
+    out = []
+    for i in v:
+        s = str(i).strip()[:size]
+        if s and s not in out:
+            out.append(s)
+    return out[:limit]
+
+
 def _child_subjects(conn, student_id):
     """[(subject, progress)] from the child's own progress summary."""
     _progress_summary_table(conn)
@@ -2494,6 +2855,201 @@ def _teacher_cards(conn, teacher_ids=None):
     return out
 
 
+TEACHER_TIERS = [
+    {'key': 'bronze',   'label': 'Bronze',   'color': '#b45309', 'points': 1, 'min_score': 0},
+    {'key': 'silver',   'label': 'Silver',   'color': '#64748b', 'points': 2, 'min_score': 6.5},
+    {'key': 'gold',     'label': 'Gold',     'color': '#d97706', 'points': 3, 'min_score': 7.5},
+    {'key': 'platinum', 'label': 'Platinum', 'color': '#0891b2', 'points': 4, 'min_score': 8.3},
+    {'key': 'diamond',  'label': 'Diamond',  'color': '#7c3aed', 'points': 5, 'min_score': 9.0},
+]
+
+
+TEACHER_BADGES = [
+    ('mentor',   'Mentor',             'fa-user-graduate',     'Different learners you have taught',           'learners',         [3, 10, 30, 75, 150],     None),
+    ('lessons',  'Dedicated',          'fa-chalkboard-user',   'Private lessons taught (proved by the call)',  'lessons',          [10, 50, 150, 400, 1000], None),
+    ('veteran',  'Veteran',            'fa-hourglass-half',    'Time teaching on Eschool',                     'days',             [182, 365, 730, 1460, 2190], None),
+    ('trusted',  'Trusted by families','fa-heart',             'Reviews from parents, with a high average',    'parent reviews',   [3, 10, 25, 60, 120],     [4.0, 4.2, 4.4, 4.6, 4.8]),
+    ('reliable', 'Reliable',           'fa-calendar-check',    'Booked lessons held, over many lessons',       '% held',           [85, 90, 94, 97, 99],     [10, 40, 100, 250, 500]),
+    ('host',     'Live host',          'fa-tower-broadcast',   'Live classes taught, rated well by learners',  'live classes',     [3, 10, 30, 75, 150],     [None, 3.8, 4.2, 4.5, 4.7]),
+    ('loyal',    'Families come back', 'fa-rotate',            'Families who paid for lessons again',          'families',         [1, 5, 15, 40, 80],       None),
+]
+
+
+TEACHER_LEVELS = [   # name, badge points needed, Eschool score needed
+    ('Newcomer', 0, 0), ('Rising', 5, 0), ('Established', 12, 7.0), ('Distinguished', 20, 8.0),
+    ('Master', 28, 8.6), ('Legend', 33, 9.2),
+]
+
+
+def _teacher_badges_table(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS teacher_badges (
+        teacher_id INTEGER NOT NULL, badge TEXT NOT NULL, tier INTEGER NOT NULL, earned_at TEXT NOT NULL,
+        PRIMARY KEY (teacher_id, badge, tier))""")
+
+
+def _teacher_extra_metrics(conn, ids):
+    """What the badges need that the teacher cards don't have: parent reviews, live classes held
+    and how they were rated, and families who paid again."""
+    marks = ','.join('?' for _ in ids) or 'NULL'
+    out = {i: {'parent_reviews': 0, 'parent_avg': None, 'live_held': 0, 'live_rating': None, 'loyal': 0} for i in ids}
+    try:
+        for r in conn.execute(f"""SELECT tr.teacher_id, COUNT(*), AVG(tr.stars) FROM teacher_ratings tr JOIN users u ON u.id = tr.reviewer_id
+                                  WHERE tr.teacher_id IN ({marks}) AND u.role = 'parent' GROUP BY tr.teacher_id""", ids).fetchall():
+            out[r[0]].update(parent_reviews=r[1], parent_avg=r[2])
+    except sqlite3.Error:
+        pass
+    try:
+        for r in conn.execute(f"""SELECT teacher_id, COUNT(*) FROM live_classes WHERE teacher_id IN ({marks}) AND state = 'ended' GROUP BY teacher_id""", ids).fetchall():
+            out[r[0]]['live_held'] = r[1]
+        for r in conn.execute(f"""SELECT teacher_id, AVG(stars) FROM live_ratings WHERE teacher_id IN ({marks}) GROUP BY teacher_id""", ids).fetchall():
+            out[r[0]]['live_rating'] = r[1]
+    except sqlite3.Error:
+        pass
+    try:
+        for r in conn.execute(f"""SELECT t.teacher_id, COUNT(*) FROM (
+                                    SELECT t.teacher_id, t.parent_id FROM tutoring_payments p JOIN tutoring t ON t.id = p.tutoring_id
+                                    WHERE t.teacher_id IN ({marks}) AND p.status = 'confirmed'
+                                    GROUP BY t.teacher_id, t.parent_id HAVING COUNT(*) >= 2) t GROUP BY t.teacher_id""", ids).fetchall():
+            out[r[0]]['loyal'] = r[1]
+    except sqlite3.Error:
+        pass
+    return out
+
+
+def _badge_value(key, card, ex):
+    days = max(0, (_utc_now() - (_parse_any(card.get('joined_at')) or _utc_now())).days)
+    return {'mentor': card.get('students', 0), 'lessons': card.get('sessions_done', 0), 'veteran': days,
+            'trusted': ex['parent_reviews'], 'reliable': card.get('attendance_rate') or 0, 'host': ex['live_held'],
+            'loyal': ex['loyal']}[key]
+
+
+def _teacher_badges(card, ex, kept=None):
+    """Each badge: the tier reached (0 = none, 1..5), progress to the next tier and what's still missing."""
+    kept = kept or {}
+    score = card.get('score') or 0
+    out = []
+    for key, name, icon, what, unit, need, extra in TEACHER_BADGES:
+        value = _badge_value(key, card, ex)
+        reached = 0
+        for i, n in enumerate(need):
+            tier = TEACHER_TIERS[i]
+            ok = value >= n and score >= tier['min_score']
+            if key == 'trusted':
+                ok = ok and (ex['parent_avg'] or 0) >= extra[i]
+            if key == 'reliable':
+                ok = ok and card.get('lessons_booked', 0) >= extra[i]
+            if key == 'host' and extra[i] is not None:
+                ok = ok and (ex['live_rating'] or 0) >= extra[i]
+            if not ok:
+                break
+            reached = i + 1
+        reached = max(reached, kept.get(key, 0))          # a badge once earned is kept
+        nxt = None
+        if reached < 5:
+            i, tier = reached, TEACHER_TIERS[reached]
+            missing = []
+            if value < need[i]:
+                left = need[i] - value
+                missing.append(f"{round(left / 30)} more months on Eschool" if key == 'veteran' and left >= 60 else
+                               f"{left} more days on Eschool" if key == 'veteran' else
+                               f"{need[i]}% of lessons held (now {value}%)" if key == 'reliable' else f"{left} more {unit}")
+            if key == 'trusted' and (ex['parent_avg'] or 0) < extra[i]:
+                missing.append(f"parent reviews averaging {extra[i]:g} stars" + (f" (now {ex['parent_avg']:.1f})" if ex['parent_avg'] else ''))
+            if key == 'reliable' and card.get('lessons_booked', 0) < extra[i]:
+                missing.append(f"{extra[i] - card.get('lessons_booked', 0)} more booked lessons")
+            if key == 'host' and extra[i] is not None and (ex['live_rating'] or 0) < extra[i]:
+                missing.append(f"live classes rated {extra[i]:g} stars on average" + (f" (now {ex['live_rating']:.1f})" if ex['live_rating'] else ''))
+            if score < tier['min_score']:
+                missing.append(f"an Eschool score of {tier['min_score']} (now {score})")
+            nxt = {'tier': tier['key'], 'label': tier['label'], 'need': need[i], 'percent': max(0, min(100, round(value / need[i] * 100))) if need[i] else 100,
+                   'missing': missing}
+        out.append({'key': key, 'name': name, 'icon': icon, 'what': what, 'unit': unit, 'value': value,
+                    'tier': reached, 'tier_key': TEACHER_TIERS[reached - 1]['key'] if reached else None,
+                    'tier_label': TEACHER_TIERS[reached - 1]['label'] if reached else None,
+                    'tier_color': TEACHER_TIERS[reached - 1]['color'] if reached else None,
+                    'ladder': need, 'next': nxt})
+    return out
+
+
+def _teacher_level(badges, score):
+    points = sum(TEACHER_TIERS[b['tier'] - 1]['points'] for b in badges if b['tier'])
+    level = 0
+    for i, (name, pts, sc) in enumerate(TEACHER_LEVELS):
+        if points >= pts and (score or 0) >= sc:
+            level = i
+    nxt = TEACHER_LEVELS[level + 1] if level + 1 < len(TEACHER_LEVELS) else None
+    return {'index': level, 'name': TEACHER_LEVELS[level][0], 'points': points,
+            'next': {'name': nxt[0], 'points': nxt[1], 'score': nxt[2],
+                     'percent': min(100, round(points / nxt[1] * 100)) if nxt[1] else 100} if nxt else None}
+
+
+def _tl_pt(r, deg): return f"{100 + r*_tl_math.cos(_tl_math.radians(deg)):.1f} {100 + r*_tl_math.sin(_tl_math.radians(deg)):.1f}"
+
+
+_TL_POLY = lambda n, r, rot: 'M' + ' L'.join(_tl_pt(r, rot + i*360/n) for i in range(n)) + ' Z'
+
+
+_TL_STAR = lambda n, R, r: 'M' + ' L'.join(_tl_pt(r if i % 2 else R, -90 + i*180/n) for i in range(n*2)) + ' Z'
+
+
+TL_SHAPE = {'shield': 'M100 6 L184 36 V98 C184 150 148 182 100 196 C52 182 16 150 16 98 V36 Z',
+         'hex': _TL_POLY(6, 96, -90), 'star8': _TL_STAR(8, 98, 74), 'oct': _TL_POLY(8, 96, 22.5),
+         'spark': _TL_STAR(4, 99, 52), 'star12': _TL_STAR(12, 98, 82), 'clock': 'M100 4 A96 96 0 1 1 99.9 4 Z',
+         'circle': 'M100 4 A96 96 0 1 1 99.9 4 Z'}
+
+
+def _tl_laurel():
+    s = ''
+    for side in (1, -1):
+        for i in range(8):
+            a = 90 + side*(30 + i*17)
+            x, y = 100 + 44*_tl_math.cos(_tl_math.radians(a)), 100 + 44*_tl_math.sin(_tl_math.radians(a))
+            s += f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="11" ry="4.6" transform="rotate({a + 90 + side*40:.1f} {x:.1f} {y:.1f})" fill="#fff"/>'
+    return s + '<path d="M100 72 l8 17 19 2 -14 13 4 19 -17 -10 -17 10 4 -19 -14 -13 19 -2 Z" fill="#fde68a"/>'
+
+
+TL_GLYPH = {
+ 'bookpen': '<path d="M42 78 C62 66 86 68 100 82 C114 68 138 66 158 78 V146 C138 134 114 136 100 150 C86 136 62 134 42 146 Z" fill="#fff"/><path d="M100 82 V150" stroke="#a16207" stroke-width="5"/><path d="M58 92 C70 88 82 89 90 94 M58 106 C70 102 82 103 90 108 M58 120 C70 116 82 117 90 122" stroke="#d4a937" stroke-width="3.5" fill="none" stroke-linecap="round"/><g transform="rotate(40 128 76)"><rect x="121" y="34" width="14" height="62" rx="3" fill="#fde68a"/><rect x="121" y="34" width="14" height="10" rx="3" fill="#a16207"/><path d="M121 96 L128 112 L135 96 Z" fill="#fff7d6"/><path d="M126 107 L128 112 L130 107 Z" fill="#0f172a"/></g>',
+ 'anchor': '<circle cx="100" cy="60" r="11" fill="none" stroke="#fff" stroke-width="7"/><path d="M100 71 V144" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M76 90 H124" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M60 116 C64 138 84 148 100 148 C116 148 136 138 140 116" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M48 122 L60 102 L72 122 Z M152 122 L140 102 L128 122 Z" fill="#fff"/><circle cx="100" cy="60" r="4" fill="#fde68a"/>',
+ 'cap': '<path d="M100 56 L160 84 L100 112 L40 84 Z" fill="#fff"/><path d="M66 98 V124 C66 138 134 138 134 124 V98 L100 114 Z" fill="#fff"/><path d="M152 88 V122" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><circle cx="152" cy="128" r="7" fill="#fde68a"/>',
+ 'lantern': '<path d="M88 56 C88 38 112 38 112 56" stroke="#fff" stroke-width="7" fill="none"/><path d="M80 58 H120 L126 70 H74 Z" fill="#fff"/><path d="M78 74 H122 L128 132 H72 Z" fill="#fff"/><rect x="66" y="134" width="68" height="14" rx="5" fill="#fff"/><path d="M100 84 C111 98 116 105 116 114 C116 123 109 128 100 128 C91 128 84 123 84 114 C84 105 89 98 100 84 Z" fill="#fbbf24"/><path d="M100 102 C105 109 107 112 107 117 C107 121 104 124 100 124 C96 124 93 121 93 117 C93 112 95 109 100 102 Z" fill="#fff7d6"/>',
+ 'atom': '<g fill="none" stroke="#fff" stroke-width="7"><ellipse cx="100" cy="100" rx="52" ry="19"/><ellipse cx="100" cy="100" rx="52" ry="19" transform="rotate(60 100 100)"/><ellipse cx="100" cy="100" rx="52" ry="19" transform="rotate(-60 100 100)"/></g><circle cx="100" cy="100" r="12" fill="#67e8f9"/><circle cx="152" cy="100" r="6" fill="#fff"/>',
+ 'apple': '<path d="M100 76 C88 64 58 64 56 98 C54 128 76 150 92 148 C96 147 98 145 100 145 C102 145 104 147 108 148 C124 150 146 128 144 98 C142 64 112 64 100 76 Z" fill="#fff"/><path d="M100 76 C100 62 104 54 112 48" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M107 62 C118 46 138 48 142 55 C131 66 116 68 107 62 Z" fill="#facc15"/><path d="M72 92 C74 82 80 78 86 78" stroke="#facc15" stroke-width="6" fill="none" stroke-linecap="round"/>',
+ 'tree': '<path d="M100 44 C126 44 142 62 140 84 C156 90 158 116 140 124 C132 136 112 136 104 130 H96 C88 136 68 136 60 124 C42 116 44 90 60 84 C58 62 74 44 100 44 Z" fill="#fff"/><path d="M100 112 V152" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M100 132 L84 120 M100 124 L116 112" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="84" cy="84" r="5" fill="#4ade80"/><circle cx="112" cy="76" r="5" fill="#4ade80"/><circle cx="120" cy="104" r="5" fill="#4ade80"/>',
+ 'laurel': _tl_laurel(),
+}
+
+
+def _tl_svg(key, c, shape, glyph, earned=True, size=None, ribbon=None):
+    c1, c2, c3, c4 = c if earned else ['#1e2530', '#3b4352', '#6b7280', '#cbd5e1']
+    d = TL_SHAPE[shape]; inner = 'translate(100 100) scale(.8) translate(-100 -100)'
+    ticks = ''
+    if shape == 'clock':
+        for i in range(12):
+            a = i*30
+            ticks += f'<line x1="{_tl_pt(78,a).split()[0]}" y1="{_tl_pt(78,a).split()[1]}" x2="{_tl_pt(70 if i%3 else 64,a).split()[0]}" y2="{_tl_pt(70 if i%3 else 64,a).split()[1]}" stroke="{c4}" stroke-width="{2 if i%3 else 4}" stroke-linecap="round" opacity=".85"/>'
+    sp = ''.join(f'<path d="M{x} {y-6} L{x+1.6} {y-1.6} L{x+6} {y} L{x+1.6} {y+1.6} L{x} {y+6} L{x-1.6} {y+1.6} L{x-6} {y} L{x-1.6} {y-1.6} Z" fill="{c4}" opacity="{.9-i*.15:.2f}"/>' for i,(x,y) in enumerate(((30,40),(168,52),(160,160),(42,158)))) if earned else ''
+    k = key
+    g = TL_GLYPH[glyph] if earned else f'<g opacity=".55">{TL_GLYPH[glyph]}</g>'
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
+<linearGradient id="r{k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c4}"/><stop offset=".35" stop-color="{c3}"/><stop offset=".55" stop-color="{c2}"/><stop offset=".75" stop-color="{c3}"/><stop offset="1" stop-color="{c4}"/></linearGradient>
+<radialGradient id="f{k}" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="{c3}"/><stop offset=".45" stop-color="{c2}"/><stop offset="1" stop-color="{c1}"/></radialGradient>
+<linearGradient id="g{k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="c{k}"><path d="{d}" transform="{inner}"/></clipPath>
+<filter id="w{k}" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".45"/><feDropShadow dx="0" dy="0" stdDeviation="{6 if earned else 0}" flood-color="{c3}" flood-opacity=".9"/></filter></defs>
+<path d="{d}" fill="url(#r{k})"/><path d="{d}" fill="none" stroke="{c1}" stroke-opacity=".55" stroke-width="2"/>
+<path d="{d}" transform="{inner}" fill="url(#f{k})" stroke="{c4}" stroke-opacity=".7" stroke-width="2"/>
+<g clip-path="url(#c{k})"><circle cx="100" cy="100" r="58" fill="none" stroke="{c4}" stroke-opacity=".28" stroke-width="1.5" stroke-dasharray="2 6"/><circle cx="100" cy="100" r="46" fill="{c1}" fill-opacity=".35"/><ellipse cx="100" cy="46" rx="90" ry="54" fill="url(#g{k})"/></g>
+{ticks}{sp}<g filter="url(#w{k})"><g transform="translate(100 100) scale(.6) translate(-100 -100)">{g}</g></g>{_tl_ribbon(ribbon, c) if ribbon else ''}</svg>'''
+
+
+def _tl_ribbon(text, c):
+    w = 30 + 8.2 * len(text)
+    x = 100 - w / 2
+    return (f'<path d="M{x - 12:.1f} 152 H{x + w + 12:.1f} L{x + w + 4:.1f} 165 L{x + w + 12:.1f} 178 H{x - 12:.1f} L{x - 4:.1f} 165 Z" fill="{c[1]}" stroke="{c[3]}" stroke-width="2.5"/>'
+            f'<text x="100" y="170.5" text-anchor="middle" font-family="Poppins,Segoe UI,Arial,sans-serif" font-weight="800" font-size="14" fill="#fff" letter-spacing="1">{text}</text>')
+
+
 TEACHER_LEGENDS = [   # key, name, quote, shape, symbol, colours (dark, mid, bright, light)
     ('unbreakable', 'Unbreakable',        'Never lets a learner down.',              'shield', 'anchor',  ['#0b1a33', '#1e40af', '#60a5fa', '#fde68a']),
     ('pillar',      'Pillar of Learning', 'A thousand lessons, one at a time.',      'oct',    'cap',     ['#052e2b', '#0f766e', '#34d399', '#fef3c7']),
@@ -2508,6 +3064,14 @@ TEACHER_LEGENDS = [   # key, name, quote, shape, symbol, colours (dark, mid, bri
 TEACHER_LEGEND_KEYS = [d[0] for d in TEACHER_LEGENDS]
 
 
+TEACHER_STARTER = ('educator', 'Eschool Educator', 'Where every great teacher begins.', 'circle', 'bookpen', ['#1f1606', '#7a5a14', '#d4a937', '#fbeec4'])   # gold
+
+
+def _teacher_number(conn, uid):
+    r = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'teacher' AND id <= ?", (uid,)).fetchone()
+    return (r[0] or 1) if r else 1
+
+
 def _teacher_dp_key(conn, uid):
     """A teacher's picture: their newest Legend, or the Eschool Educator starter until the first one."""
     try:
@@ -2518,9 +3082,241 @@ def _teacher_dp_key(conn, uid):
     return r[0] if r and r[0] in TEACHER_LEGEND_KEYS else 'educator'
 
 
+@app.route('/teacher-dp/<int:uid>.svg')
+def teacher_dp_image(uid):
+    """A teacher's profile picture: their newest Legend, or the numbered Eschool Educator emblem."""
+    conn = _links_db()
+    try:
+        key = _teacher_dp_key(conn, uid)
+        number = _teacher_number(conn, uid) if key == 'educator' else None
+    finally:
+        conn.close()
+    d = TEACHER_STARTER if key == 'educator' else next(x for x in TEACHER_LEGENDS if x[0] == key)
+    resp = Response(_tl_svg('dp', d[5], d[3], d[4], earned=True, ribbon=f'No. {number:,}' if number else None), mimetype='image/svg+xml')
+    resp.headers['Cache-Control'] = 'no-cache'          # the picture changes when a new Legend is earned
+    return resp
+
+
 def _teacher_legends_table(conn):
     conn.execute("""CREATE TABLE IF NOT EXISTS teacher_legends (
         teacher_id INTEGER NOT NULL, legend TEXT NOT NULL, earned_at TEXT NOT NULL, PRIMARY KEY (teacher_id, legend))""")
+
+
+def _legend_metrics(conn, ids):
+    """What the Legends need beyond the cards: lessons and lesson ratings per subject, and the
+    number of different months with a lesson held."""
+    ids = list(ids)
+    out = {i: {'subjects': {}, 'months': 0} for i in ids}
+    if not ids:
+        return out
+    marks = ','.join('?' * len(ids))
+    try:
+        for r in conn.execute(f"""SELECT t.teacher_id, t.subject, SUM(CASE WHEN s.status = 'completed' THEN 1 ELSE 0 END),
+                                         SUM(COALESCE(s.parent_rating, 0)), COUNT(s.parent_rating)
+                                  FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                  WHERE t.teacher_id IN ({marks}) GROUP BY t.teacher_id, t.subject""", ids).fetchall():
+            if r[2]:
+                out[r[0]]['subjects'][r[1] or 'Other'] = {'lessons': r[2], 'avg': round(r[3] / r[4], 2) if r[4] else None}
+        for r in conn.execute(f"""SELECT t.teacher_id, COUNT(DISTINCT substr(s.starts_at, 1, 7)) FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                  WHERE t.teacher_id IN ({marks}) AND s.status = 'completed' GROUP BY t.teacher_id""", ids).fetchall():
+            out[r[0]]['months'] = r[1] or 0
+    except sqlite3.Error:
+        pass
+    return out
+
+
+def _teacher_legends(card, ex, lx, rank, badges, earned_dates):
+    """Each Legend: its requirements (have / need), how far along the teacher is, and whether it is earned."""
+    days = max(0, (_utc_now() - (_parse_any(card.get('joined_at')) or _utc_now())).days)
+    held, booked = card.get('sessions_done', 0), card.get('lessons_booked', 0)
+    held_pct = round(held / booked * 100) if booked else 0
+    n_rt, avg = card.get('rating_count', 0), card.get('rating_avg') or 0
+    subs = lx['subjects']
+    good_subs = sum(1 for v in subs.values() if (v['avg'] or 0) >= 4.5)
+    diamonds = sum(1 for b in badges if b['tier'] >= 5)
+    years = lambda d, n: (round(d / 365, 1), n, 'years')
+    req = {
+        'unbreakable': [('Hold 300 booked lessons', held, 300), ('Keep 98% of booked lessons held', held_pct, 98), ('Teach 40 different learners', card.get('students', 0), 40)],
+        'pillar':      [('Teach 1,000 lessons', held, 1000), ('Teach 100 different learners', card.get('students', 0), 100), ('Be on Eschool for 2 years',) + years(days, 2)[:2]],
+        'luminary':    [('Be #1 in the teacher Rankings', 1 if rank == 1 else 0, 1), ('Reach an Eschool score of 9.0', card.get('score') or 0, 9.0), ('Get 150 ratings', n_rt, 150)],
+        'polymath':    [('Teach 5 different subjects', len(subs), 5), ('Average 4.5 stars in 5 subjects', good_subs, 5), ('Teach 300 lessons', held, 300)],
+        'apple':       [('Get 250 ratings', n_rt, 250), ('Average 4.9 stars', round(avg, 1), 4.9), ('Get 100 written reviews', card.get('review_count', 0), 100), ('50 families hire you again', ex.get('loyal', 0), 50)],
+        'evergreen':   [('Be on Eschool for 3 years',) + years(days, 3)[:2], ('Teach in 30 different months', lx['months'], 30), ('Teach 500 lessons', held, 500)],
+    }
+    out = []
+    for key, name, quote, shape, glyph, col in TEACHER_LEGENDS:
+        if key == 'halloffame':
+            others = sum(1 for o in out if o['earned'])
+            rows = [('Earn the other 6 teacher Legends', others, 6), (f'Earn all {len(TEACHER_BADGES)} badges at Diamond', diamonds, len(TEACHER_BADGES))]
+        else:
+            rows = req[key]
+        reqs = [{'label': l, 'have': h, 'need': n, 'done': h >= n, 'percent': max(0, min(100, round(h / n * 100))) if n else 100} for l, h, n in rows]
+        met = all(r['done'] for r in reqs)
+        when = earned_dates.get(key)
+        out.append({'key': key, 'name': name, 'quote': quote, 'shape': shape, 'color': col[2],
+                    'requirements': reqs, 'percent': round(sum(r['percent'] for r in reqs) / len(reqs)),
+                    'earned': bool(when) or met, 'earned_at': when, 'new_now': met and not when})
+    return out
+
+
+def _save_teacher_legends(conn, tid, legends):
+    """Keeps newly earned Legends for good and tells the teacher."""
+    now = _iso(_utc_now())
+    for lg in legends:
+        if lg.pop('new_now', False):
+            conn.execute('INSERT OR IGNORE INTO teacher_legends (teacher_id, legend, earned_at) VALUES (?, ?, ?)', (tid, lg['key'], now))
+            lg['earned_at'] = now
+            create_notification(conn, tid, f"Teacher Legend: {lg['name']}",
+                                f"You earned the {lg['name']} Legend, one of the rarest honours on Eschool. See it on your Rankings page.",
+                                icon='fa-crown', color='#d97706', category='achievements')
+
+
+@app.route('/teacher-legend/<key>.svg')
+def teacher_legend_image(key):
+    """The drawing of one teacher Legend. ?locked=1 draws it grey (not earned yet)."""
+    d = next((x for x in TEACHER_LEGENDS if x[0] == key), None)
+    if not d:
+        abort(404)
+    locked = request.args.get('locked') == '1'
+    resp = Response(_tl_svg(key, d[5], d[3], d[4], earned=not locked), mimetype='image/svg+xml')
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    return resp
+
+
+@app.route('/api/teacher/rankings')
+def api_teacher_rankings():
+    """Every teacher ranked by the Eschool score, with level and badges. ?subject=Mathematics"""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    subject = str(request.args.get('subject') or '').strip()
+    conn = _links_db()
+    try:
+        _teacher_badges_table(conn)
+        cards = _teacher_cards(conn)
+        ids = [c['id'] for c in cards]
+        ex = _teacher_extra_metrics(conn, ids)
+        kept = {}
+        for r in conn.execute('SELECT teacher_id, badge, MAX(tier) FROM teacher_badges GROUP BY teacher_id, badge').fetchall():
+            kept.setdefault(r[0], {})[r[1]] = r[2]
+        rows, now = [], _iso(_utc_now())
+        for c in cards:
+            badges = _teacher_badges(c, ex[c['id']], kept.get(c['id']))
+            # save newly earned tiers so they are kept, and tell the teacher
+            for b in badges:
+                had = kept.get(c['id'], {}).get(b['key'], 0)
+                for t in range(had + 1, b['tier'] + 1):
+                    conn.execute('INSERT OR IGNORE INTO teacher_badges (teacher_id, badge, tier, earned_at) VALUES (?, ?, ?, ?)', (c['id'], b['key'], t, now))
+                if b['tier'] > had:
+                    create_notification(conn, c['id'], f"New badge: {b['name']} {b['tier_label']}",
+                                        f"You earned the {b['tier_label']} {b['name']} badge. See it on your Rankings page.",
+                                        icon='fa-medal', color='#d97706', category='achievements')
+            level = _teacher_level(badges, c.get('score'))
+            rows.append({'id': c['id'], 'name': c['name'], 'initials': c['initials'], 'avatar_url': c['avatar_url'],
+                         'headline': c['headline'], 'subjects': c['subjects'], 'score': c.get('score') or 0,
+                         'score_parts': c.get('score_parts'), 'score_reasons': c.get('score_reasons'),
+                         'learners': c.get('students', 0), 'lessons': c.get('sessions_done', 0),
+                         'reviews': c.get('rating_count', 0), 'parent_reviews': ex[c['id']]['parent_reviews'],
+                         'parent_avg': round(ex[c['id']]['parent_avg'], 1) if ex[c['id']]['parent_avg'] else None,
+                         'live_held': ex[c['id']]['live_held'], 'attendance': c.get('attendance_rate'),
+                         'years': c.get('experience_years', 0), 'time_on': c.get('experience_label'),
+                         'level': level, 'badges': badges,
+                         'badge_count': sum(1 for b in badges if b['tier']), 'is_me': c['id'] == me})
+        earned_dates = {(r[0], r[1]): r[2] for r in conn.execute(
+            'SELECT badge, tier, earned_at FROM teacher_badges WHERE teacher_id = ?', (me,)).fetchall()}
+        conn.commit()
+    finally:
+        conn.close()
+    # rank: Eschool score, then lessons taught, then reviews, then time on Eschool
+    rows.sort(key=lambda r: (-r['score'], -r['lessons'], -r['reviews'], -r['years'], r['name']))
+    for i, r in enumerate(rows, 1):
+        r['rank'] = i
+    # Teacher Legends (the rarest honours), worked out for everyone so "held by" counts are right
+    conn = _links_db()
+    try:
+        _teacher_legends_table(conn)
+        lx = _legend_metrics(conn, [r['id'] for r in rows])
+        got = {}
+        for x in conn.execute('SELECT teacher_id, legend, earned_at FROM teacher_legends').fetchall():
+            got.setdefault(x[0], {})[x[1]] = _an_iso(x[2])
+        cards_by = {c['id']: c for c in cards}
+        for r in rows:
+            r['legends'] = _teacher_legends(cards_by[r['id']], ex[r['id']], lx[r['id']], r['rank'], r['badges'], got.get(r['id'], {}))
+            _save_teacher_legends(conn, r['id'], r['legends'])
+            r['legend_count'] = sum(1 for g in r['legends'] if g['earned'])
+        conn.commit()
+    finally:
+        conn.close()
+    holders = {k: sum(1 for r in rows for g in r['legends'] if g['key'] == k and g['earned']) for k in TEACHER_LEGEND_KEYS}
+    subjects = sorted({s for r in rows for s in r['subjects']})
+    shown = [r for r in rows if not subject or subject in r['subjects']]
+    mine = next((r for r in rows if r['is_me']), None)
+    if mine:
+        for b in mine['badges']:
+            b['earned_at'] = earned_dates.get((b['key'], b['tier']))
+        mine['subject_rank'] = next((i for i, r in enumerate(shown, 1) if r['is_me']), None)
+        mine['top_percent'] = max(1, round(mine['rank'] / len(rows) * 100)) if rows else None
+    if mine:
+        for g in mine['legends']:
+            g['holders'] = holders.get(g['key'], 0)
+    return jsonify({'success': True, 'total': len(rows), 'subjects': subjects, 'subject': subject,
+                    'teachers': [{k: v for k, v in r.items() if k not in ('badges', 'legends')} | {'top_badges': sorted(
+                        [{'key': b['key'], 'name': b['name'], 'icon': b['icon'], 'tier': b['tier'], 'label': b['tier_label'], 'color': b['tier_color']}
+                         for b in r['badges'] if b['tier']], key=lambda b: -b['tier'])[:4]} for r in shown[:100]],
+                    'me': mine, 'tiers': TEACHER_TIERS,
+                    'levels': [{'name': n, 'points': p, 'score': sc} for n, p, sc in TEACHER_LEVELS],
+                    'badge_defs': [{'key': k, 'name': n, 'icon': i, 'what': w, 'unit': u, 'ladder': need, 'extra': ex_}
+                                   for k, n, i, w, u, need, ex_ in TEACHER_BADGES]})
+
+
+@app.route('/api/users/<int:user_id>/teacher-badges')
+def api_teacher_badges_one(user_id):
+    """One teacher's badges and level, for their profile page (anyone signed in can see them)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    conn = _links_db()
+    try:
+        _teacher_badges_table(conn)
+        cards = _teacher_cards(conn, [user_id])
+        card = next((c for c in cards if c['id'] == user_id), None)
+        if not card:
+            return jsonify({'success': False, 'message': 'Teacher not found.'}), 404
+        ex = _teacher_extra_metrics(conn, [user_id])[user_id]
+        kept = {r[0]: r[1] for r in conn.execute('SELECT badge, MAX(tier) FROM teacher_badges WHERE teacher_id = ? GROUP BY badge', (user_id,)).fetchall()}
+        badges = _teacher_badges(card, ex, kept)
+        dates = {(r[0], r[1]): r[2] for r in conn.execute('SELECT badge, tier, earned_at FROM teacher_badges WHERE teacher_id = ?', (user_id,)).fetchall()}
+        own = user_id == session['user_id']
+        for b in badges:
+            b['earned_at'] = _an_iso(dates.get((b['key'], b['tier']))) if b['tier'] else None
+            if not own and b.get('next'):
+                b['next'] = {k: v for k, v in b['next'].items() if k != 'missing'}   # what's missing is only for the teacher
+        level = _teacher_level(badges, card.get('score'))
+        # place among all teachers, the same order as the Rankings page
+        allc = _teacher_cards(conn)
+        allc.sort(key=lambda c: (-(c.get('score') or 0), -c.get('sessions_done', 0), -c.get('rating_count', 0), -c.get('experience_years', 0), c['name']))
+        rank = next((i for i, c in enumerate(allc, 1) if c['id'] == user_id), None)
+        subj_rank = {}
+        for sub in card.get('subjects') or []:
+            same = [c for c in allc if sub in (c.get('subjects') or [])]
+            subj_rank[sub] = {'rank': next((i for i, c in enumerate(same, 1) if c['id'] == user_id), None), 'of': len(same)}
+        _teacher_legends_table(conn)
+        got = {x[0]: _an_iso(x[1]) for x in conn.execute('SELECT legend, earned_at FROM teacher_legends WHERE teacher_id = ?', (user_id,)).fetchall()}
+        legends = _teacher_legends(card, ex, _legend_metrics(conn, [user_id])[user_id], rank, badges, got)
+        _save_teacher_legends(conn, user_id, legends)
+        conn.commit()
+        if not own:
+            for g in legends:
+                g['requirements'] = [{k: v for k, v in r.items() if k in ('label', 'need', 'done', 'percent')} for r in g['requirements']]
+        dp_key = _teacher_dp_key(conn, user_id)
+        dp = {'key': dp_key, 'name': TEACHER_STARTER[1] if dp_key == 'educator' else next(x[1] for x in TEACHER_LEGENDS if x[0] == dp_key),
+              'number': _teacher_number(conn, user_id)}
+        return jsonify({'success': True, 'own': own, 'badges': badges, 'level': level, 'score': card.get('score') or 0, 'legends': legends, 'dp': dp,
+                        'earned': sum(1 for b in badges if b['tier']), 'tiers': TEACHER_TIERS,
+                        'rank': rank, 'of': len(allc), 'top_percent': max(1, round(rank / len(allc) * 100)) if rank and allc else None,
+                        'subjects': subj_rank,
+                        'lessons': card.get('sessions_done', 0), 'learners': card.get('students', 0), 'reviews': card.get('rating_count', 0)})
+    finally:
+        conn.close()
 
 
 SCORE_FULL_YEARS, SCORE_FULL_LESSONS = 3, 50
@@ -3154,6 +3950,58 @@ def tutoring_session_feedback(sid):
         conn.close()
 
 
+@app.route('/api/tutor-profile', methods=['GET', 'POST'])
+def tutor_profile_api():
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        if request.method == 'GET':
+            r = conn.execute('SELECT * FROM tutor_profiles WHERE teacher_id = ?', (session['user_id'],)).fetchone()
+            return jsonify({'profile': dict(r) if r else None, 'subjects': TUTOR_SUBJECTS})
+        d = request.get_json(silent=True) or {}
+        if str(d.get('rate') if d.get('rate') is not None else '').strip() and _parse_amount(d.get('rate'), LESSON_PRICE_MIN, LESSON_PRICE_MAX) is None:
+            return jsonify({'success': False, 'message': f'The lesson price must be from {_money(LESSON_PRICE_MIN)} to {_money(LESSON_PRICE_MAX)}, or left empty.'}), 400
+        def num(k, lo, hi):
+            try:
+                v = int(d.get(k))
+                return v if lo <= v <= hi else None
+            except (TypeError, ValueError):
+                return None
+        conn.execute('''INSERT INTO tutor_profiles (teacher_id, headline, bio, subjects, levels, rate, session_minutes, mode,
+                        location, experience_years, qualifications, availability, accepting, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(teacher_id) DO UPDATE SET headline = excluded.headline, bio = excluded.bio,
+                        subjects = excluded.subjects, levels = excluded.levels, rate = excluded.rate,
+                        session_minutes = excluded.session_minutes, mode = excluded.mode, location = excluded.location,
+                        experience_years = excluded.experience_years, qualifications = excluded.qualifications,
+                        availability = excluded.availability, accepting = excluded.accepting, updated_at = excluded.updated_at''',
+                     (session['user_id'], str(d.get('headline') or '')[:120], str(d.get('bio') or '')[:1500],
+                      json.dumps(_clean_list(d.get('subjects'))), json.dumps(_clean_list(d.get('levels'))),
+                      _parse_amount(d.get('rate'), LESSON_PRICE_MIN, LESSON_PRICE_MAX), 60,          # lessons are 60 minutes
+                      'online', str(d.get('location') or '')[:80],   # lessons only happen on Eschool
+                      None, json.dumps(_clean_list(d.get('qualifications'), 10, 120)),
+                      str(d.get('availability') or '')[:200], 0 if d.get('accepting') is False else 1, _iso(_utc_now())))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/tutoring/teacher')
+def tutoring_for_teacher():
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        rows = conn.execute(TUTORING_SELECT + ' WHERE t.teacher_id = ? ORDER BY t.id DESC', (session['user_id'],)).fetchall()
+        return jsonify({'engagements': [_tutoring_json(conn, r) for r in rows]})
+    finally:
+        conn.close()
+
+
 @app.route('/api/tutoring/<int:tid>/respond', methods=['POST'])
 def tutoring_respond(tid):
     """Teacher: {"action": "accept" | "decline", "rate": 800, "session_minutes": 60, "note": "..."}"""
@@ -3236,6 +4084,52 @@ def tutoring_add_session(tid):
                                 + (f" Topic: {topic}." if topic else ''), icon='fa-calendar-check', color='#06b6d4', category='tutoring')
         conn.commit()
         return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/tutoring/sessions/<int:sid>', methods=['PATCH'])
+def tutoring_update_session(sid):
+    """Teacher records a session: {"status": "completed"|"missed"|"cancelled", "child_attended": true, "teacher_notes": "...", "homework": "..."}"""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    d = request.get_json(silent=True) or {}
+    status = d.get('status')
+    if status not in ('completed', 'missed', 'cancelled', 'scheduled', None):
+        return jsonify({'success': False, 'message': 'status must be completed, missed, cancelled or scheduled'}), 400
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        s = conn.execute('''SELECT s.id, s.status, s.starts_at, t.parent_id, t.student_id, t.subject FROM tutoring_sessions s
+                            JOIN tutoring t ON t.id = s.tutoring_id WHERE s.id = ? AND t.teacher_id = ?''',
+                         (sid, session['user_id'])).fetchone()
+        if not s:
+            return jsonify({'success': False, 'message': 'Session not found'}), 404
+        now = _iso(_utc_now())
+        # notes and homework can always be written; only what was sent changes
+        if 'teacher_notes' in d:
+            conn.execute('UPDATE tutoring_sessions SET teacher_notes = ?, updated_at = ? WHERE id = ?',
+                         (str(d.get('teacher_notes') or '').strip()[:1000] or None, now, sid))
+        if 'homework' in d:
+            conn.execute('UPDATE tutoring_sessions SET homework = ?, updated_at = ? WHERE id = ?',
+                         (str(d.get('homework') or '').strip()[:500] or None, now, sid))
+        message = 'Saved.'
+        if status == 'cancelled' and s['status'] == 'scheduled':
+            start = _parse_any(s['starts_at'])
+            if start and start <= _utc_now():
+                conn.commit()
+                return jsonify({'success': False, 'message': 'A lesson that has started can no longer be cancelled.'}), 409
+            conn.execute("UPDATE tutoring_sessions SET status = 'cancelled', outcome = 'cancelled', updated_at = ? WHERE id = ?", (now, sid))
+            for uid in dict.fromkeys((s['parent_id'], s['student_id'])):
+                create_notification(conn, uid, 'Lesson cancelled', f"A {s['subject']} lesson was cancelled by the teacher. It goes back to your lessons to book.",
+                                    icon='fa-calendar-xmark', color='orange', category='tutoring')
+            message = 'Lesson cancelled. It goes back to the parent to book again.'
+        elif status in ('completed', 'missed'):
+            # whether a lesson took place is proved by the Eschool call, not typed in
+            message = ('Notes saved. Eschool marks the lesson as taught by itself once the lesson call is over '
+                       '(you and the learner on an Eschool call for most of the lesson).')
+        conn.commit()
+        return jsonify({'success': True, 'message': message})
     finally:
         conn.close()
 
@@ -4611,6 +5505,23 @@ def _rebuild_progress_summary(conn, sid, sync_courses=None, streaks=None):
                  "ON CONFLICT(student_id) DO UPDATE SET " + ', '.join(f'{c} = excluded.{c}' for c in cols),
                  [sid] + [values[c] for c in cols])
     return True
+
+
+def _refresh_learner_progress(conn, sid):
+    """Rebuilds one learner's summary if it is missing or older than their latest recorded work."""
+    _progress_summary_table(conn)
+    _ep_table(conn)
+    r = conn.execute('''SELECT (SELECT updated_at FROM student_progress_summary WHERE student_id = ?) AS upd,
+                               (SELECT MAX(created_at) FROM ep_events WHERE user_id = ?) AS last_ep''', (sid, sid)).fetchone()
+    if not r or not r['last_ep']:
+        return False
+    upd = _parse_any(r['upd']) if r['upd'] else None
+    last = _parse_any(r['last_ep'])
+    if upd is None or (last and last > upd):
+        if _rebuild_progress_summary(conn, sid):
+            conn.commit()
+            return True
+    return False
 
 
 def _refresh_children_progress(conn, parent_id):
@@ -8896,10 +9807,227 @@ def upload_profile_photo():
     return jsonify({'success': True, 'avatar_url': avatar_url})
 
 
+def _count_pages(path, ext):
+    """Pages in a PDF, Word or PowerPoint file; 0 when it can't be told."""
+    try:
+        if ext == 'pdf':
+            try:
+                from pypdf import PdfReader
+                return len(PdfReader(path).pages)
+            except Exception:
+                pass
+            if os.path.getsize(path) > 80 * 1024 * 1024:
+                return 0
+            with open(path, 'rb') as fh:
+                data = fh.read()
+            counts = [int(m) for m in re.findall(rb'/Type\s*/Pages\b[^>]*?/Count\s+(\d+)', data)]
+            return max(counts) if counts else len(re.findall(rb'/Type\s*/Page\b(?!s)', data))
+        if ext in ('docx', 'pptx'):
+            import zipfile
+            with zipfile.ZipFile(path) as z:
+                if ext == 'pptx':
+                    return len([n for n in z.namelist() if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)])
+                app_xml = z.read('docProps/app.xml').decode('utf-8', 'ignore')
+                m = re.search(r'<Pages>(\d+)</Pages>', app_xml)
+                return int(m.group(1)) if m else 0
+    except Exception:
+        return 0
+    return 0
+
+
+@app.route('/api/resources/notify-followers', methods=['POST'])
+def notify_followers_of_resources():
+    """After a teacher's upload batch: one notification to each learner who
+    follows them, naming the new public resources."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Not authenticated'}), 401
+    if session.get('role') == 'admin':     # Eschool posts reach every learner, not followers
+        return admin_resources_announce()
+    me = session['user_id']
+    ids = [int(i) for i in (request.get_json(silent=True) or {}).get('ids', []) if str(i).isdigit()][:50]
+    if not ids:
+        return jsonify({'success': False, 'message': 'Nothing to share.'}), 400
+    conn = sqlite3.connect('users.db')
+    try:
+        q = ','.join('?' * len(ids))
+        titles = [r[0] for r in conn.execute(
+            f"SELECT title FROM resources WHERE user_id = ? AND privacy = 'public' AND id IN ({q}) ORDER BY id",
+            [me] + ids).fetchall()]
+        if not titles:
+            return jsonify({'success': False, 'message': 'Only your public uploads can be shared.'}), 400
+        name = f"{session.get('firstname', '')} {session.get('lastname', '')}".strip() or 'Your teacher'
+        what = f"“{titles[0]}”" + (f" and {len(titles) - 1} more" if len(titles) > 1 else '')
+        followers = [r[0] for r in conn.execute(
+            "SELECT f.follower_id FROM follows f JOIN users u ON u.id = f.follower_id "
+            "WHERE f.following_id = ? AND COALESCE(u.role, 'student') = 'student'", (me,)).fetchall()]
+        for uid in followers:
+            create_notification(conn, uid, 'New from ' + name,
+                                f"{name} shared {what}. Find it in Resources.",
+                                icon='fa-folder-open', color='blue', category='announcements')
+        conn.commit()
+        return jsonify({'success': True, 'notified': len(followers)})
+    finally:
+        conn.close()
+
+
 def _is_eschool_uploader(cursor, user_id):
     """True if a resource was added by Eschool (an admin account)."""
     r = cursor.execute('SELECT role FROM users WHERE id = ?', (user_id,)).fetchone()
     return bool(r) and r[0] == 'admin'
+
+
+@app.route('/api/upload', methods=['POST'])
+def upload_file():
+    """Handle single file upload. Only Eschool (admins) adds resources."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Not authenticated'}), 401
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Learning resources are added by Eschool only.'}), 403
+    _c = sqlite3.connect('users.db')
+    try:
+        off = _feature_off(_c, session['user_id'], 'uploads')   # parental controls
+    finally:
+        _c.close()
+    if off:
+        return jsonify({'success': False, 'message': off}), 403
+    
+    try:
+        if 'file' not in request.files:
+            return jsonify({'success': False, 'message': 'No file part'}), 400
+        
+        file = request.files['file']
+        
+        if file.filename == '':
+            return jsonify({'success': False, 'message': 'No selected file'}), 400
+        
+        if not allowed_file(file.filename):
+            return jsonify({'success': False, 'message': 'File type not allowed'}), 400
+        
+        # checked here as well as on the page, so the library never holds
+        # a subject, grade or privacy value the filters can't find
+        title = (request.form.get('title') or '').strip()[:150] or os.path.splitext(file.filename)[0][:150]
+        description = (request.form.get('description') or '').strip()[:2000]
+        category = request.form.get('category', 'general')
+        if category not in RESOURCE_CATEGORIES_EDITABLE:
+            category = 'general'
+        difficulty = request.form.get('difficulty', '')
+        if not re.fullmatch(r'grade-(?:[1-9]|1[01])', difficulty or ''):
+            difficulty = 'grade-' + str(max(1, min(11, int(re.sub(r'\D', '', difficulty) or 0)))) if re.search(r'\d', difficulty or '') else 'beginner'
+        privacy = 'private' if request.form.get('privacy') == 'private' else 'public'
+        
+        user_id = session['user_id']
+        firstname = session['firstname']
+        lastname = session['lastname']
+        
+        user_dir = os.path.join(UPLOAD_FOLDER, str(user_id))
+        os.makedirs(user_dir, exist_ok=True)
+        
+        original_filename = secure_filename(file.filename)
+        file_extension = original_filename.split('.')[-1].lower() if '.' in original_filename else ''
+        unique_filename = f"{uuid.uuid4().hex}_{original_filename}"
+        file_path = os.path.join(user_dir, unique_filename)
+        
+        file.save(file_path)
+        
+        file_size = os.path.getsize(file_path)
+        file_category = get_file_category(original_filename)
+        resource_type = {'video': 'video', 'image': 'image', 'audio': 'audio'}.get(file_category, 'document')
+
+        # ---- Thumbnail resolution ----
+        # Priority order:
+        #   1. An explicit "thumbnail" image sent alongside the upload
+        #      (e.g. a poster frame picked for a video, or a cover image
+        #      for a document) — upload.html sends this as a second file
+        #      field named "thumbnail".
+        #   2. If the uploaded file is itself an image, use the file's
+        #      own served URL — no reason to show a stock photo instead
+        #      of the actual picture that was uploaded.
+        #   3. Otherwise, fall back to the generic category/course stock
+        #      thumbnail exactly as before.
+        thumbnail_url = None
+
+        thumb_file = request.files.get('thumbnail')
+        if thumb_file and thumb_file.filename:
+            thumb_ext = thumb_file.filename.rsplit('.', 1)[-1].lower() if '.' in thumb_file.filename else ''
+            if thumb_ext in THUMBNAIL_EXTENSIONS:
+                thumb_original = secure_filename(thumb_file.filename)
+                thumb_filename = f"{uuid.uuid4().hex}_thumb_{thumb_original}"
+                thumb_path = os.path.join(user_dir, thumb_filename)
+                thumb_file.save(thumb_path)
+                thumbnail_url = url_for('serve_file', user_id=str(user_id), filename=thumb_filename)
+            # An invalid thumbnail extension is silently ignored rather than
+            # failing the whole upload — it just falls through to the next
+            # thumbnail option below.
+
+        if not thumbnail_url and file_category == 'image':
+            thumbnail_url = url_for('serve_file', user_id=str(user_id), filename=unique_filename)
+
+        if not thumbnail_url:
+            thumbnail_url = get_thumbnail_url(file_category, category)
+
+        # real length / page count (the page measures videos and audio in the
+        # browser and sends the seconds; pages are counted from the file)
+        duration = None
+        try:
+            secs = int(float(request.form.get('duration') or 0))
+        except (TypeError, ValueError):
+            secs = 0
+        if file_category in ('video', 'audio') and 0 < secs < 24 * 3600:
+            h, rem = divmod(secs, 3600)
+            duration = (f"{h}:{rem // 60:02d}:{rem % 60:02d}" if h else f"{rem // 60}:{rem % 60:02d}")
+        pages = _count_pages(file_path, file_extension)
+        
+        conn = sqlite3.connect('users.db')
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT INTO resources 
+            (user_id, title, description, category, resource_type, file_name, file_path, 
+             file_size, file_category, file_extension, privacy, difficulty, thumbnail_url,
+             duration, pages)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            user_id, title, description, category, resource_type, unique_filename,
+            file_path, file_size, file_category, file_extension, privacy, difficulty,
+            thumbnail_url, duration, pages
+        ))
+        
+        resource_id = cursor.lastrowid
+        conn.commit()
+        
+        cursor.execute('''
+            SELECT r.*, u.firstname, u.lastname, u.avatar_filename
+            FROM resources r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.id = ?
+        ''', (resource_id,))
+        
+        resource_row = cursor.fetchone()
+
+        uploader_followers_count = 0
+        if resource_row:
+            uploader_followers_count, _ = get_follow_counts_for_user(cursor, resource_row[1])
+
+        conn.close()
+        
+        if resource_row:
+            resource = serialize_resource(
+                resource_row,
+                liked_by_current_user=False,
+                uploader_followers_count=uploader_followers_count
+            )
+
+            return jsonify({
+                'success': True,
+                'message': 'File uploaded successfully',
+                'resource': resource
+            })
+        else:
+            return jsonify({'success': False, 'message': 'Failed to save resource to database'}), 500
+            
+    except Exception as e:
+        print(f"Upload error: {str(e)}")
+        return jsonify({'success': False, 'message': str(e)}), 500
 
 
 def _resource_saves_table(conn):
@@ -8940,6 +10068,10 @@ RESOURCE_SUBJECTS = {
     'languages': ('languages', 'language', 'english', 'kiswahili', 'swahili'),
     'general': ('general',),
 }
+
+
+RESOURCE_SUBJECT_LABELS = {'mathematics': 'Mathematics', 'science': 'Science', 'programming': 'Physics', 'business': 'Business',
+                           'arts': 'Chemistry', 'languages': 'Languages', 'general': 'General'}
 
 
 def _resource_subject_matches(text):
@@ -10117,6 +11249,22 @@ def _live_guard(conn, cid, teacher=False, member=False):
     return lc, None
 
 
+@app.route('/teacher-live/studio/<int:cid>')
+def live_studio_page(cid):
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    conn = _live_db()
+    try:
+        lc = _live_class(conn, cid)
+    finally:
+        conn.close()
+    if not lc:
+        abort(404)
+    if lc['teacher_id'] != session['user_id']:
+        return redirect(f'/live/watch/{cid}')
+    return render_template('Teacher/live-studio.html', class_id=cid, firstname=session.get('firstname', ''))
+
+
 @app.route('/live/watch/<int:cid>')
 def live_watch_page(cid):
     if 'user_id' not in session:
@@ -10531,6 +11679,29 @@ def live_class_reminder(live_id):
         conn.close()
 
 
+@app.route('/api/live-classes/<int:live_id>', methods=['DELETE'])
+def delete_live_class(live_id):
+    """A teacher deletes their own live class (admins can delete any)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    conn = sqlite3.connect('users.db', timeout=10)
+    try:
+        cursor = conn.cursor()
+        cursor.execute('SELECT teacher_id FROM live_classes WHERE id = ?', (live_id,))
+        row = cursor.fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'Live class not found'}), 404
+        if row[0] != session['user_id'] and session.get('role') != 'admin':
+            return jsonify({'success': False, 'message': 'You can only delete your own live classes'}), 403
+
+        cursor.execute('DELETE FROM live_classes WHERE id = ?', (live_id,))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
 @app.route('/resources')
 def resources_page_alias():
     return redirect('/resourses')
@@ -10546,6 +11717,507 @@ def resourses():
                          firstname=session['firstname'],
                          lastname=session['lastname'],
                          user_id=session['user_id'])
+
+
+RESOURCE_CATEGORIES_EDITABLE = ('mathematics', 'science', 'programming', 'business', 'arts', 'languages', 'general')
+
+
+@app.route('/api/resources/<int:resource_id>', methods=['PATCH'])
+def update_resource(resource_id):
+    """The uploader edits their resource: {"title", "description", "category", "difficulty": "grade-10", "privacy": "public"|"private"}."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    d = request.get_json(silent=True) or {}
+    conn = sqlite3.connect('users.db')
+    try:
+        row = conn.execute('SELECT user_id FROM resources WHERE id = ?', (resource_id,)).fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'Resource not found'}), 404
+        if int(row[0]) != int(session['user_id']) and session.get('role') != 'admin':   # any Eschool admin can manage resources
+            return jsonify({'success': False, 'message': 'You can only edit your own resources.'}), 403
+        sets, vals, errors = [], [], {}
+        if 'title' in d:
+            t = ' '.join(str(d.get('title') or '').split())
+            if not t:
+                errors['title'] = 'Give the resource a title.'
+            elif len(t) > 150:
+                errors['title'] = 'Keep the title under 150 characters.'
+            sets.append('title = ?'); vals.append(t)
+        if 'description' in d:
+            desc = str(d.get('description') or '').strip()
+            if len(desc) > 2000:
+                errors['description'] = 'Keep the description under 2000 characters.'
+            sets.append('description = ?'); vals.append(desc)
+        if 'category' in d:
+            if d.get('category') not in RESOURCE_CATEGORIES_EDITABLE:
+                errors['category'] = 'Pick a subject from the list.'
+            sets.append('category = ?'); vals.append(d.get('category'))
+        if 'difficulty' in d:
+            g = str(d.get('difficulty') or '')
+            if not re.match(r'^grade-(?:[1-9]|1[01])$', g):
+                errors['difficulty'] = 'Pick a grade from the list.'
+            sets.append('difficulty = ?'); vals.append(g)
+        if 'privacy' in d:
+            if d.get('privacy') not in ('public', 'private'):
+                errors['privacy'] = 'Choose public or private.'
+            sets.append('privacy = ?'); vals.append(d.get('privacy'))
+        if errors:
+            return jsonify({'success': False, 'message': next(iter(errors.values())), 'errors': errors}), 400
+        notified = None
+        if sets:
+            conn.execute(f"UPDATE resources SET {', '.join(sets)} WHERE id = ?", vals + [resource_id])
+            if session.get('role') == 'admin':
+                t = conn.execute('SELECT title FROM resources WHERE id = ?', (resource_id,)).fetchone()
+                admin_log(conn, 'resource_edit', 'resource', resource_id, f"“{t[0] if t else resource_id}”: " + ', '.join(k for k in d if k != 'announce'))
+                if d.get('privacy') == 'public':
+                    notified = _announce_resources(conn, [resource_id], notify=d.get('announce', True) is not False)
+            conn.commit()
+        return jsonify({'success': True, 'message': 'Saved.', 'notified': notified})
+    finally:
+        conn.close()
+
+
+@app.route('/api/resources/<int:resource_id>', methods=['DELETE'])
+def delete_resource(resource_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    conn = sqlite3.connect('users.db')
+    try:
+        row = conn.execute('SELECT user_id, title FROM resources WHERE id = ?', (resource_id,)).fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'Resource not found'}), 404
+        if int(row[0]) != int(session['user_id']) and session.get('role') != 'admin':
+            return jsonify({'success': False, 'message': 'You are not allowed to delete this resource'}), 403
+        _delete_resource_row(conn, resource_id)
+        if session.get('role') == 'admin':
+            admin_log(conn, 'resource_delete', 'resource', resource_id, row[1])
+        conn.commit()
+        return jsonify({'success': True, 'message': 'Resource deleted successfully'})
+    except Exception as e:
+        print(f"Delete error: {e}")
+        return jsonify({'success': False, 'message': 'Server error while deleting'}), 500
+    finally:
+        conn.close()
+
+
+_RES_ADMIN_READY = False
+
+
+def _res_admin_tables(conn):
+    global _RES_ADMIN_READY
+    if _RES_ADMIN_READY:
+        return
+    conn.execute("""CREATE TABLE IF NOT EXISTS resource_downloads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        resource_id INTEGER NOT NULL,
+        user_id INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_res_dl ON resource_downloads (resource_id, created_at)')
+    conn.execute("""CREATE TABLE IF NOT EXISTS resource_saves (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, resource_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+        saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE (resource_id, user_id))""")
+    cols = [r[1] for r in conn.execute('PRAGMA table_info(resources)')]
+    if 'announced' not in cols:
+        conn.execute('ALTER TABLE resources ADD COLUMN announced INTEGER DEFAULT 0')
+        # everything already public before this change was already seen by learners
+        conn.execute("UPDATE resources SET announced = 1 WHERE privacy = 'public'")
+    conn.commit()
+    _RES_ADMIN_READY = True
+
+
+def _delete_resource_row(conn, rid):
+    """Remove one resource, its file, its own cover picture and every count row."""
+    row = conn.execute('SELECT user_id, file_name, thumbnail_url FROM resources WHERE id = ?', (rid,)).fetchone()
+    if not row:
+        return False
+    owner, fname, thumb = row
+    for name in (fname, (thumb or '').rsplit('/', 1)[-1] if '_thumb_' in (thumb or '') and str(thumb).startswith('/uploads/') else None):
+        if not name or '/' in name or name.startswith('.'):
+            continue
+        p = os.path.join(UPLOAD_FOLDER, str(owner), name)
+        try:
+            if os.path.isfile(p):
+                os.remove(p)
+        except OSError as e:
+            print(f'could not remove {p}: {e}')
+    conn.execute('DELETE FROM resources WHERE id = ?', (rid,))
+    for t in ('resource_likes', 'resource_views', 'resource_saves', 'resource_downloads'):
+        try:
+            conn.execute(f'DELETE FROM {t} WHERE resource_id = ?', (rid,))
+        except sqlite3.OperationalError:
+            pass
+    return True
+
+
+RES_SUBJECT_NAMES = {'mathematics': 'Mathematics', 'science': 'Science', 'programming': 'Physics', 'arts': 'Chemistry',
+                     'business': 'Business', 'languages': 'Languages', 'general': 'General'}
+
+
+RES_KIND_NAMES = {'video': 'video', 'audio': 'audio recording', 'image': 'picture', 'pdf': 'PDF', 'doc': 'document',
+                  'presentation': 'slideshow', 'spreadsheet': 'spreadsheet', 'code': 'code file', 'zip': 'file'}
+
+
+def _announce_resources(conn, ids, notify=True):
+    """Tell every learner about public resources not announced yet: one
+    notification for the whole batch. notify=False just marks them as
+    handled. Returns how many learners were sent it (None if nothing new)."""
+    _res_admin_tables(conn)
+    ids = [int(i) for i in ids if str(i).isdigit()][:50]
+    if not ids:
+        return None
+    q = ','.join('?' * len(ids))
+    rows = conn.execute(f"SELECT id, title, category, file_category FROM resources WHERE privacy = 'public' "
+                        f"AND COALESCE(announced, 0) = 0 AND id IN ({q}) ORDER BY id", ids).fetchall()
+    if not rows:
+        return None
+    conn.execute(f"UPDATE resources SET announced = 1 WHERE id IN ({','.join('?' * len(rows))})", [r[0] for r in rows])
+    if not notify:
+        return None
+    subjects = sorted({RES_SUBJECT_NAMES.get(r[2], 'General') for r in rows})
+    if len(rows) == 1:
+        kind = RES_KIND_NAMES.get(rows[0][3], 'resource')
+        title = f'New {kind}: {rows[0][1]}'[:120]
+        msg = f'Eschool added “{rows[0][1]}” in {subjects[0]}. Find it in Resources.'
+    else:
+        title = f'{len(rows)} new resources from Eschool'
+        msg = f'Eschool added {len(rows)} new resources in {", ".join(subjects[:3])}{" and more" if len(subjects) > 3 else ""}, starting with “{rows[0][1]}”. Find them in Resources.'
+    icon = 'fa-play-circle' if all(r[3] == 'video' for r in rows) else 'fa-folder-open'
+    learners = [r[0] for r in conn.execute("SELECT id FROM users WHERE COALESCE(role, 'student') = 'student'")]
+    for uid in learners:
+        create_notification(conn, uid, title, msg[:500], icon=icon, color='blue', category='announcements')
+    return len(learners)
+
+
+@app.route('/api/admin/resources/announce', methods=['POST'])
+def admin_resources_announce():
+    """{"ids": [..], "notify": true}: after an upload batch."""
+    bad = _admin_guard()
+    if bad:
+        return bad
+    d = request.get_json(silent=True) or {}
+    conn = sqlite3.connect('users.db')
+    try:
+        n = _announce_resources(conn, d.get('ids') or [], notify=d.get('notify', True) is not False)
+        if n is not None:
+            cnt = len(d.get('ids') or [])
+            admin_log(conn, 'resource_announce', 'resource', None, f"{cnt} resource{'' if cnt == 1 else 's'}, {n} learners told")
+        conn.commit()
+        return jsonify({'success': True, 'notified': n or 0})
+    finally:
+        conn.close()
+
+
+def _profile_db():
+    conn = sqlite3.connect('users.db', timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS teacher_ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            teacher_id INTEGER NOT NULL,
+            reviewer_id INTEGER NOT NULL,
+            stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+            comment TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (teacher_id, reviewer_id),
+            FOREIGN KEY (teacher_id) REFERENCES users (id),
+            FOREIGN KEY (reviewer_id) REFERENCES users (id)
+        )
+    """)
+    cols = {r[1] for r in conn.execute('PRAGMA table_info(teacher_ratings)').fetchall()}
+    if 'reply' not in cols:      # the teacher's public answer to a review
+        conn.execute('ALTER TABLE teacher_ratings ADD COLUMN reply TEXT')
+        conn.execute('ALTER TABLE teacher_ratings ADD COLUMN reply_at TIMESTAMP')
+        conn.commit()
+    return conn
+
+
+@app.route('/api/users/<int:user_id>/ratings', methods=['GET'])
+def api_user_ratings(user_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    me = session['user_id']
+    conn = _profile_db()
+    try:
+        summary = conn.execute(
+            'SELECT COUNT(*) AS n, AVG(stars) AS avg FROM teacher_ratings WHERE teacher_id = ?',
+            (user_id,),
+        ).fetchone()
+
+        distribution = {str(n): 0 for n in range(1, 6)}
+        for r in conn.execute(
+            'SELECT stars, COUNT(*) AS n FROM teacher_ratings WHERE teacher_id = ? GROUP BY stars',
+            (user_id,),
+        ).fetchall():
+            distribution[str(r['stars'])] = r['n']
+
+        rows = conn.execute(
+            """SELECT r.id, r.reviewer_id, r.stars, r.comment, r.created_at, r.reply, r.reply_at,
+                      u.firstname, u.lastname, u.avatar_filename, COALESCE(u.role, 'student') AS reviewer_role
+               FROM teacher_ratings r
+               LEFT JOIN users u ON u.id = r.reviewer_id
+               WHERE r.teacher_id = ?
+               ORDER BY r.created_at DESC, r.id DESC
+               LIMIT 100""",
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    reviews, my_review = [], None
+    for r in rows:
+        first, last = (r['firstname'] or '').strip(), (r['lastname'] or '').strip()
+        if r['reviewer_role'] in ('student', None):      # learners are children: first name and initial only
+            name = (first + (f' {last[0].upper()}.' if last else '')) or 'A learner'
+        else:
+            name = f"{first} {last}".strip() or 'Anonymous'
+        reviews.append({
+            'id': r['id'],
+            'reviewer_name': name,
+            'reviewer_avatar_url': get_avatar_url(r['reviewer_id'], r['avatar_filename']),
+            'stars': r['stars'],
+            'comment': r['comment'] or '',
+            'created_at': to_iso_utc(r['created_at']),
+            'reviewer_id': r['reviewer_id'],
+            'reviewer_role': 'Parent' if r['reviewer_role'] == 'parent' else 'Teacher' if r['reviewer_role'] == 'teacher' else 'Learner',
+            'reply': r['reply'] or '',
+            'reply_at': to_iso_utc(r['reply_at']) if r['reply_at'] else None,
+        })
+        if r['reviewer_id'] == me:
+            my_review = {'stars': r['stars'], 'comment': r['comment'] or ''}
+
+    conn = _profile_db()
+    try:
+        overall = _rating_summary(conn, [user_id])[user_id]
+    finally:
+        conn.close()
+    # the one rating: reviews, live class ratings and lesson ratings together (1-5 stars)
+    distribution = {str(5 - i): n for i, n in enumerate(overall['dist'])}
+
+    return jsonify({
+        'success': True,
+        'average': overall['avg'],
+        'average_out_of_ten': round(overall['avg'] * 2, 1),
+        'count': overall['count'],
+        'review_count': summary['n'] or 0,
+        'sources': overall['sources'],
+        'distribution': distribution,
+        'reviews': reviews,
+        'my_review': my_review,
+        'can_review': me != user_id and session.get('role', 'student') in ('student', 'parent') and _review_allowed(me, user_id),
+        'can_reply': me == user_id,
+    })
+
+
+def _review_allowed(me, teacher_id):
+    c = _profile_db()
+    try:
+        return _can_review_teacher(c, me, session.get('role', 'student'), teacher_id)
+    finally:
+        c.close()
+
+
+def _can_review_teacher(conn, me, role, teacher_id):
+    """Only people who really learned with the teacher: a learner who joined one of their live classes
+    or had a lesson with them; a parent whose child had a lesson with them, or whose linked child can review them."""
+    def learner_ok(uid):
+        q = [('SELECT 1 FROM live_viewers v JOIN live_classes c ON c.id = v.class_id WHERE v.user_id = ? AND c.teacher_id = ?', (uid, teacher_id)),
+             ('''SELECT 1 FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id WHERE t.student_id = ? AND t.teacher_id = ?
+                 AND s.status IN ('completed', 'missed')''', (uid, teacher_id))]
+        for sql, args in q:
+            try:
+                if conn.execute(sql, args).fetchone():
+                    return True
+            except sqlite3.Error:
+                pass
+        return False
+    if role == 'student':
+        return learner_ok(me)
+    if role == 'parent':
+        try:
+            if conn.execute('''SELECT 1 FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id WHERE t.parent_id = ? AND t.teacher_id = ?
+                               AND s.status IN ('completed', 'missed')''', (me, teacher_id)).fetchone():
+                return True
+            kids = [r[0] for r in conn.execute("SELECT student_id FROM parent_links WHERE parent_id = ? AND status = 'active'", (me,))]
+        except sqlite3.Error:
+            kids = []
+        return any(learner_ok(k) for k in kids)
+    return False
+
+
+@app.route('/api/users/<int:user_id>/ratings', methods=['POST'])
+def api_post_user_rating(user_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    me = session['user_id']
+    if me == user_id:
+        return jsonify({'error': "You can't review yourself."}), 400
+    if session.get('role', 'student') not in ('student', 'parent'):
+        return jsonify({'error': 'Only learners and parents can review teachers.'}), 403
+
+    data = request.get_json(silent=True) or {}
+    try:
+        stars = int(data.get('stars'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Please pick a star rating.'}), 400
+    if stars < 1 or stars > 5:
+        return jsonify({'error': 'Stars must be between 1 and 5.'}), 400
+    comment = re.sub(r'<[^>]*>', '', (data.get('comment') or '')).strip()
+    if len(comment) > 500:
+        return jsonify({'error': 'Please keep your review under 500 characters.'}), 400
+    if comment and (_OPINION_PHONE.search(comment) or _OPINION_LINK.search(comment)):
+        return jsonify({'error': 'Reviews can’t include phone numbers, links or social media names.'}), 400
+    if _reset_rate_limited(f'review:{me}', limit=10, window=3600):
+        return jsonify({'error': 'Too many reviews just now. Please try again later.'}), 429
+
+    conn = _profile_db()
+    try:
+        target = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not target:
+            return jsonify({'error': 'User not found.'}), 404
+        if target['role'] != 'teacher':
+            return jsonify({'error': 'Only teachers can be rated.'}), 400
+        if not _can_review_teacher(conn, me, session.get('role', 'student'), user_id):
+            return jsonify({'error': 'You can review a teacher after a lesson or a live class with them.'}), 403
+
+        # Update my existing review if there is one, otherwise add it.
+        # (Done in two steps instead of ON CONFLICT, so it also works on a
+        # teacher_ratings table created before the one-review-per-person rule.)
+        cur = conn.execute(
+            """UPDATE teacher_ratings
+               SET stars = ?, comment = ?, created_at = CURRENT_TIMESTAMP
+               WHERE teacher_id = ? AND reviewer_id = ?""",
+            (stars, comment, user_id, me),
+        )
+        updated = cur.rowcount > 0
+        if updated:
+            # an old table may hold duplicates from before: keep only the newest
+            conn.execute(
+                """DELETE FROM teacher_ratings
+                   WHERE teacher_id = ? AND reviewer_id = ?
+                     AND id NOT IN (SELECT MAX(id) FROM teacher_ratings
+                                    WHERE teacher_id = ? AND reviewer_id = ?)""",
+                (user_id, me, user_id, me),
+            )
+        else:
+            conn.execute(
+                """INSERT INTO teacher_ratings (teacher_id, reviewer_id, stars, comment)
+                   VALUES (?, ?, ?, ?)""",
+                (user_id, me, stars, comment),
+            )
+        create_notification(conn, user_id, f"{'Updated' if updated else 'New'} review: {stars} star{'s' if stars != 1 else ''}",
+                            f"{_name_of(conn, me)} {'updated their' if updated else 'left you a'} review"
+                            + (f': “{comment[:80]}”' if comment else '.'), icon='fa-star', color='orange', category='reviews')
+        conn.commit()
+    except sqlite3.Error as e:
+        print(f"Rating save error: {e}")
+        return jsonify({'error': "Couldn't save your review. Please try again."}), 500
+    finally:
+        conn.close()
+
+    return jsonify({'success': True, 'updated': updated})
+
+
+@app.route('/api/ratings/<int:rating_id>/reply', methods=['POST'])
+def api_reply_to_rating(rating_id):
+    """The teacher answers a review on their profile (empty text removes the answer)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    text = str((request.get_json(silent=True) or {}).get('reply') or '').strip()[:600]
+    conn = _profile_db()
+    try:
+        r = conn.execute('SELECT teacher_id, reviewer_id FROM teacher_ratings WHERE id = ?', (rating_id,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'Review not found.'}), 404
+        if r['teacher_id'] != session['user_id']:
+            return jsonify({'success': False, 'message': 'You can only answer reviews of you.'}), 403
+        stamp = _utc_now().strftime('%Y-%m-%d %H:%M:%S')
+        conn.execute('UPDATE teacher_ratings SET reply = ?, reply_at = ? WHERE id = ?',
+                     (text or None, stamp if text else None, rating_id))
+        if text:
+            create_notification(conn, r['reviewer_id'], f"{_name_of(conn, r['teacher_id'], 'Your teacher')} answered your review",
+                                text[:120], icon='fa-reply', color='blue')
+        conn.commit()
+        return jsonify({'success': True, 'reply': text, 'reply_at': to_iso_utc(stamp) if text else None})
+    finally:
+        conn.close()
+
+
+@app.route('/api/users/<int:user_id>/teacher-overview')
+def api_teacher_overview(user_id):
+    """Everything the top of a teacher's profile shows, from real records."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    me, my_role = session['user_id'], session.get('role', 'student')
+    own = me == user_id
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        if not can_view_profile(conn, me, my_role, user_id):
+            return jsonify({'success': False, 'private': True, 'message': 'This profile is private.'}), 403
+        cards = _teacher_cards(conn, [user_id])
+        if not cards:
+            return jsonify({'success': False, 'message': 'Teacher not found'}), 404
+        t = cards[0]
+        hidden = profile_hidden_parts(conn, me, my_role, user_id)
+        vis = '' if own else " AND COALESCE(privacy, 'public') = 'public'"
+        res = conn.execute(f'''SELECT COUNT(*), COALESCE(SUM(views), 0), COALESCE(SUM(likes), 0),
+                                      SUM(CASE WHEN COALESCE(privacy, 'public') = 'private' THEN 1 ELSE 0 END)
+                               FROM resources WHERE user_id = ?{vis}''', (user_id,)).fetchone()
+        subjects = [{'key': r[0], 'label': RESOURCE_SUBJECT_LABELS.get(r[0], (r[0] or 'General').title()), 'count': r[1]}
+                    for r in conn.execute(f'''SELECT COALESCE(category, 'general'), COUNT(*) FROM resources
+                                              WHERE user_id = ?{vis} GROUP BY 1 ORDER BY 2 DESC''', (user_id,)).fetchall()]
+        grades = [{'key': r[0], 'count': r[1]} for r in conn.execute(
+            f'''SELECT difficulty, COUNT(*) FROM resources WHERE user_id = ?{vis} AND difficulty LIKE 'grade-%'
+                GROUP BY 1 ORDER BY CAST(SUBSTR(difficulty, 7) AS INTEGER)''', (user_id,)).fetchall()]
+        top = [dict(id=r[0], title=r[1], file_category=r[2] or 'other', thumbnail_url=r[3], views=r[4] or 0, likes=r[5] or 0,
+                    category=r[6], difficulty=r[7])
+               for r in conn.execute(f'''SELECT id, title, file_category, thumbnail_url, views, likes, category, difficulty
+                                         FROM resources WHERE user_id = ?{vis}
+                                         ORDER BY views DESC, likes DESC, id DESC LIMIT 3''', (user_id,)).fetchall()]
+        now = _iso(_utc_now())
+        lc = conn.execute('SELECT COUNT(*), SUM(CASE WHEN start_time >= ? THEN 1 ELSE 0 END) FROM live_classes WHERE teacher_id = ?',
+                          (now, user_id)).fetchone()
+        nxt = conn.execute('''SELECT title, subject, grade, start_time, duration_min, COALESCE(state, 'scheduled') AS state FROM live_classes
+                              WHERE teacher_id = ? AND COALESCE(state, 'scheduled') != 'ended' AND (state = 'live' OR datetime(start_time, '+' || COALESCE(duration_min, 60) || ' minutes') >= datetime(?))
+                              ORDER BY start_time LIMIT 1''', (user_id, now)).fetchone()
+        learners = None if 'follows' in hidden else teacher_learner_count(conn, user_id)
+        av = conn.execute('SELECT avatar_filename FROM users WHERE id = ?', (user_id,)).fetchone()
+    finally:
+        conn.close()
+
+    about = {k: t[k] for k in ('headline', 'bio', 'subjects', 'levels', 'mode_label', 'location', 'experience_years', 'experience_label', 'joined_at',
+                               'qualifications', 'availability', 'accepting', 'has_profile')}
+    if own or my_role in ('parent', 'student'):      # the people who can hire this teacher see the price
+        about.update(rate=t['rate'], session_minutes=t['session_minutes'])
+    out = {
+        'success': True, 'own': own, 'viewer_role': my_role, 'hidden': hidden, 'about': about,
+        'stats': {'resources': res[0], 'private_resources': (res[3] or 0) if own else None, 'views': res[1], 'likes': res[2],
+                  'learners_following': learners, 'rating_avg': t['rating_avg'], 'rating_count': t['rating_count'],
+                  'live_total': lc[0] or 0, 'live_upcoming': lc[1] or 0, 'private_students': t['students'],
+                  'lessons_done': t['sessions_done'], 'attendance_rate': t['attendance_rate'],
+                  'class_rating_avg': t.get('class_rating_avg'), 'class_rating_count': t.get('class_rating_count', 0)},
+        'subjects': subjects, 'grades': grades, 'top_resources': top,
+        'next_live': dict(nxt) if nxt else None,
+    }
+    if own:   # what's still missing from a complete profile
+        a = t
+        out['checklist'] = [
+            {'key': 'photo', 'label': 'Profile photo', 'done': bool(av and av[0]), 'href': '/teacher-settings'},
+            {'key': 'headline', 'label': 'Headline', 'done': a['has_profile'] and bool(a['headline'])},
+            {'key': 'bio', 'label': 'About you (40+ characters)', 'done': len(a['bio'] or '') >= 40},
+            {'key': 'subjects', 'label': 'Subjects you teach', 'done': bool(_jlist_safe(a['subjects']))},
+            {'key': 'levels', 'label': 'Grades you teach', 'done': bool(a['levels'])},
+            {'key': 'qualifications', 'label': 'Qualifications', 'done': bool(a['qualifications'])},
+            {'key': 'rate', 'label': 'Private lesson price', 'done': bool(a['rate'])},
+            {'key': 'live', 'label': 'First live class', 'done': (lc[0] or 0) > 0, 'href': '/teacher-live'},
+        ]
+    return jsonify(out)
+
+
+def _jlist_safe(v):
+    return v if isinstance(v, list) else []
 
 
 CALLS_SCRIPT_TAG = '<script src="/eschool-calls.js?v=4" defer></script>'
@@ -13446,6 +15118,14 @@ def _call_conn():
     return conn
 
 
+def _call_for_me(conn, call_id):
+    call = conn.execute('SELECT * FROM calls WHERE id = ?', (call_id,)).fetchone()
+    me = session.get('user_id')
+    if not call or me not in (call['caller_id'], call['callee_id']):
+        return None
+    return call
+
+
 def _person(conn, user_id):
     row = conn.execute('SELECT id, firstname, lastname, avatar_filename FROM users WHERE id = ?', (user_id,)).fetchone()
     if not row:
@@ -13468,6 +15148,30 @@ def api_call_incoming():
             return jsonify({'success': True, 'call': None})
         return jsonify({'success': True, 'call': {
             'id': call['id'], 'kind': call['kind'], 'caller': _person(conn, call['caller_id'])}})
+    finally:
+        conn.close()
+
+
+@app.route('/api/calls/<int:call_id>', methods=['GET'])
+def api_call_get(call_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        me = session['user_id']
+        other = call['callee_id'] if me == call['caller_id'] else call['caller_id']
+        out = {'id': call['id'], 'kind': call['kind'], 'status': call['status'],
+               'role': 'caller' if me == call['caller_id'] else 'callee',
+               'other': _person(conn, other), 'answered_at': to_iso_utc(call['answered_at']),
+               'restart_seq': call['restart_seq'], 'answer_seq': call['answer_seq']}
+        if me == call['callee_id']:
+            out['offer'] = call['offer']
+        else:
+            out['answer'] = call['answer']
+        return jsonify({'success': True, 'call': out})
     finally:
         conn.close()
 
@@ -13498,6 +15202,28 @@ def _td_day(ts):
     """'YYYY-MM-DD' in Nairobi time for a stored UTC timestamp, or None."""
     d = _parse_any(ts)
     return (d + timedelta(hours=3)).strftime('%Y-%m-%d') if d else None
+
+
+def _td_days(n):
+    today = datetime.strptime(_nairobi_today(), '%Y-%m-%d')
+    return [(today - timedelta(days=i)).strftime('%Y-%m-%d') for i in range(n - 1, -1, -1)]
+
+
+def _td_since(days):
+    """UTC 'YYYY-MM-DD HH:MM:SS' for the start of the Nairobi day `days` days ago."""
+    start = datetime.strptime(_nairobi_today(), '%Y-%m-%d') - timedelta(days=days) - timedelta(hours=3)
+    return start.strftime('%Y-%m-%d %H:%M:%S')
+
+
+def _td_todos_table(conn):
+    conn.execute('''CREATE TABLE IF NOT EXISTS teacher_todos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        teacher_id INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        due TEXT,
+        done INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        done_at TEXT)''')
 
 
 SCHED_KINDS = {
@@ -14136,6 +15862,302 @@ def api_teacher_schedule_import():
     return jsonify({'success': True, 'events': ev_n, 'marks': mk_n})
 
 
+@app.route('/api/teacher/dashboard')
+def api_teacher_dashboard():
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        _td_todos_table(conn)
+        now = _utc_now()
+        today = _nairobi_today()
+        days30 = _td_days(30)
+        week0, week1 = _td_since(6), _td_since(13)          # this 7 days / the 7 before
+        month0 = _td_since(29)
+
+        # ---------- money: teachers earn only from lessons families pay for ----------
+        week_days, prev_week_days = set(days30[-7:]), set(days30[-14:-7])
+        month_start = _month_start()
+        pays = [dict(r) for r in conn.execute('''SELECT p.amount, p.sessions, p.status, p.created_at, p.decided_at, p.parent_id,
+                                                  t.student_id, t.subject, u.firstname, u.lastname
+                                           FROM tutoring_payments p JOIN tutoring t ON t.id = p.tutoring_id
+                                           LEFT JOIN users u ON u.id = t.student_id
+                                           WHERE t.teacher_id = ? AND p.status NOT IN ('started', 'failed') ORDER BY p.id DESC''', (me,)).fetchall()]
+        for x in pays:
+            x['day'] = _td_day(x['decided_at'] or x['created_at'])
+        confirmed = [x for x in pays if x['status'] == 'confirmed']
+
+        def per_day(rows, value=lambda r: 1):
+            out = {d: 0 for d in days30}
+            for r in rows:
+                if r.get('day') in out:
+                    out[r['day']] += value(r)
+            return [out[d] for d in days30]
+
+        def week_sum(rows, days, value=lambda r: 1):
+            return sum(value(r) for r in rows if r.get('day') in days)
+
+        # ---------- ratings ----------
+        rat = conn.execute('''SELECT tr.stars, tr.comment, tr.created_at AS at, u.id AS uid, u.firstname, u.lastname, u.avatar_filename
+                              FROM teacher_ratings tr LEFT JOIN users u ON u.id = tr.reviewer_id
+                              WHERE tr.teacher_id = ? ORDER BY tr.created_at DESC''', (me,)).fetchall()
+        dist = {s: 0 for s in range(1, 6)}
+        for r in rat:
+            dist[r['stars']] = dist.get(r['stars'], 0) + 1
+        one_rating = _rating_summary(conn, [me])[me]
+        ratings = {
+            'count': one_rating['count'], 'avg': one_rating['avg'], 'sources': one_rating['sources'],
+            'dist': one_rating['dist'],                            # 5 stars first, every kind of rating
+            'new7': sum(1 for r in rat if (r['at'] or '') >= week0),
+            'latest': [{'stars': r['stars'], 'comment': r['comment'] or '', 'at': to_iso_utc(r['at']),
+                        'name': _full_name(r['firstname'], r['lastname'], 'Someone'),
+                        'avatar_url': get_avatar_url(r['uid'], r['avatar_filename']) if r['uid'] else None} for r in rat[:4]],
+        }
+
+        # ---------- the Eschool teacher score (see _teacher_score) ----------
+        try:
+            card = (_teacher_cards(conn, [me]) or [{}])[0]
+            my_score = {k: card.get(k) for k in ('score', 'score_parts', 'score_reasons', 'experience_label', 'experience_years')}
+        except sqlite3.Error:
+            my_score = None
+
+        # ---------- live classes ----------
+        live = []
+        for r in conn.execute("SELECT id, title, subject, grade, start_time, duration_min, platform, COALESCE(state, 'scheduled') AS state, "
+                              "'/teacher-live/studio/' || id AS stream_url "
+                              'FROM live_classes WHERE teacher_id = ?', (me,)).fetchall():
+            st = _parse_any(r['start_time'])
+            if not st:
+                continue
+            reminders = conn.execute('SELECT COUNT(*) FROM live_reminders WHERE class_id = ?', (r['id'],)).fetchone()[0] \
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'live_reminders'").fetchone() else 0
+            live.append({'type': 'live', 'id': r['id'], 'title': r['title'], 'subject': r['subject'], 'grade': r['grade'],
+                         'start': _iso(st), 'minutes': r['duration_min'] or 60, 'platform': r['platform'] or '',
+                         'link': r['stream_url'], 'reminders': reminders, 'day': _td_day(_iso(st)),
+                         'status': 'completed' if r['state'] == 'ended' else 'live' if r['state'] == 'live' else 'scheduled'})
+
+        # ---------- private teaching ----------
+        tut = [_tutoring_json(conn, r, with_detail=False) for r in conn.execute(
+            TUTORING_SELECT + ' WHERE t.teacher_id = ? ORDER BY t.id DESC', (me,)).fetchall()]
+        lessons = []
+        for r in conn.execute('''SELECT s.*, t.subject, su.firstname, su.lastname FROM tutoring_sessions s
+                                 JOIN tutoring t ON t.id = s.tutoring_id LEFT JOIN users su ON su.id = t.student_id
+                                 WHERE t.teacher_id = ?''', (me,)).fetchall():
+            st = _parse_any(r['starts_at'])
+            if not st:
+                continue
+            lessons.append({'type': 'lesson', 'id': r['id'], 'tutoring_id': r['tutoring_id'], 'title': f"{r['subject']} lesson",
+                            'subject': r['subject'], 'student': _full_name(r['firstname'], r['lastname'], 'Learner'),
+                            'start': _iso(st), 'minutes': r['minutes'] or 60, 'link': r['link'] or '', 'topic': r['topic'] or '',
+                            'status': r['status'], 'day': _td_day(_iso(st))})
+        paid = conn.execute('''SELECT COALESCE(SUM(p.amount), 0) FROM tutoring_payments p JOIN tutoring t ON t.id = p.tutoring_id
+                               WHERE t.teacher_id = ? AND p.status = 'confirmed' AND substr(COALESCE(p.decided_at, p.created_at), 1, 10) >= ?''',
+                            (me, month_start)).fetchone()[0]
+        done_month = sum(1 for l in lessons if l['status'] == 'completed' and (l['day'] or '') >= month_start)
+        rated = [r[0] for r in conn.execute('''SELECT s.parent_rating FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                              WHERE t.teacher_id = ? AND s.parent_rating IS NOT NULL''', (me,)).fetchall()]
+        tutoring = {
+            'pending': [t for t in tut if t['status'] == 'pending'],
+            'active': sum(1 for t in tut if t['status'] in ('accepted', 'active')),
+            'awaiting_payment': sum(1 for t in tut if t['status'] == 'accepted'),
+            'students': len({t['child']['id'] for t in tut if t['status'] in ('accepted', 'active')}),
+            'lessons_month': done_month,
+            'earned_month': paid or 0,
+            'lesson_rating': round(sum(rated) / len(rated), 1) if rated else None,
+            'to_book': sum(t['sessions_left'] for t in tut if t['status'] == 'active'),
+            'engagements': [t for t in tut if t['status'] in ('accepted', 'active')],
+        }
+        try:
+            prof = conn.execute('SELECT accepting, rate FROM tutor_profiles WHERE teacher_id = ?', (me,)).fetchone()
+            tutoring['profile'] = {'exists': bool(prof), 'accepting': bool(prof['accepting']) if prof else False,
+                                   'rate': prof['rate'] if prof else None}
+        except sqlite3.OperationalError:
+            tutoring['profile'] = {'exists': False, 'accepting': False, 'rate': None}
+
+        # ---------- schedule: everything from 30 days back to 60 days ahead ----------
+        horizon = now + timedelta(days=60)
+        try:
+            today_d = _d(today)
+            own_events = _own_events(conn, me, today_d - timedelta(days=31), today_d + timedelta(days=60))
+        except sqlite3.Error:
+            own_events = []
+        schedule = sorted([x for x in live + lessons + own_events
+                           if x.get('status', 'scheduled') != 'cancelled'
+                           and now - timedelta(days=31) <= _parse_any(x['start']) <= horizon], key=lambda x: x['start'])
+        upcoming = [x for x in schedule if _parse_any(x['start']) + timedelta(minutes=x['minutes']) >= now][:8]
+        todays = [x for x in schedule if x['day'] == today]
+
+        # ---------- messages ----------
+        unread = conn.execute('SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND is_read = 0', (me,)).fetchone()[0]
+        unread_from = conn.execute('''SELECT COUNT(DISTINCT sender_id) FROM messages WHERE receiver_id = ? AND is_read = 0''', (me,)).fetchone()[0]
+
+        # ---------- activity feed ----------
+        feed = []
+        for r in rat[:10]:
+            feed.append({'icon': 'fa-star', 'color': '#f59e0b', 'at': r['at'],
+                         'text': f"{_full_name(r['firstname'], r['lastname'], 'Someone')} rated you {r['stars']} out of 5"})
+        for t in tut[:10]:
+            who = f"{t['child']['name']} asked you" if t['self_paid'] else f"{t['parent']['name']} asked you to teach {t['child']['name']}"
+            feed.append({'icon': 'fa-chalkboard-user', 'color': '#10b981', 'at': t['created_at'], 'text': f"{who} for {t['subject']} lessons"})
+        for x in confirmed[:10]:
+            payer = 'paid' if x['parent_id'] == x['student_id'] else "'s parent paid"
+            feed.append({'icon': 'fa-coins', 'color': '#16a34a', 'at': x['decided_at'] or x['created_at'],
+                         'text': f"{_full_name(x['firstname'], x['lastname'], 'A learner')}{' ' if payer == 'paid' else ''}{payer} for "
+                                 f"{x['sessions']} {x['subject']} lesson{'s' if x['sessions'] != 1 else ''}: {_money(int(x['amount'] or 0))}"})
+        for l in sorted([l for l in lessons if l['status'] == 'completed'], key=lambda l: l['start'], reverse=True)[:10]:
+            feed.append({'icon': 'fa-circle-check', 'color': '#0ea5e9', 'at': l['start'],
+                         'text': f"You taught {l['student']} {l['subject']} (proved by the Eschool call)"})
+        for f in feed:
+            f['at'] = _iso(_parse_any(f['at'])) if _parse_any(f['at']) else None
+        feed = sorted([f for f in feed if f['at']], key=lambda f: f['at'], reverse=True)[:12]
+
+        # ---------- needs your attention ----------
+        attention = []
+        for t in tutoring['pending'][:5]:
+            attention.append({'kind': 'request', 'icon': 'fa-chalkboard-user', 'color': '#10b981', 'id': t['id'],
+                              'title': f"Private teaching request: {t['subject']}",
+                              'text': (f"{t['child']['name']} (paying for their own lessons)" if t['self_paid'] else f"{t['parent']['name']} for {t['child']['name']}")
+                                      + f" · {t['sessions_per_week']} a week · {t['mode_label']}"})
+        if unread:
+            attention.append({'kind': 'link', 'icon': 'fa-envelope', 'color': '#4361ee', 'href': '/teacher-messages',
+                              'title': f"{unread} unread message{'s' if unread != 1 else ''}",
+                              'text': f"From {unread_from} {'person' if unread_from == 1 else 'people'}", 'action': 'Open messages'})
+        for x in upcoming:
+            st = _parse_any(x['start'])
+            if x['type'] == 'live' and now <= st <= now + timedelta(hours=24):
+                attention.append({'kind': 'link', 'icon': 'fa-video', 'color': '#ef4444', 'href': x['link'] or '/teacher-live',
+                                  'external': False, 'title': f"Live class soon: {x['title']}", 'start': x['start'],
+                                  'text': f"{x['reminders']} learner{'s' if x['reminders'] != 1 else ''} set a reminder", 'action': 'Open the class link'})
+        # finished lessons in the last 14 days with no notes yet. Whether a lesson was taught is proved by the
+        # Eschool call, so the teacher only writes what was covered and the homework.
+        noted = {r[0] for r in conn.execute('''SELECT s.id FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                              WHERE t.teacher_id = ? AND LENGTH(TRIM(COALESCE(s.teacher_notes, ''))) > 0 ''', (me,)).fetchall()}
+        stale = [l for l in lessons if l['status'] in ('scheduled', 'completed', 'review') and l['id'] not in noted
+                 and now - timedelta(days=14) < _parse_any(l['start']) + timedelta(minutes=l['minutes']) < now]
+        for l in stale:
+            l['outcome_label'] = {'scheduled': 'Eschool is checking the call', 'completed': 'Taught (proved by the Eschool call)',
+                                  'review': 'Being checked by Eschool', 'missed': 'Not taught'}[l['status']]
+        tutoring['to_record'] = sorted(stale, key=lambda l: l['start'])
+        if stale:
+            attention.append({'kind': 'link', 'icon': 'fa-clipboard-check', 'color': '#f59e0b', 'href': '#teaching',
+                              'title': f"Add notes to {len(stale)} finished lesson{'s' if len(stale) != 1 else ''}",
+                              'text': 'Write what you covered and the homework. The learner and the family can read it.', 'action': 'Add lesson notes'})
+        if tutoring['to_book']:
+            attention.append({'kind': 'link', 'icon': 'fa-calendar-plus', 'color': '#06b6d4', 'href': '#teaching',
+                              'title': f"{tutoring['to_book']} paid lesson{'s' if tutoring['to_book'] != 1 else ''} to book",
+                              'text': 'These lessons are paid for. Choose the dates and times so you can teach and get paid.', 'action': 'Book lessons'})
+
+        # ---------- headline numbers with trends ----------
+        try:
+            _refunds_table(conn)
+            refunded = conn.execute('SELECT COALESCE(SUM(amount), 0) FROM tutoring_refunds WHERE teacher_id = ?', (me,)).fetchone()[0] or 0
+        except sqlite3.Error:
+            refunded = 0
+        lessons_done = [dict(l, day=l['day']) for l in lessons if l['status'] == 'completed']
+        pending_amount = sum(int(x['amount'] or 0) for x in pays if x['status'] == 'pending')
+        kpis = {
+            'earned': {'month': paid or 0, 'this': week_sum(confirmed, week_days, lambda r: int(r['amount'] or 0)),
+                       'last': week_sum(confirmed, prev_week_days, lambda r: int(r['amount'] or 0)),
+                       'total': sum(int(x['amount'] or 0) for x in confirmed) - refunded},
+            'lessons': {'this': week_sum(lessons_done, week_days), 'last': week_sum(lessons_done, prev_week_days), 'month': done_month},
+            'learners': {'value': sum(1 for t in tut if t['status'] == 'active'), 'awaiting_payment': tutoring['awaiting_payment'],
+                         'requests': len(tutoring['pending'])},
+            'to_book': {'value': tutoring['to_book'], 'booked': sum(t['sessions_booked'] for t in tut if t['status'] == 'active')},
+            'pending': {'value': pending_amount, 'count': sum(1 for x in pays if x['status'] == 'pending')},
+            'rating': {'value': ratings['avg'], 'count': ratings['count'], 'new7': ratings['new7']},
+            'unread': {'value': unread, 'people': unread_from},
+            'live_upcoming': sum(1 for x in upcoming if x['type'] == 'live'),
+        }
+
+        todos = [dict(id=r['id'], text=r['text'], due=r['due'], done=bool(r['done']))
+                 for r in conn.execute('SELECT * FROM teacher_todos WHERE teacher_id = ? ORDER BY done, COALESCE(due, "9999"), id DESC', (me,)).fetchall()]
+        # earnings for the last 6 months (the dashboard's small bar chart)
+        y0, m0 = int(today[:4]), int(today[5:7])
+        month_keys = []
+        for k in range(5, -1, -1):
+            yy, mm = y0, m0 - k
+            while mm < 1:
+                yy, mm = yy - 1, mm + 12
+            month_keys.append(f'{yy:04d}-{mm:02d}')
+        by_month = {k: 0 for k in month_keys}
+        for x in confirmed:
+            if (x.get('day') or '')[:7] in by_month:
+                by_month[x['day'][:7]] += float(x['amount'] or 0)
+        months = [{'month': k, 'amount': round(by_month[k], 2)} for k in month_keys]
+        return jsonify({
+            'success': True, 'today': today, 'kpis': kpis, 'months': months,
+            'chart': {'days': days30, 'earnings': per_day(confirmed, lambda r: int(r['amount'] or 0)),
+                      'lessons': per_day(lessons_done),
+                      'requests': per_day([{'day': _td_day(t['created_at'])} for t in tut])},
+            'ratings': ratings, 'score': my_score,
+            'tutoring': tutoring, 'schedule': schedule, 'upcoming': upcoming, 'todays': todays,
+            'feed': feed, 'attention': attention, 'todos': todos,
+        })
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/todos', methods=['GET', 'POST'])
+def api_teacher_todos():
+    """GET your to-do list. POST {"text": "...", "due": "YYYY-MM-DD"} adds one."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _td_todos_table(conn)
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            text = ' '.join(str(d.get('text') or '').split())[:160]
+            if not text:
+                return jsonify({'success': False, 'message': 'Write the task first.'}), 400
+            due = str(d.get('due') or '')[:10] or None
+            if due and not re.match(r'^\d{4}-\d{2}-\d{2}$', due):
+                return jsonify({'success': False, 'message': 'Pick a valid date.'}), 400
+            if conn.execute('SELECT COUNT(*) FROM teacher_todos WHERE teacher_id = ?', (me,)).fetchone()[0] >= 200:
+                return jsonify({'success': False, 'message': 'Your list is full. Clear some finished tasks first.'}), 400
+            conn.execute('INSERT INTO teacher_todos (teacher_id, text, due, created_at) VALUES (?, ?, ?, ?)', (me, text, due, _iso(_utc_now())))
+            conn.commit()
+        rows = conn.execute('SELECT * FROM teacher_todos WHERE teacher_id = ? ORDER BY done, COALESCE(due, "9999"), id DESC', (me,)).fetchall()
+        return jsonify({'success': True, 'todos': [dict(id=r['id'], text=r['text'], due=r['due'], done=bool(r['done'])) for r in rows]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/todos/<int:tid>', methods=['PATCH', 'DELETE'])
+def api_teacher_todo(tid):
+    """PATCH {"done": true} ticks it; DELETE removes it. /api/teacher/todos/0 with DELETE clears all finished."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _td_todos_table(conn)
+        if request.method == 'DELETE':
+            if tid == 0:
+                conn.execute('DELETE FROM teacher_todos WHERE teacher_id = ? AND done = 1', (me,))
+            else:
+                conn.execute('DELETE FROM teacher_todos WHERE id = ? AND teacher_id = ?', (tid, me))
+        else:
+            d = request.get_json(silent=True) or {}
+            if isinstance(d.get('done'), bool):
+                conn.execute('UPDATE teacher_todos SET done = ?, done_at = ? WHERE id = ? AND teacher_id = ?',
+                             (int(d['done']), _iso(_utc_now()) if d['done'] else None, tid, me))
+        conn.commit()
+        rows = conn.execute('SELECT * FROM teacher_todos WHERE teacher_id = ? ORDER BY done, COALESCE(due, "9999"), id DESC', (me,)).fetchall()
+        return jsonify({'success': True, 'todos': [dict(id=r['id'], text=r['text'], due=r['due'], done=bool(r['done'])) for r in rows]})
+    finally:
+        conn.close()
+
+
 GROUP_CALL_MAX = 8                 # people in one call, including the host
 
 
@@ -14755,6 +16777,92 @@ def achievements_page():
     return render_template('Learner/achievements.html')
 
 
+@app.route('/api/users/<int:user_id>/learner-profile', methods=['GET'])
+def api_learner_profile(user_id):
+    """Progress, achievements and leaderboard position for one learner."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    conn = _links_db()
+    try:
+        _progress_summary_table(conn)
+        user = conn.execute("SELECT id, COALESCE(role, 'student') AS role FROM users WHERE id = ?",
+                            (user_id,)).fetchone()
+        if not user:
+            return jsonify({'success': False, 'message': 'User not found'}), 404
+        if user['role'] != 'student':
+            return jsonify({'success': True, 'is_learner': False})
+        if not can_view_profile(conn, session['user_id'], session.get('role'), user_id):
+            return jsonify({'success': False, 'private': True, 'message': 'This profile is private.'}), 403
+        hidden = profile_hidden_parts(conn, session['user_id'], session.get('role'), user_id)
+        _refresh_learner_progress(conn, user_id)      # up to date even if the learner hasn't opened their dashboard
+
+        row = conn.execute(f'SELECT {SUMMARY_COLS} FROM student_progress_summary WHERE student_id = ?',
+                           (user_id,)).fetchone()
+        ep = _ep_totals(conn, [user_id]).get(user_id)
+        achievements = _achievements_list(conn, user_id)
+        flair = _ep_flair(conn, [user_id]).get(user_id) or {'title': None, 'frame': None}
+        if 'achievements' in hidden:
+            achievements = []
+        if not row and not ep:
+            return jsonify({'success': True, 'is_learner': True, 'has_data': False, 'hidden': hidden,
+                            'achievements': achievements, 'ep_rules': EP_RULES, 'flair': flair})
+
+        st = _learner_stats(row, ep)
+        # Overall grade + Total score exactly as the learner's Progress page (Grades tab) shows them
+        try:
+            g = json.loads(conn.execute('SELECT score_grades FROM student_progress_summary WHERE student_id = ?',
+                                        (user_id,)).fetchone()[0] or 'null') or {}
+        except (TypeError, ValueError, sqlite3.Error):
+            g = {}
+        has = bool(g) and g.get('subjects', 0) > 0
+        if has and g.get('at'):
+            # the Grades-tab numbers come from the learner's Progress page; if they did more work since,
+            # use the grade the server worked out from that newer work instead of an old one
+            last_ep = conn.execute('SELECT MAX(created_at) FROM ep_events WHERE user_id = ?', (user_id,)).fetchone()[0]
+            ga, la = _parse_any(g.get('at')), _parse_any(last_ep) if last_ep else None
+            if ga and la and la > ga + timedelta(seconds=30):
+                has = False
+        st['score_grade'] = g.get('grade') if has and g.get('grade') != 'N/A' else None
+        st['avg_score'] = g.get('percent') if st['score_grade'] else None
+        st['total_score'] = g.get('total') if has else None
+        st['total_possible'] = g.get('possible', 0) if has else 0
+        st['score_subjects'] = g.get('subjects', 0) if has else 0
+        st['grades_known'] = bool(g)
+        if not st['score_grade']:
+            pg = _progress_page_grade(conn, user_id)     # the same sum the Progress page does
+            if pg:
+                st['score_grade'], st['avg_score'] = pg['letter'], pg['percent']
+                st['total_score'], st['total_possible'], st['score_subjects'] = pg['total'], pg['possible'], pg['subjects']
+        # this month's ranking (people hidden from the leaderboard are left out)
+        ranked = _ranked_learners(conn, exclude_ids=_users_with_privacy(conn, 'show_on_leaderboard', 0) - {user_id})
+        rank = next((t[0] for t in ranked if t[1] == user_id), None)
+        if not st['ep_month']:
+            rank = None                         # no EP yet this month -> not ranked this month
+    finally:
+        conn.close()
+
+    stats = {k: v for k, v in st.items() if k not in ('gpa', 'gpa_x10', 'overall_grade', 'ep_last_at', 'ep_week_last_at', 'ep_month_last_at', 'score')}
+    if 'progress' in hidden:      # level, EP, grades and course progress stay private
+        stats = {k: v for k, v in stats.items() if k in ('quiz_streak', 'module_streak')}
+    if 'streak' in hidden:
+        for k in ('quiz_streak', 'module_streak', 'best_quiz_streak', 'best_module_streak'):
+            stats.pop(k, None)
+    if 'rank' in hidden:
+        rank = None
+    return jsonify({
+        'success': True, 'is_learner': True, 'has_data': True, 'hidden': hidden,
+        'stats': stats,
+        'updated': _time_ago(st['updated_at']) if st['updated_at'] and 'progress' not in hidden else None,
+        'achievements': achievements,
+        'unlocked_count': None if 'achievements' in hidden else sum(a['unlocked'] for a in achievements),
+        'rank': rank, 'ranked_total': len(ranked),
+        'top_percent': (max(1, round(rank / len(ranked) * 100)) if rank and ranked else None),
+        'ep_rules': EP_RULES, 'ep_per_level': EP_PER_LEVEL,
+        'flair': flair,
+    })
+
+
 def _short_name(first, last, fallback='Learner'):
     """'Amina W.' - how other learners appear on the leaderboard."""
     first = (first or '').strip()
@@ -15327,9 +17435,362 @@ def people_follow_stats():
                     'friends_followers': n_friends, 'friends_following': n_friends})   # old names, same numbers
 
 
+ANALYTICS_RANGES = {'7': 7, '30': 30, '90': 90, '365': 365, 'all': 0}
+
+
+def _an_local(ts):
+    d = _parse_any(ts)
+    return (d + timedelta(hours=3)).replace(tzinfo=None) if d else None
+
+
 def _an_iso(v):
     d = _parse_any(v)
     return _iso(d.astimezone(timezone.utc)) if d else None
+
+
+def _an_rows(conn, sql, args=()):
+    try:
+        return conn.execute(sql, args).fetchall()
+    except sqlite3.Error:
+        return []
+
+
+def _an_bucket_key(d, unit):
+    if unit == 'day':
+        return d.strftime('%Y-%m-%d')
+    if unit == 'week':
+        return (d - timedelta(days=d.weekday())).strftime('%Y-%m-%d')
+    return d.strftime('%Y-%m-01')
+
+
+def _an_buckets(start, end, unit):
+    """Bucket keys from start to end (naive Nairobi datetimes, inclusive)."""
+    out, cur = [], start
+    if unit == 'week':
+        cur = start - timedelta(days=start.weekday())
+    elif unit == 'month':
+        cur = start.replace(day=1)
+    while cur <= end:
+        out.append(_an_bucket_key(cur, unit))
+        if unit == 'day':
+            cur += timedelta(days=1)
+        elif unit == 'week':
+            cur += timedelta(days=7)
+        else:
+            cur = (cur.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return out
+
+
+@app.route('/teacher-progress')
+def teacher_progress_page():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'teacher':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    return render_template('Teacher/teacher-progress.html')
+
+
+@app.route('/api/teacher/analytics')
+def teacher_analytics():
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    me = session['user_id']
+    rng = request.args.get('range', '30')
+    days = ANALYTICS_RANGES.get(rng, 30)
+    now_l = (_utc_now() + timedelta(hours=3)).replace(tzinfo=None)
+    today = now_l.replace(hour=0, minute=0, second=0, microsecond=0)
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        try:
+            _live_tables(conn)
+        except sqlite3.Error:
+            pass
+        res = [dict(r) for r in _an_rows(conn, '''SELECT id, title, category, difficulty, file_category, file_extension, privacy,
+                                                  views, downloads, likes, upload_date FROM resources WHERE user_id = ? ORDER BY id''', (me,))]
+        rids = [r['id'] for r in res]
+        marks = ','.join('?' * len(rids)) or 'NULL'
+        view_rows = _an_rows(conn, f'SELECT resource_id, user_id, created_at FROM resource_views WHERE resource_id IN ({marks})', rids)
+        like_rows = _an_rows(conn, f'SELECT resource_id, user_id, created_at FROM resource_likes WHERE resource_id IN ({marks})', rids)
+        save_rows = _an_rows(conn, f'SELECT resource_id, user_id, saved_at FROM resource_saves WHERE resource_id IN ({marks})', rids)
+        follow_rows = _an_rows(conn, 'SELECT follower_id, created_at FROM follows WHERE following_id = ?', (me,))
+        classes = [dict(r) for r in _an_rows(conn, 'SELECT * FROM live_classes WHERE teacher_id = ? ORDER BY start_time', (me,))]
+        cids = [c['id'] for c in classes]
+        cm = ','.join('?' * len(cids)) or 'NULL'
+        lv_rows = _an_rows(conn, f'SELECT class_id, user_id, joined_at FROM live_viewers WHERE class_id IN ({cm})', cids)
+        chat_rows = _an_rows(conn, f'SELECT class_id, user_id, created_at FROM live_chat WHERE class_id IN ({cm}) AND COALESCE(deleted, 0) = 0 AND user_id != ?', cids + [me])
+        rev_rows = _an_rows(conn, '''SELECT r.stars, r.comment, r.created_at, r.reply, u.firstname, u.lastname, u.role
+                                    FROM teacher_ratings r LEFT JOIN users u ON u.id = r.reviewer_id WHERE r.teacher_id = ? ORDER BY r.id DESC''', (me,))
+        pay_rows = _an_rows(conn, '''SELECT p.amount, p.sessions, p.status, p.created_at, p.decided_at, t.subject, p.parent_id, t.student_id,
+                                    u.firstname AS p_first, u.lastname AS p_last, s.firstname AS s_first, s.lastname AS s_last
+                                    FROM tutoring_payments p JOIN tutoring t ON t.id = p.tutoring_id
+                                    LEFT JOIN users u ON u.id = p.parent_id LEFT JOIN users s ON s.id = t.student_id
+                                    WHERE t.teacher_id = ? AND p.status NOT IN ('started', 'failed') ORDER BY p.id DESC''', (me,))
+        sess_rows = _an_rows(conn, '''SELECT s.status, s.starts_at, s.minutes, s.child_attended, s.parent_rating, s.tutoring_id
+                                     FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id WHERE t.teacher_id = ?''', (me,))
+        refunded_total = (_an_rows(conn, 'SELECT COALESCE(SUM(amount), 0) FROM tutoring_refunds WHERE teacher_id = ?', (me,)) or [[0]])[0][0] or 0
+        eng = _an_rows(conn, '''SELECT t.id, t.status, t.subject, t.parent_id, t.student_id, t.sessions_paid, t.created_at,
+                                     u.firstname, u.lastname, u.country
+                              FROM tutoring t LEFT JOIN users u ON u.id = t.student_id WHERE t.teacher_id = ? ORDER BY t.id DESC''', (me,))
+
+        # ---- period ----
+        all_dates = [_an_local(s['starts_at']) for s in sess_rows] + [_an_local(e['created_at']) for e in eng] \
+            + [_an_local(p['created_at']) for p in pay_rows] + [_an_local(r[2]) for r in lv_rows]
+        all_dates = [d for d in all_dates if d]
+        if days:
+            start = today - timedelta(days=days - 1)
+        else:
+            start = min(all_dates).replace(hour=0, minute=0, second=0, microsecond=0) if all_dates else today - timedelta(days=29)
+        span = (today - start).days + 1
+        prev_start, prev_end = start - timedelta(days=span), start
+        unit = 'day' if span <= 92 else 'week' if span <= 400 else 'month'
+        keys = _an_buckets(start, today, unit)
+        idx = {k: i for i, k in enumerate(keys)}
+
+        def in_cur(d):
+            return d is not None and d >= start
+        def in_prev(d):
+            return d is not None and prev_start <= d < prev_end
+
+        series = {k: [0] * len(keys) for k in ('views', 'likes', 'saves', 'followers', 'live_viewers', 'chat', 'earnings', 'uploads',
+                                               'lessons', 'minutes', 'requests', 'lessons_paid')}
+        prev_series = {k: [0] * len(keys) for k in series}
+        totals = {k: 0 for k in series}
+        prev = {k: 0 for k in series}
+        heat = [[0] * 24 for _ in range(7)]
+
+        def add(metric, d, value=1, heatmap=False):
+            if in_cur(d):
+                totals[metric] += value
+                k = _an_bucket_key(d, unit)
+                if k in idx:
+                    series[metric][idx[k]] += value
+                if heatmap:
+                    heat[d.weekday()][d.hour] += 1
+            elif in_prev(d):
+                prev[metric] += value
+                # same position in the previous period, for the comparison line
+                k = _an_bucket_key(d + timedelta(days=span), unit)
+                if k in idx:
+                    prev_series[metric][idx[k]] += value
+
+        for r in view_rows:
+            add('views', _an_local(r[2]))
+        for r in like_rows:
+            add('likes', _an_local(r[2]))
+        for r in save_rows:
+            add('saves', _an_local(r[2]))
+        for r in follow_rows:
+            add('followers', _an_local(r[1]))
+        for r in lv_rows:
+            add('live_viewers', _an_local(r[2]))
+        for r in chat_rows:
+            add('chat', _an_local(r[2]))
+        for r in res:
+            add('uploads', _an_local(r['upload_date']))
+        for p in pay_rows:
+            if p['status'] == 'confirmed':
+                add('earnings', _an_local(p['decided_at'] or p['created_at']), int(p['amount'] or 0))
+                add('lessons_paid', _an_local(p['decided_at'] or p['created_at']), int(p['sessions'] or 0))
+        for sr in sess_rows:
+            d = _an_local(sr['starts_at'])
+            if sr['status'] == 'completed':
+                add('lessons', d)
+                add('minutes', d, int(sr['minutes'] or 0))
+            if sr['status'] in ('completed', 'scheduled') and in_cur(d):
+                heat[d.weekday()][d.hour] += 1          # when you teach
+        for e in eng:
+            add('requests', _an_local(e['created_at']))
+        series['hours'] = [round(v / 60, 1) for v in series['minutes']]
+        prev_series['hours'] = [round(v / 60, 1) for v in prev_series['minutes']]
+        totals['hours'], prev['hours'] = round(totals['minutes'] / 60, 1), round(prev['minutes'] / 60, 1)
+
+        # ---- resources table ----
+        per = {rid: {'unique': 0, 'likes_p': 0, 'views_p': 0, 'saves': 0} for rid in rids}
+        for r in view_rows:
+            per[r[0]]['unique'] += 1
+            if in_cur(_an_local(r[2])):
+                per[r[0]]['views_p'] += 1
+        for r in like_rows:
+            if in_cur(_an_local(r[2])):
+                per[r[0]]['likes_p'] += 1
+        for r in save_rows:
+            per[r[0]]['saves'] += 1
+        resources = []
+        for r in res:
+            p = per[r['id']]
+            resources.append({
+                'id': r['id'], 'title': r['title'], 'subject': RESOURCE_SUBJECT_LABELS.get(r['category'], (r['category'] or 'General').title()),
+                'subject_key': r['category'] or 'general',
+                'grade': r['difficulty'].replace('grade-', 'Grade ') if (r['difficulty'] or '').startswith('grade-') else '',
+                'type': r['file_category'] or (r['file_extension'] or 'file'), 'public': (r['privacy'] or 'public') == 'public',
+                'views': r['views'] or 0, 'unique_viewers': p['unique'], 'likes': r['likes'] or 0, 'downloads': r['downloads'] or 0,
+                'saves': p['saves'], 'views_period': p['views_p'], 'likes_period': p['likes_p'],
+                'uploaded': _an_iso(r['upload_date']) if r['upload_date'] else None,
+            })
+
+        # ---- subjects & types ----
+        def tally(key):
+            out = {}
+            for r in resources:
+                k = r[key]
+                o = out.setdefault(k, {'name': k, 'resources': 0, 'views': 0, 'likes': 0})
+                o['resources'] += 1; o['views'] += r['views']; o['likes'] += r['likes']
+            return sorted(out.values(), key=lambda x: (-x['views'], -x['resources']))
+        subjects = tally('subject')
+        types = tally('type')
+
+        # ---- live classes ----
+        per_c = {c: {'viewers': 0, 'chat': 0} for c in cids}
+        for r in lv_rows:
+            per_c[r[0]]['viewers'] += 1
+        for r in chat_rows:
+            per_c[r[0]]['chat'] += 1
+        live = []
+        for c in classes:
+            st, en = _parse_any(c.get('went_live_at')), _parse_any(c.get('ended_at'))
+            live.append({'id': c['id'], 'title': c['title'], 'subject': c.get('subject'), 'grade': c.get('grade'),
+                         'start': _an_iso(c.get('went_live_at') or c.get('start_time')) if (c.get('went_live_at') or c.get('start_time')) else None,
+                         'state': c.get('state') or ('ended' if en else 'scheduled'),
+                         'minutes': int((en - st).total_seconds() // 60) if st and en and en > st else None,
+                         'planned_minutes': c.get('duration_min'), 'viewers': per_c[c['id']]['viewers'],
+                         'peak': c.get('peak_viewers') or 0, 'chat': per_c[c['id']]['chat'],
+                         'in_period': in_cur(_an_local(c.get('went_live_at') or c.get('start_time')))})
+        held = [x for x in live if x['state'] == 'ended']
+        held_period = [x for x in held if x['in_period']]
+
+        # ---- audience ----
+        people = {}
+        for r in view_rows:
+            if in_cur(_an_local(r[2])):
+                people.setdefault(r[1], set()).add('viewed')
+        for r in like_rows:
+            if in_cur(_an_local(r[2])):
+                people.setdefault(r[1], set()).add('liked')
+        for r in lv_rows:
+            if in_cur(_an_local(r[2])):
+                people.setdefault(r[1], set()).add('live')
+        people = {e['student_id']: {'taught'} for e in eng if e['status'] in ('active', 'accepted', 'ended')}
+        roles, grades, countries = {}, {}, {}
+        if people:
+            pm = ','.join('?' * len(people))
+            urows = _an_rows(conn, f'''SELECT u.id, COALESCE(u.role, 'student') AS role, u.country, d.grade_level
+                                       FROM users u LEFT JOIN user_details d ON d.user_id = u.id WHERE u.id IN ({pm})''', list(people)) \
+                or _an_rows(conn, f"SELECT id, COALESCE(role, 'student') AS role, country, NULL AS grade_level FROM users WHERE id IN ({pm})", list(people))
+            for u in urows:
+                role = {'student': 'Learners', 'parent': 'Parents', 'teacher': 'Teachers'}.get(u['role'], 'Others')
+                roles[role] = roles.get(role, 0) + 1
+                if u['role'] == 'student' and u['grade_level']:
+                    g = str(u['grade_level']).strip()
+                    g = g if g.lower().startswith('grade') else f'Grade {g}'
+                    grades[g] = grades.get(g, 0) + 1
+                if u['country']:
+                    countries[u['country']] = countries.get(u['country'], 0) + 1
+        def gnum(g):
+            try:
+                return int(''.join(ch for ch in g if ch.isdigit()) or 99)
+            except ValueError:
+                return 99
+        follower_learners = teacher_learner_count(conn, me)
+
+        # ---- reviews and the one rating (all sources) ----
+        one_rating = _rating_summary(conn, [me])[me]
+        dist = {5 - i: n for i, n in enumerate(one_rating['dist'])}
+        n_rev = len(rev_rows)
+        avg = one_rating['avg']
+        try:
+            my_card = (_teacher_cards(conn, [me]) or [{}])[0]
+            my_score = {k: my_card.get(k) for k in ('score', 'score_parts', 'score_reasons')}
+        except sqlite3.Error:
+            my_score = None
+        rev_period = [r for r in rev_rows if in_cur(_an_local(r['created_at']))]
+        rev_prev = [r for r in rev_rows if in_prev(_an_local(r['created_at']))]
+        replied = sum(1 for r in rev_rows if r['reply'])
+        recent_reviews = [{'stars': r['stars'], 'comment': (r['comment'] or '')[:220], 'name': _full_name(r['firstname'], r['lastname'], 'Someone'),
+                           'role': r['role'] or 'student', 'at': _an_iso(r['created_at']) if r['created_at'] else None, 'replied': bool(r['reply'])}
+                          for r in rev_rows[:4]]
+
+        # ---- private teaching ----
+        s_cur = [s for s in sess_rows if in_cur(_an_local(s['starts_at']))]
+        done = [s for s in s_cur if s['status'] == 'completed']
+        missed = [s for s in s_cur if s['status'] == 'missed']
+        attended = [s for s in done if s['child_attended'] != 0]
+        rated = [s['parent_rating'] for s in sess_rows if s['parent_rating']]
+        used = {}
+        for sr in sess_rows:
+            if sr['status'] in ('completed', 'missed'):
+                used[sr['tutoring_id']] = used.get(sr['tutoring_id'], 0) + 1
+        booked = {}
+        for sr in sess_rows:
+            if sr['status'] == 'scheduled':
+                booked[sr['tutoring_id']] = booked.get(sr['tutoring_id'], 0) + 1
+        done_by = {}
+        for sr in sess_rows:
+            if sr['status'] == 'completed':
+                done_by[sr['tutoring_id']] = done_by.get(sr['tutoring_id'], 0) + 1
+        learners = []
+        for e in eng:
+            if e['status'] not in ('active', 'accepted', 'ended'):
+                continue
+            paid = e['sessions_paid'] or 0
+            learners.append({'id': e['id'], 'name': _full_name(e['firstname'], e['lastname'], 'Learner'), 'subject': e['subject'],
+                             'status': e['status'], 'self_paid': e['parent_id'] == e['student_id'],
+                             'paid': paid, 'taught': done_by.get(e['id'], 0), 'booked': booked.get(e['id'], 0),
+                             'left': max(0, paid - used.get(e['id'], 0) - booked.get(e['id'], 0)),
+                             'since': _an_iso(e['created_at']) if e['created_at'] else None})
+        conf = [p for p in pay_rows if p['status'] == 'confirmed']
+        payers = {'parents': sum(int(p['amount'] or 0) for p in conf if p['parent_id'] != p['student_id']),
+                  'learners': sum(int(p['amount'] or 0) for p in conf if p['parent_id'] == p['student_id'])}
+        teach = {
+            'learners': learners, 'payers': payers,
+            'active_learners': sum(1 for e in eng if e['status'] == 'active'),
+            'active_families': sum(1 for e in eng if e['status'] == 'active'),
+            'waiting_payment': sum(1 for e in eng if e['status'] == 'accepted'),
+            'requests': sum(1 for e in eng if e['status'] == 'pending'),
+            'sessions_done': len(done), 'sessions_missed': len(missed),
+            'hours': round(sum(s['minutes'] or 0 for s in done) / 60, 1),
+            'attendance': round(len(attended) / len(done) * 100) if done else None,
+            'session_rating': round(sum(rated) / len(rated), 1) if rated else None,
+            # money sent back to families for paid lessons that were not taught is not the teacher's
+            'refunded': refunded_total,
+            'earned_total': sum(int(p['amount'] or 0) for p in pay_rows if p['status'] == 'confirmed') - refunded_total,
+            'pending_amount': sum(int(p['amount'] or 0) for p in pay_rows if p['status'] == 'pending'),
+            'payments': [{'amount': int(p['amount'] or 0), 'sessions': p['sessions'], 'status': p['status'], 'subject': p['subject'],
+                          'family': 'Paid by the learner' if p['parent_id'] == p['student_id'] else 'Paid by ' + _full_name(p['p_first'], p['p_last'], 'their parent') + ' (parent)',
+                          'self_paid': p['parent_id'] == p['student_id'],
+                          'child': _full_name(p['s_first'], p['s_last'], 'Learner'),
+                          'at': _an_iso(p['decided_at'] or p['created_at'])} for p in pay_rows[:12]],
+        }
+        prev['sessions'] = sum(1 for s in sess_rows if s['status'] == 'completed' and in_prev(_an_local(s['starts_at'])))
+
+        return jsonify({
+            'success': True, 'range': rng, 'unit': unit, 'labels': keys,
+            'period': {'start': start.strftime('%Y-%m-%d'), 'end': today.strftime('%Y-%m-%d'), 'days': span},
+            'series': series, 'prev_series': prev_series, 'totals': totals, 'prev': prev,
+            'all_time': {
+                'views': sum(r['views'] for r in resources), 'unique_viewers': len({r[1] for r in view_rows}),
+                'likes': sum(r['likes'] for r in resources), 'downloads': sum(r['downloads'] for r in resources),
+                'saves': len(save_rows), 'resources': len(resources), 'public_resources': sum(1 for r in resources if r['public']),
+                'followers': len(follow_rows), 'follower_learners': follower_learners,
+                'live_held': len(held), 'live_viewers': len(lv_rows), 'live_minutes': sum(x['minutes'] or 0 for x in held),
+                'best_peak': max([x['peak'] for x in live] or [0]),
+            },
+            'live': {'classes': live[::-1][:20], 'held_period': len(held_period),
+                     'minutes_period': sum(x['minutes'] or 0 for x in held_period),
+                     'avg_viewers': round(sum(x['viewers'] for x in held_period) / len(held_period), 1) if held_period else None},
+            'resources': resources, 'subjects': subjects, 'types': types,
+            'audience': {'people': len(people), 'roles': roles,
+                         'grades': sorted(({'name': k, 'count': v} for k, v in grades.items()), key=lambda x: gnum(x['name'])),
+                         'countries': sorted(({'name': k, 'count': v} for k, v in countries.items()), key=lambda x: -x['count'])[:6]},
+            'heatmap': heat,
+            'rating': one_rating, 'score': my_score,
+            'reviews': {'count': n_rev, 'avg': avg, 'ratings': one_rating['count'], 'dist': dist, 'period': len(rev_period), 'prev': len(rev_prev),
+                        'period_avg': round(sum(r['stars'] for r in rev_period) / len(rev_period), 2) if rev_period else None,
+                        'replied': replied, 'recent': recent_reviews},
+            'teaching': teach,
+        })
+    finally:
+        conn.close()
 
 
 def _admin_tables(conn):
@@ -15346,6 +17807,24 @@ def _admin_tables(conn):
                      ('suspended_until', 'TEXT'), ('suspended_by', 'INTEGER')):
         if col not in cols:
             conn.execute(f'ALTER TABLE account_state ADD COLUMN {col} {typ}')
+
+
+def admin_log(conn, action, target_type=None, target_id=None, detail=''):
+    """Record what an admin did. Call before conn.commit()."""
+    try:
+        _admin_tables(conn)
+        conn.execute('INSERT INTO admin_log (admin_id, action, target_type, target_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                     (session.get('user_id'), action, target_type, target_id, str(detail or '')[:500], _iso(_utc_now())))
+    except sqlite3.Error as e:
+        print(f'admin_log skipped: {e}')
+
+
+def _admin_guard():
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    return None
 
 
 @app.route('/api/recording/consent', methods=['GET', 'POST'])
@@ -15556,6 +18035,11 @@ def _stripe_amount(amount):
     return int(round(v)) if ONLINE_PAY['stripe_currency'].upper() in ZERO_DECIMAL_CURRENCIES else int(round(v * 100))
 
 
+def _connect_ready():
+    """Teachers can be paid through Stripe Connect (Express accounts)."""
+    return _stripe_ready() and ONLINE_PAY['stripe_connect']
+
+
 def _stripe_sync(conn, p):
     """Ask Stripe how a card payment went and record it."""
     cs = _stripe('GET', '/checkout/sessions/' + p['reference'])
@@ -15729,6 +18213,265 @@ def tutoring_payment_status(pid):
             p = conn.execute('SELECT * FROM tutoring_payments WHERE id = ?', (pid,)).fetchone()
         return jsonify({'success': True, 'status': p['status'], 'note': p['note'] or '', 'receipt': p['receipt'] or '',
                         'amount': p['amount'], 'sessions': p['sessions'], 'method': p['method']})
+    finally:
+        conn.close()
+
+
+PAYOUT_DEFAULTS = {'share_pct': '15', 'pay_day': '1', 'auto': '1'}
+
+
+B2C = {
+    'shortcode': os.environ.get('MPESA_B2C_SHORTCODE', ''),
+    'initiator': os.environ.get('MPESA_B2C_INITIATOR', ''),
+    'credential': os.environ.get('MPESA_B2C_SECURITY_CREDENTIAL', ''),
+    'key': os.environ.get('MPESA_B2C_CONSUMER_KEY', ''),
+    'secret': os.environ.get('MPESA_B2C_CONSUMER_SECRET', ''),
+}
+
+
+def _b2c_ready():
+    o = ONLINE_PAY
+    return bool(B2C['shortcode'] and B2C['initiator'] and B2C['credential']
+                and (B2C['key'] or o['mpesa_key']) and (B2C['secret'] or o['mpesa_secret'])
+                and o['site_url'].startswith('https://') and o['mpesa_callback_secret'])
+
+
+def _payout_tables(conn):
+    _tutor_tables(conn)
+    _refunds_table(conn)
+    conn.execute('CREATE TABLE IF NOT EXISTS payout_settings (key TEXT PRIMARY KEY, value TEXT)')
+    conn.execute('''CREATE TABLE IF NOT EXISTS teacher_payout_info (
+        teacher_id INTEGER PRIMARY KEY, phone TEXT NOT NULL, name TEXT, updated_at TEXT, updated_by INTEGER)''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS teacher_payouts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, teacher_id INTEGER NOT NULL, month TEXT NOT NULL,
+        lessons INTEGER NOT NULL, gross INTEGER NOT NULL, share_pct INTEGER NOT NULL, fee INTEGER NOT NULL, net INTEGER NOT NULL,
+        phone TEXT, method TEXT NOT NULL,              -- auto | manual
+        status TEXT NOT NULL,                          -- sending | paid | failed
+        reference TEXT, conversation_id TEXT, note TEXT,
+        created_at TEXT NOT NULL, created_by INTEGER, paid_at TEXT)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_teacher_payouts_tm ON teacher_payouts (teacher_id, month)')
+    cols = {r[1] for r in conn.execute('PRAGMA table_info(tutoring_sessions)').fetchall()}
+    if 'payout_id' not in cols:
+        conn.execute('ALTER TABLE tutoring_sessions ADD COLUMN payout_id INTEGER')
+    # teachers paid through Stripe Connect: their Stripe account and whether Stripe lets it receive money yet
+    conn.execute('''CREATE TABLE IF NOT EXISTS teacher_stripe (
+        teacher_id INTEGER PRIMARY KEY, account_id TEXT UNIQUE NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+        details_due INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT)''')
+
+
+def _teacher_stripe_store(conn, acct):
+    """Saves what Stripe says about a teacher's account (from the API or an account.updated event)."""
+    caps = acct.get('capabilities') or {}
+    ready = bool(acct.get('payouts_enabled')) and caps.get('transfers') in ('active', None) and not acct.get('requirements', {}).get('disabled_reason')
+    due = len(((acct.get('requirements') or {}).get('currently_due')) or [])
+    conn.execute('UPDATE teacher_stripe SET ready = ?, details_due = ?, updated_at = ? WHERE account_id = ?',
+                 (1 if ready else 0, due, _iso(_utc_now()), acct.get('id')))
+
+
+def _teacher_stripe(conn, teacher_id, refresh=False):
+    """{'account_id', 'ready', 'details_due'} or None. refresh: ask Stripe first (when it isn't ready yet)."""
+    r = conn.execute('SELECT account_id, ready, details_due FROM teacher_stripe WHERE teacher_id = ?', (teacher_id,)).fetchone()
+    if not r:
+        return None
+    if refresh and not r[1] and _stripe_ready():
+        try:
+            _teacher_stripe_store(conn, _stripe('GET', '/accounts/' + r[0]))
+            r = conn.execute('SELECT account_id, ready, details_due FROM teacher_stripe WHERE teacher_id = ?', (teacher_id,)).fetchone()
+        except (ValueError, _rq.RequestException):
+            pass
+    return {'account_id': r[0], 'ready': bool(r[1]), 'details_due': r[2]}
+
+
+def _payout_setting(conn, key):
+    r = conn.execute('SELECT value FROM payout_settings WHERE key = ?', (key,)).fetchone()
+    return r[0] if r else PAYOUT_DEFAULTS.get(key)
+
+
+def _pay_month(starts_at):
+    """The month a lesson belongs to, in Eschool's time (the same clock as the rest of the site)."""
+    d = _parse_any(starts_at)
+    return (d + timedelta(hours=3)).strftime('%Y-%m') if d else None
+
+
+def _this_month():
+    return _nairobi_dt().strftime('%Y-%m')
+
+
+def _prev_month(m):
+    y, mo = int(m[:4]), int(m[5:7])
+    return f'{y - 1}-12' if mo == 1 else f'{y}-{mo - 1:02d}'
+
+
+def _lesson_prices(conn):
+    """What a family really paid per lesson, per arrangement (confirmed payments), else the teacher's price."""
+    out = {}
+    for tid, amount, sessions, rate in conn.execute('''SELECT t.id, COALESCE(SUM(p.amount), 0), COALESCE(SUM(p.sessions), 0), t.rate
+                                                       FROM tutoring t LEFT JOIN tutoring_payments p ON p.tutoring_id = t.id AND p.status = 'confirmed'
+                                                       GROUP BY t.id''').fetchall():
+        out[tid] = (amount / sessions) if sessions else float(rate or 0)
+    return out
+
+
+def _payout_lessons(conn, where='1=1', args=()):
+    return conn.execute(f'''SELECT s.id, s.tutoring_id, s.starts_at, s.minutes, s.status, s.outcome, s.proof, s.decided_at, s.decision_note,
+                                   s.teacher_notes, s.parent_report, s.parent_comment, s.payout_id,
+                                   t.teacher_id, t.parent_id, t.student_id, t.subject,
+                                   tu.firstname AS t_first, tu.lastname AS t_last, su.firstname AS s_first, su.lastname AS s_last,
+                                   pu.firstname AS p_first, pu.lastname AS p_last
+                            FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                            LEFT JOIN users tu ON tu.id = t.teacher_id LEFT JOIN users su ON su.id = t.student_id
+                            LEFT JOIN users pu ON pu.id = t.parent_id
+                            WHERE {where} ORDER BY s.starts_at''', args).fetchall()
+
+
+def _lesson_kind(s):
+    """paid: counts for the teacher | wait: an admin must decide | none: no money for the teacher"""
+    if s['status'] == 'completed':
+        return 'paid'
+    if s['status'] == 'missed':
+        return 'paid' if s['decided_at'] else 'wait'      # learner absent: agreed by an admin first
+    if s['status'] == 'review':
+        return 'wait'
+    return 'none'
+
+
+def _payout_due(conn, month):
+    """Per teacher, the lessons of one month that aren't paid out yet."""
+    prices = _lesson_prices(conn)
+    pct = int(_payout_setting(conn, 'share_pct') or 0)
+    rows = [s for s in _payout_lessons(conn, "s.status IN ('completed', 'missed', 'review') AND s.payout_id IS NULL")
+            if _pay_month(s['starts_at']) == month]
+    out = {}
+    for s in rows:
+        t = out.setdefault(s['teacher_id'], {'teacher_id': s['teacher_id'], 'name': _full_name(s['t_first'], s['t_last'], 'Teacher'),
+                                             'taught': 0, 'absent': 0, 'waiting': 0, 'gross': 0.0, 'lesson_ids': [], 'subjects': set(), 'families': set()})
+        k = _lesson_kind(s)
+        t['subjects'].add(s['subject'])
+        t['families'].add(s['parent_id'])
+        if k == 'paid':
+            t['taught' if s['status'] == 'completed' else 'absent'] += 1
+            t['gross'] += prices.get(s['tutoring_id'], 0)
+            t['lesson_ids'].append(s['id'])
+        elif k == 'wait':
+            t['waiting'] += 1
+    for t in out.values():
+        t['gross'] = _round_money(t['gross'])
+        t['fee'] = _round_money(t['gross'] * pct / 100)
+        t['net'] = _round_money(t['gross'] - t['fee'])
+        t['subjects'] = sorted(t['subjects'])
+        t['families'] = len(t['families'])
+    return out, pct
+
+
+def _payout_phone(conn, teacher_id):
+    r = conn.execute('SELECT phone FROM teacher_payout_info WHERE teacher_id = ?', (teacher_id,)).fetchone()
+    return r[0] if r else None
+
+
+def _mask_phone(p):
+    p = str(p or '')
+    if p.startswith('254') and len(p) == 12:
+        p = '0' + p[3:]                  # show it the way people write it: 0712 ••• 678
+    return (p[:4] + ' ••• ' + p[-3:]) if len(p) >= 9 else p
+
+
+@app.route('/api/teacher/stripe/connect', methods=['POST'])
+def teacher_stripe_connect():
+    """Starts (or continues) the teacher's Stripe setup. Returns {"url": Stripe's own page}; Stripe brings them back to Settings."""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    if not _connect_ready():
+        return jsonify({'success': False, 'message': 'Getting paid through Stripe is not set up on Eschool yet.'}), 503
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        row = _teacher_stripe(conn, uid)
+        try:
+            if not row:
+                u = conn.execute('SELECT email, firstname, lastname, country FROM users WHERE id = ?', (uid,)).fetchone()
+                country = (u['country'] or '').strip().upper() if u and len((u['country'] or '').strip()) == 2 else ''
+                data = {'type': 'express', 'email': u['email'] if u else None, 'business_type': 'individual',
+                        'capabilities[transfers][requested]': 'true',
+                        'business_profile[product_description]': 'Private lessons taught on Eschool',
+                        'business_profile[mcc]': '8299',          # schools and educational services
+                        'metadata[eschool_user_id]': uid}
+                if country:
+                    data['country'] = country
+                    if ONLINE_PAY['stripe_country'] and country != ONLINE_PAY['stripe_country']:
+                        data['tos_acceptance[service_agreement]'] = 'recipient'     # paying someone in another country
+                acct = _stripe('POST', '/accounts', data, idem=f'eschool-teacher-acct-{uid}')
+                conn.execute('INSERT OR IGNORE INTO teacher_stripe (teacher_id, account_id, created_at, updated_at) VALUES (?, ?, ?, ?)',
+                             (uid, acct['id'], _iso(_utc_now()), _iso(_utc_now())))
+                conn.commit()
+                row = _teacher_stripe(conn, uid)
+            base = _site_url()
+            link = _stripe('POST', '/account_links', {'account': row['account_id'], 'type': 'account_onboarding',
+                                                       'refresh_url': base + '/teacher/stripe/again',
+                                                       'return_url': base + '/teacher-settings?stripe=back#earnings'})
+        except (ValueError, _rq.RequestException) as e:
+            return jsonify({'success': False, 'message': (str(e) if isinstance(e, ValueError) else 'Stripe is not answering. Try again in a minute.')}), 502
+        return jsonify({'success': True, 'url': link['url']})
+    finally:
+        conn.close()
+
+
+@app.route('/api/teacher/stripe/dashboard', methods=['POST'])
+def teacher_stripe_dashboard():
+    """A sign-in link to the teacher's own Stripe Express dashboard (bank details, payouts, tax forms)."""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        row = _teacher_stripe(conn, session['user_id'])
+    finally:
+        conn.close()
+    if not row or not _stripe_ready():
+        return jsonify({'success': False, 'message': 'Connect Stripe first.'}), 409
+    try:
+        link = _stripe('POST', f"/accounts/{row['account_id']}/login_links")
+    except (ValueError, _rq.RequestException) as e:
+        return jsonify({'success': False, 'message': str(e) if isinstance(e, ValueError) else 'Stripe is not answering.'}), 502
+    return jsonify({'success': True, 'url': link['url']})
+
+
+@app.route('/api/teacher/payout-info', methods=['GET', 'POST'])
+def teacher_payout_info():
+    """A teacher's own payout number and earnings. POST {"phone"}."""
+    if session.get('role') != 'teacher':
+        return jsonify({'success': False, 'message': 'Teachers only'}), 403
+    uid = session['user_id']
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        if request.method == 'POST':
+            phone = _ke_phone((request.get_json(silent=True) or {}).get('phone'))
+            if not phone:
+                return jsonify({'success': False, 'message': 'Type an M-Pesa number like 0712 345 678.'}), 400
+            conn.execute('INSERT OR REPLACE INTO teacher_payout_info (teacher_id, phone, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+                         (uid, phone, _iso(_utc_now()), uid))
+            conn.commit()
+        phone = _payout_phone(conn, uid)
+        due, pct = _payout_due(conn, _this_month())
+        mine = due.get(uid) or {'taught': 0, 'absent': 0, 'waiting': 0, 'gross': 0, 'fee': 0, 'net': 0}
+        paid = [{'month': p['month'], 'net': p['net'], 'lessons': p['lessons'], 'reference': p['reference'], 'paid_at': _an_iso(p['paid_at'])}
+                for p in conn.execute("SELECT * FROM teacher_payouts WHERE teacher_id = ? AND status = 'paid' ORDER BY id DESC LIMIT 12", (uid,)).fetchall()]
+        owed, m = [], _this_month()
+        for _ in range(6):                       # earlier months still waiting to be sent
+            m = _prev_month(m)
+            d_, _p = _payout_due(conn, m)
+            t_ = d_.get(uid)
+            if t_ and t_['net'] > 0:
+                owed.append({'month': m, 'net': t_['net'], 'lessons': t_['taught'] + t_['absent']})
+        st = _teacher_stripe(conn, uid, refresh=True) if _connect_ready() else None
+        conn.commit()
+        return jsonify({'success': True, 'phone': _mask_phone(phone) if phone else None, 'share_pct': pct, 'currency': SITE_CURRENCY,
+                        'stripe': {'available': _connect_ready(), 'connected': bool(st), 'ready': bool(st and st['ready']),
+                                   'details_due': st['details_due'] if st else 0},
+                        'mpesa_available': _b2c_ready() or _payments_ready() or SITE_CURRENCY == 'KES',
+                        'this_month': {k: mine[k] for k in ('taught', 'absent', 'waiting', 'gross', 'fee', 'net')}, 'paid': paid, 'owed': owed,
+                        'pay_day': int(_payout_setting(conn, 'pay_day') or 1)})
     finally:
         conn.close()
 
@@ -17652,4 +20395,4 @@ def api_career_test_done():
         conn.close()
 
 # the endpoints FastAPI serves (other routes above are only here because the code uses them)
-PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_config', 'api_call_incoming', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_rate', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_schedule', 'api_teacher_schedule_import', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_own_opinion', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_user', 'intro', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teachers', 'upload_profile_photo', 'whoami']
+PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_config', 'api_call_get', 'api_call_incoming', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_rate', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']
