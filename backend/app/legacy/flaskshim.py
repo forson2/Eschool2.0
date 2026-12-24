@@ -417,9 +417,39 @@ def _plain(v):
     return str(v)
 
 
+CONTEXT_PROCESSORS: list = []
+TEMPLATES = os.path.join(os.path.dirname(__file__), "templates")
+# Old templates rendered here for real, with Jinja as the old app did (tools/copy_templates.py copies them, with
+# CDN links pointed at this site's copies). Their pages loop over live data (each child, plan, grade), so they
+# can't be turned into fixed HTML ahead of time like the learner pages.
+RENDERED = ("Parent/",)
+_jinja = None
+
+
+def _jinja_env():
+    global _jinja
+    if _jinja is None:
+        from jinja2 import Environment, FileSystemLoader, select_autoescape
+        _jinja = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html", "xml"]))
+        _jinja.globals.update(url_for=url_for, get_flashed_messages=lambda *a, **k: [])
+    return _jinja
+
+
 def render_template(name, **ctx):
-    """The pages themselves are drawn by the Next.js website, from the old templates' own HTML.
-    So the old route code runs unchanged here and answers with which template it chose and its values."""
+    """Most pages are drawn by the Next.js website, from the old templates' own HTML: the old route code runs
+    unchanged here and answers with which template it chose and its values. The folders in RENDERED are
+    rendered here, with the same values the old app gave them (its context processors too)."""
+    if name.startswith(RENDERED):
+        values = {}
+        for fn in CONTEXT_PROCESSORS:
+            values.update(fn() or {})
+        values.update(session=session, request=request, config={})
+        values.update(ctx)
+        html = _jinja_env().get_template(name).render(**values)
+        r = Response(html, mimetype="text/html")
+        r.headers[TEMPLATE_HEADER] = name
+        r.headers["X-Eschool-Rendered"] = "1"
+        return r
     r = Response(dumps({"template": name, "context": _plain(ctx)}), mimetype="application/json")
     r.headers[TEMPLATE_HEADER] = name
     return r
@@ -533,6 +563,8 @@ class LegacyApp:
         return fn
 
     def context_processor(self, fn):
+        # the old app's shared template values (CURRENCY, the avatar, the country name...), for pages rendered here
+        CONTEXT_PROCESSORS.append(fn)
         return fn
 
     def errorhandler(self, *a):

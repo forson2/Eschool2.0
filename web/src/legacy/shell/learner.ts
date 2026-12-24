@@ -37,6 +37,7 @@ export async function learnerPage(
       // Jinja's [:1] takes one character (Array.from, so a letter outside the basic plane stays whole)
       initials_as_typed: (Array.from(s.firstname || "")[0] ?? "") + (Array.from(s.lastname || "")[0] ?? ""),
       country_label: s.country_name || "Learner", quote_text: s.quote_text, quote_author: s.quote_author,
+      user_id: String(s.user_id),
       ...extra.text,
     },
     json: { email: s.email, user_id: s.user_id, course_ids: s.course_ids, firstname: s.firstname || "", ...extra.json },

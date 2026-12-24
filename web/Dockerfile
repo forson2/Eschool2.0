@@ -14,11 +14,14 @@ COPY web ./web
 RUN --mount=type=cache,target=/app/web/.next/cache cd web && npm run build
 
 FROM node:22-alpine
-ENV NODE_ENV=production
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
-COPY --from=build /app/packages/shared ./packages/shared
-COPY --from=build /app/web ./web
+# Only the standalone server (about 1,600 files) goes into the image, not the whole node_modules
+# (tens of thousands of files), which took hours to save on a slow hard disk and could fail.
+COPY --from=build --chown=node /app/web/.next/standalone ./
+COPY --from=build --chown=node /app/web/public ./web/public
+COPY --from=build --chown=node /app/web/.next/static ./web/.next/static
 WORKDIR /app/web
 USER node
 EXPOSE 3000
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

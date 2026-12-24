@@ -20,7 +20,7 @@ if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 Expand-Archive -LiteralPath $zip.FullName -DestinationPath $tmp -Force
 
 # copy, and list every file that was added, changed or removed
-$log = robocopy "$tmp\eschool-v2" $Proj /MIR /XD .git node_modules .next .expo .venv __pycache__ /XF .env .env.local *.db /FP /NJH /NJS /NDL /NP /NS /NC
+$log = robocopy "$tmp\eschool-v2" $Proj /MIR /XD .git node_modules .next .expo .venv __pycache__ /XF update.ps1 .env .env.local *.db /FP /NJH /NJS /NDL /NP /NS /NC
 # new and changed files are listed with the zip's path, removed ones with the project's path
 $src = "$tmp\eschool-v2"
 $changed = @($log | ForEach-Object { $_.Trim() } | Where-Object { $_ -like "$src*" -or $_ -like "$Proj*" } | ForEach-Object { if ($_ -like "$src*") { $Proj + $_.Substring($src.Length) } else { $_ } })
@@ -58,15 +58,44 @@ if ($services.Count) {
   Write-Host "Rebuilding: $($services -join ', ') (this can take a while)" -ForegroundColor Cyan
   docker compose build @services
   if ($LASTEXITCODE -ne 0) {
-    Write-Host "The build stopped with an error. Run this update again (it carries on from where it stopped). If it fails again, send Claude the lines above." -ForegroundColor Red
-    docker compose up -d
+    # don't touch the running containers here: after a failed build Docker Desktop is often stuck, and swapping them hangs
+    Write-Host "The build stopped with an error. Your old version is still running." -ForegroundColor Red
+    Write-Host "Quit Docker Desktop (right-click the whale icon > Quit), open it again, wait until it says it's running, then run this update again (it carries on from where it stopped). If it fails again, send Claude the lines above." -ForegroundColor Red
     return
   }
   foreach ($s in $services) { Set-Content "$stampDir\$s.txt" $parts[$s] }
 } else {
   Write-Host "Website and backend unchanged since the last finished build - no rebuild needed" -ForegroundColor Green
 }
-docker compose up -d
+# Start everything. On a slow disk the database can take minutes to say it's ready (most of all right after a
+# build), and Docker then refuses to start the backend: wait for the database and try again, up to 4 times.
+function Wait-Db {
+  for ($j = 0; $j -lt 100; $j++) {   # up to 5 minutes
+    $st = docker inspect -f "{{.State.Health.Status}}" eschool-v2-db-1 2>$null
+    if ($st -eq "healthy") { return $true }
+    Start-Sleep 3
+  }
+  return $false
+}
+$upOk = $false
+for ($try = 1; $try -le 4 -and -not $upOk; $try++) {
+  docker compose up -d db | Out-Null
+  if (-not (Wait-Db)) { Write-Host "The database is still starting..." -ForegroundColor Yellow }
+  docker compose up -d
+  if ($LASTEXITCODE -eq 0) { $upOk = $true; break }
+  if ($try -eq 2) {
+    # Docker Desktop sometimes can't stop an old container ("did not receive an exit event"): remove it and start again
+    Write-Host "Docker couldn't swap a container - removing the old one and starting again..." -ForegroundColor Yellow
+    foreach ($s in @("api", "web")) { docker compose rm -s -f $s | Out-Null }
+  } else {
+    Write-Host "Not started yet (the disk is busy) - trying again ($try of 4)..." -ForegroundColor Yellow
+  }
+  Start-Sleep 10
+}
+if (-not $upOk) {
+  Write-Host "Docker Desktop is stuck. Quit Docker Desktop (right-click the whale icon > Quit), open it again, wait until it says it's running, then run this update again." -ForegroundColor Red
+  return
+}
 
 Write-Host "Waiting for the backend..." -ForegroundColor Cyan
 $ok = $false

@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 75 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 86 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -110,6 +110,12 @@ python e2e/test_mobile_progress.py                # the app's Progress: the same
 python e2e/test_mobile_leaderboard.py             # the app's Leaderboard (podium, your place, search, tabs) and Achievements
 python e2e/test_mobile_points.py                  # the app's Eschool Points: balance, redeem a title, wear it, history
 python e2e/test_mobile_schedule.py                # the app's Schedule: events, done, repeating, marked days, plans, a goal
+python e2e/test_mobile_career.py                  # the app's Career growth: readiness, a mission, explore and save, the interest test
+python e2e/test_mobile_resources.py               # the app's Resources: list, kinds, search, save, like, a PDF, a picture, a video
+python e2e/test_mobile_live.py                    # the app's Live classes: a real class streamed from a fake-camera studio, chat, hand, rating
+python e2e/test_mobile_strategies.py              # the app's Strategies: a review quiz, the focus timer, the quiz, Surprise me, a guide, flashcards, tips
+python e2e/test_mobile_help.py                    # the app's Help & Support: questions, a ticket sent, the team's reply, more info, solved
+python e2e/test_mobile_teachers.py                # the app's Teachers and Plans: ask a teacher, accepted, pay window, withdraw; the plans
 ```
 
 ## Moving users from the old app
@@ -318,8 +324,90 @@ Run `python tools/port_public.py /path/to/old/templates` again if an old templat
   goals (set one: EP, quizzes, module tests, a course, learning days or a quiz streak, by a date). The schedule is kept
   in the account (the old site's `/api/teacher/schedule` endpoints), so the website and the app show the same; the
   Dashboard calendar shows it too. Getting started steps now open the screen where each step is done.
+- Career growth (from Menu, a Getting started step, or the Leaderboard's "My career"): readiness for your dream
+  career, the path to it, the subjects it needs with your grades, the steps, the career badge levels, how you compare
+  with learners who chose the same career, and the career of the week; this week's missions (each opens after the one
+  before; EP for right answers); Explore (the website's career list, saved careers kept with your saved storage);
+  and the interest test (the website's 15 questions; the result is saved, and the "test" step is ticked). The app
+  sends the grades the Progress page works out, as the website's page does. The list and questions are in
+  `mobile/src/data/careers.json`, copied from the old page.
+- Resources (from Menu): Eschool's videos, notes, past papers and pictures, as on the old Resources page: the same
+  kinds (All, Videos, Documents, Images, Audio, Saved), search, grade and sort, likes and saves (kept on the account,
+  so they follow you to the website), and views counted once per person. A resource opens full screen: videos and
+  sound in the player (no download button), PDFs page by page with PDF.js, pictures, and Office files through
+  Google's viewer, as before. Files are served at their old address (`/uploads/<id>/<file>`) with the old rules:
+  pictures are open, everything else needs a sign-in. The app's players get a signed link that works for 6 hours
+  (`GET /api/v1/files/sign`), because they can't send the sign-in token. The old `/static/uploads/<id>/...`
+  address is closed, as in the old app. PDF.js 3.11.174 is served by the API (`backend/app/static/pdfjs`, from
+  npm) instead of a CDN.
+- Live classes (from Menu): the old Live Classes page. Live now, Upcoming, My reminders and Recently ended (it opens on
+  Upcoming when nothing is live, as before), search, subject and day filters, a "Next up" card, times in East Africa
+  Time with countdowns, and reminders (a notification 10 minutes before and when it goes live). Opening a class asks
+  once about recording (as before), then shows the countdown, "waiting for the teacher", and the class itself: the
+  teacher's camera or screen and voice, how many are watching, REC, the chat (paused when the teacher pauses it),
+  raising a hand, and rating the class out of 10 when it ends. Classes are for Basic and Pro, as before.
+  The picture comes straight from the teacher's studio over WebRTC, as on the website. The app has no WebRTC of its own
+  in Expo Go, so a small player page in a web view does just that part (`components/live/playerHtml.ts`); the app
+  itself checks the class every 1.5 s and passes the connection messages in and out, so the player never sees the
+  sign-in. The teacher's side (the studio) is the website's.
+- Strategies (from Menu): the old Learning Strategies Hub, with its four tabs.
+  For me: Review today (a module you passed comes back after 1, 3, 7, 14 and 30 days as a short quiz from that
+  module, +3 EP), the focus timer (Pomodoro: 25/40/50 minutes, breaks, a long break after 4 blocks, +2 EP for blocks of
+  20 minutes or more, this week's minutes), "Picked for you" with the reason from your own scores, the 5-question
+  "Which strategies suit you?" quiz, Surprise me (3 spins a day, +5 EP for doing the task), and Strategies I'm using.
+  All strategies: the 10 guides with search, type, difficulty, length and sort, each guide with its example, steps to
+  tick off (kept with your account), tips and the research. Study tools: flashcards from your notes, and "Explain it
+  simply" saved as a note. Community tips: share (no phone numbers or links, as before), like, report, delete your own.
+  The guides are in `mobile/src/data/strategies.json`, copied from the old page.
+- Help & Support (from Menu): the old page's three tabs. My tickets (with filters, each ticket's progress from
+  Sent to Answered to Resolved, the team's reply marked "New reply" until opened, Add more information, My problem is
+  solved, reopening), Questions (the 21 answers with search; the EP numbers come from the server, as before), and
+  Contact us (subject with suggested answers, topic, how urgent, the message; a report is made Urgent unless you
+  choose otherwise). It opens on Questions when you haven't sent a ticket yet. Every item of the old sidebar is now
+  in the app.
+- Teachers (Dashboard quick action): the old Find a teacher page. My teachers (each request's status, price, the
+  teacher's note, lessons paid/used/to book, booked lessons you can cancel more than 2 hours ahead, past lessons to
+  rate, Pay for lessons, End lessons with what's refunded, Withdraw a request, Message) and Teachers you can hire
+  (search, subject, sort by best match, score, price or lessons taught; About; Ask for lessons).
+- Plans (Dashboard quick action, Teachers, or a locked live class): Free, Basic and Pro with their features and
+  prices, buying by card (Stripe's page, then the app waits for it to be confirmed) or with an M-Pesa code, and your
+  payments (withdraw one that's still being checked). Paying needs Eschool's M-Pesa or Stripe details in the backend's
+  settings, as before; without them the buttons say "Coming soon" and point to the Points page.
+- Everything the old learner site had is now in the app.
+- The database layer now also handles SQLite's `a IS b` between two columns (PostgreSQL: `IS NOT DISTINCT FROM`).
 - Parts that are on the website but not in the app yet open a "coming soon" page and are marked "Soon" in the Menu
   (`mobile/src/lib/pages.ts`).
+
+### Website: the rest of the learner pages
+
+The website now has every page of the old learner sidebar, each the old template's own HTML, unchanged
+(`tools/port_learner.py` → `web/src/legacy/shell/<Page>.ts`, routes in `web/src/app/<address>/route.ts` through
+`legacy/shell/oldLearnerRoute.ts`): /leaderboard, /achievements, /points, /schedule (with the parent-goals card when
+there are goals), /careerD, /resourses (and /resources), /live, /strategies, /support (learners get Help & Support;
+visitors still get the public page; /policies is back too), /teachers and /plans. Resource files are served at their
+old address (/uploads/<id>/<file>) through the website, with video seeking. PDF.js comes from this site
+(`web/public/vendor/pdfjs-3.11.174`, the same file as the CDN's, so the page's integrity check still passes).
+Compared with the old site by `e2e/parity/learner_pages.py` (PHONE=1 for phones): the same pixels apart from data
+(the learner number on the badge, and lists that have more test content in the new database).
+
+### Website: the Docker image
+
+`next.config.ts` has `output: "standalone"`: the build keeps only the files the server needs (about 1,600) and the
+image runs `node server.js`, with `public/` and `.next/static` copied next to it. The image used to carry the whole
+node_modules (tens of thousands of files), which on a slow hard disk took hours to save and could fail.
+
+### Website: the parent area
+
+The old parent pages (/parent-dashboard, /parent-children, /parent-progress, /parent-goals, /parent-controls,
+/parent-message, /parent-teacher, /parent-link, /parent-settings, /parent-support) are drawn from live data on the
+server (each child's card, plan, grades, rank...), so they can't be fixed HTML like the learner pages. Instead the
+API renders them itself with Jinja, as the old app did: `tools/copy_templates.py` copies templates/Parent into
+`backend/app/legacy/templates/Parent` (CDN links pointed at this site's copies, nothing else changed), and
+`flaskshim.render_template` renders that folder with the old route's values and the old app's shared values
+(`_currency_context`, `inject_user`). The website passes those pages through as they come. All their endpoints
+(children, progress, controls, pause and bonus time, contacts and requests, activity, goals, linking) are ported.
+Compared with the old site by `e2e/parity/parent_pages.py` (PHONE=1 for phones): the same pixels apart from data
+(the child's badge number, and test live classes and teachers that only the new database has).
 
 ## Things that work differently on purpose
 

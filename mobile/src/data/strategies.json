@@ -1,0 +1,262 @@
+[
+ {
+  "id": 1,
+  "title": "Active Recall",
+  "category": "memorization",
+  "icon": "fa-brain",
+  "difficulty": "medium",
+  "timeRequired": "15-30 min",
+  "evidence": "strong",
+  "description": "Test yourself instead of re-reading. Pulling information out of memory is what makes it stick.",
+  "longDescription": "Active recall means closing your notes and trying to bring the information back from memory: answering questions, writing out what you remember or using flashcards. Each attempt, even a wrong one, strengthens memory far more than reading the same page again.",
+  "research": "Practice testing is one of the two study methods rated \"high utility\" in the Dunlosky et al. (2013) review. It helped across many subjects and test types (the studies were mostly with older students).",
+  "example": "Mathematics: after a lesson on quadratic equations, close your book and write the steps for factorising x² + 5x + 6 from memory, then check.",
+  "steps": [
+   "Study one section of the material",
+   "Close the book and write down everything you remember",
+   "Check against the source and mark what you missed",
+   "Re-study only the parts you missed",
+   "Test yourself again the next day"
+  ],
+  "tips": [
+   "Turn headings into questions before you read",
+   "Flashcards work well: say the answer before flipping",
+   "Explain the topic out loud to a friend",
+   "Getting answers wrong is fine; it still helps you learn"
+  ]
+ },
+ {
+  "id": 2,
+  "title": "Pomodoro Technique",
+  "category": "mastery",
+  "icon": "fa-clock",
+  "difficulty": "easy",
+  "timeRequired": "15-30 min",
+  "evidence": "limited",
+  "description": "Work in focused 25-minute blocks with short breaks to stay fresh and avoid putting work off.",
+  "longDescription": "The Pomodoro Technique splits study time into focused blocks (usually 25 minutes) separated by short breaks. It is less a learning method and more a way to get started, keep focus and avoid burnout.",
+  "research": "There is little research on the exact 25/5 timing, so it is rated \"limited\". That is about the timing, not about usefulness: short, planned breaks are a practical way to start work and avoid distraction. Adjust the lengths to what works for you.",
+  "example": "Kiswahili: one 25-minute block on ngeli za nomino (no phone), 5 minutes away from the desk, then a second block on insha.",
+  "steps": [
+   "Pick one task and put your phone away",
+   "Set a timer for 25 minutes",
+   "Work only on that task until the timer ends",
+   "Take a 5-minute break away from the screen",
+   "After 4 blocks, take a longer 15–30 minute break"
+  ],
+  "tips": [
+   "Write down distracting thoughts and come back to them later",
+   "Count your blocks to see your progress",
+   "Try 40/10 or 50/10 for deep work",
+   "Stand up and move during breaks"
+  ]
+ },
+ {
+  "id": 3,
+  "title": "SQ3R Reading Method",
+  "category": "reading",
+  "icon": "fa-book",
+  "difficulty": "medium",
+  "timeRequired": "15-30 min",
+  "evidence": "moderate",
+  "description": "Survey, Question, Read, Recite, Review: a structured way to understand and remember what you read.",
+  "longDescription": "SQ3R turns reading into an active task. You preview the chapter, set questions, read to answer them, recite the answers from memory and then review. The recite and review steps build in active recall.",
+  "research": "Research on SQ3R itself is mixed. Its recite and review steps are a form of self-testing, which is well supported, so do not skip them.",
+  "example": "English: before reading a set-book chapter, turn its title into \"What does this chapter show about the main character?\" and answer it from memory afterwards.",
+  "steps": [
+   "Survey: skim headings, summaries and pictures",
+   "Question: turn each heading into a question",
+   "Read: read to answer your questions",
+   "Recite: answer each question from memory",
+   "Review: go over everything within 24 hours"
+  ],
+  "tips": [
+   "Write your questions in the margin or a notebook",
+   "Keep recite answers short, in your own words",
+   "Use the review step as a mini quiz",
+   "Do one section at a time for long chapters"
+  ]
+ },
+ {
+  "id": 4,
+  "title": "Memory Palace",
+  "category": "memorization",
+  "icon": "fa-building",
+  "difficulty": "advanced",
+  "timeRequired": "1+ hour",
+  "evidence": "moderate",
+  "description": "Place things you need to remember along a route through a familiar place, then walk it in your mind.",
+  "longDescription": "The Memory Palace (method of loci) links each item you want to remember to a spot in a place you know well, like your home. Walking the route in your mind brings the items back in order.",
+  "research": "It works well for ordered lists, names and facts after some practice, and is used by memory champions. It is less useful for understanding complex ideas, and building a first palace takes time.",
+  "example": "CSL: place the steps of a community project (identify the need, plan, act, reflect, report) at the gate, door, sitting room, kitchen and bedroom of your home.",
+  "steps": [
+   "Choose a place you know very well",
+   "Plan a fixed route through it with clear stops",
+   "Create a vivid, unusual image for each item",
+   "Place one image at each stop along the route",
+   "Walk the route in your mind several times"
+  ],
+  "tips": [
+   "Strange, funny or exaggerated images are easier to remember",
+   "Start with 5–10 items before going bigger",
+   "Use a different place for each subject",
+   "Review the route with spaced repetition"
+  ]
+ },
+ {
+  "id": 5,
+  "title": "Spaced Repetition",
+  "category": "memorization",
+  "icon": "fa-calendar-check",
+  "difficulty": "medium",
+  "timeRequired": "15-30 min",
+  "evidence": "strong",
+  "description": "Review at growing intervals, just before you would forget, to keep knowledge for the long term.",
+  "longDescription": "Instead of cramming, you review the same material several times with longer gaps in between. Each review comes just as the memory starts to fade, which makes it stronger and longer-lasting.",
+  "research": "Distributed (spaced) practice is the other method rated \"high utility\" in the Dunlosky et al. (2013) review. Spacing your reviews beats cramming the same total time.",
+  "example": "Mathematics: learn the circle theorems on Monday, quiz yourself on Tuesday, Friday, next Friday and once a month until the exam.",
+  "steps": [
+   "Learn the new material",
+   "Review it the next day",
+   "Review again after about 3 days",
+   "Then after a week",
+   "Then after a month, and keep stretching the gap"
+  ],
+  "tips": [
+   "No phone? Use a Leitner box: 3 boxes of cards. Box 1 daily, box 2 every 3 days, box 3 weekly. A right answer moves a card up; a wrong one sends it back to box 1",
+   "Apps like Anki schedule the reviews for you",
+   "Combine with active recall: quiz yourself, don't re-read",
+   "Short daily sessions beat long irregular ones"
+  ]
+ },
+ {
+  "id": 6,
+  "title": "Feynman Technique",
+  "category": "mastery",
+  "icon": "fa-chalkboard-teacher",
+  "difficulty": "medium",
+  "timeRequired": "15-30 min",
+  "evidence": "moderate",
+  "description": "Explain a topic in simple words. Where you get stuck shows exactly what to study next.",
+  "longDescription": "Named after physicist Richard Feynman: you explain a concept as if teaching a younger student. Gaps and fuzzy parts in your explanation show what you don't truly understand yet.",
+  "research": "It builds on self-explanation, rated \"moderate utility\" in the Dunlosky et al. (2013) review, and on learning by teaching.",
+  "example": "Mathematics: explain to a younger sibling why the gradient of a straight line is \"rise over run\", using the stairs at home.",
+  "steps": [
+   "Pick one concept and write its name at the top of a page",
+   "Explain it in simple words, as if to a 12-year-old",
+   "Mark the places where you got stuck or used jargon",
+   "Go back to your notes to fill those gaps",
+   "Explain it again, shorter and simpler"
+  ],
+  "tips": [
+   "Use everyday examples and comparisons",
+   "Draw a simple diagram with your explanation",
+   "Teach a classmate and ask them to question you",
+   "If you can't simplify it, you haven't understood it yet"
+  ]
+ },
+ {
+  "id": 7,
+  "title": "Skimming",
+  "category": "reading",
+  "icon": "fa-bolt",
+  "difficulty": "easy",
+  "timeRequired": "5-10 min",
+  "evidence": "limited",
+  "description": "Preview a text quickly to find the main points, then slow down for the parts that matter.",
+  "longDescription": "Skimming helps you get the outline of a text quickly, find key points and decide what needs careful reading. It is great for previews and finding information, but not a replacement for careful study.",
+  "research": "Research finds that reading much faster usually means understanding less, so \"speed reading\" claims are not supported. Skimming works best for previewing or searching, followed by careful reading of the important parts.",
+  "example": "English comprehension: skim the passage and the questions first (2 minutes), then read slowly only the paragraphs the questions point to.",
+  "steps": [
+   "Read the title, introduction and conclusion first",
+   "Skim headings and the first sentence of each paragraph",
+   "Look for keywords, bold text, figures and tables",
+   "Decide which parts need careful reading",
+   "Read those parts slowly and check your understanding"
+  ],
+  "tips": [
+   "Set a clear goal: \"what am I looking for?\"",
+   "Use a finger or pen to guide your eyes",
+   "Slow down for difficult or exam material",
+   "Check yourself with a few questions afterwards"
+  ]
+ },
+ {
+  "id": 8,
+  "title": "Mind Mapping",
+  "category": "reading",
+  "icon": "fa-project-diagram",
+  "difficulty": "easy",
+  "timeRequired": "15-30 min",
+  "evidence": "limited",
+  "description": "Draw how ideas connect: main topic in the middle, branches for key ideas and details.",
+  "longDescription": "A mind map shows a topic visually: the main idea in the centre, branches for key concepts and smaller branches for details. It helps you see the big picture and how ideas link together.",
+  "research": "There is less research on mind maps than on the methods above, and results vary. Drawing the map yourself and then redrawing it from memory (active recall) is the most useful way to use it.",
+  "example": "Kiswahili: put \"Fasihi simulizi\" in the middle with branches for hadithi, semi, methali and vitendawili, each with one example.",
+  "steps": [
+   "Write the main topic in the centre of a page",
+   "Add a branch for each key idea",
+   "Add smaller branches for details and examples",
+   "Use colours or small drawings for each branch",
+   "Later, redraw the map from memory and compare"
+  ],
+  "tips": [
+   "Use keywords, not sentences",
+   "Draw links between related branches",
+   "One page per topic keeps it clear",
+   "Redrawing from memory turns it into active recall"
+  ]
+ },
+ {
+  "id": 9,
+  "title": "Interleaved Practice",
+  "category": "mastery",
+  "icon": "fa-shuffle",
+  "difficulty": "medium",
+  "timeRequired": "15-30 min",
+  "evidence": "moderate",
+  "description": "Mix different types of problems in one session instead of practising one type at a time.",
+  "longDescription": "Instead of doing 20 problems of the same type in a row, you mix types (e.g. fractions, decimals and percentages). It feels harder, but it teaches you to recognise which method each problem needs.",
+  "research": "Rated \"moderate utility\" in the Dunlosky et al. (2013) review. Mixing problem types improved test results in maths in several studies, even though learners often feel they are doing worse while practising.",
+  "example": "Mathematics: mix 4 simultaneous equations, 4 quadratics and 4 inequalities from a past paper, and name the method before solving each.",
+  "steps": [
+   "Choose 2–4 related topics you have already learned",
+   "Collect practice problems for each",
+   "Shuffle them so the type changes often",
+   "For each problem, first name the method it needs",
+   "Check answers and note which types you mix up"
+  ],
+  "tips": [
+   "Use it after you understand each topic on its own",
+   "Old exam papers are naturally mixed",
+   "Expect it to feel harder; that is the point",
+   "Combine with spacing: revisit old topics in the mix"
+  ]
+ },
+ {
+  "id": 10,
+  "title": "Elaborative Questioning",
+  "category": "reading",
+  "icon": "fa-circle-question",
+  "difficulty": "easy",
+  "timeRequired": "5-10 min",
+  "evidence": "moderate",
+  "description": "Keep asking \"why is this true?\" and \"how does it connect?\" while you study.",
+  "longDescription": "Elaborative questioning (elaborative interrogation) means explaining to yourself why a fact is true and how it links to what you already know. Linked knowledge is easier to remember and use.",
+  "research": "Rated \"moderate utility\" in the Dunlosky et al. (2013) review. It helps most with facts and when you already know something about the topic.",
+  "example": "CSL: \"Why does the project start with a needs survey?\" Because the community, not us, knows what it needs most.",
+  "steps": [
+   "Read a fact or idea",
+   "Ask yourself \"why is this true?\"",
+   "Answer in your own words, without looking",
+   "Connect it to something you already know",
+   "Check your answer against the material"
+  ],
+  "tips": [
+   "Write your \"why\" answers in the margin",
+   "Compare: \"how is this different from…?\"",
+   "Ask real-life questions: \"where would I see this?\"",
+   "Works well with a study partner"
+  ]
+ }
+]

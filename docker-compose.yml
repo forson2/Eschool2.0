@@ -15,8 +15,9 @@ services:
       # -h 127.0.0.1: only the real server listens on TCP, not the temporary one used while setting up
       test: ["CMD-SHELL", "pg_isready -U eschool -h 127.0.0.1"]
       interval: 5s
-      timeout: 5s
-      retries: 30
+      # a busy hard disk (e.g. during a build) can make one check slow: give each one longer, and allow many misses
+      timeout: 20s
+      retries: 60
       # a brand-new database sets itself up first; on slower computers that takes a few minutes
       start_period: 180s
 
@@ -51,6 +52,8 @@ services:
       dockerfile: web/Dockerfile
     environment:
       API_URL: http://api:8000
+      # listen on every address inside the container, so port 3000 on your PC reaches it
+      HOSTNAME: 0.0.0.0
       # 1 = cookies only over https (a real site). 0 = also over plain http, to open the site from a phone on
       # your Wi-Fi at http://<computer's IP>:3000. Set COOKIE_SECURE=1 in .env when the site is online with https.
       COOKIE_SECURE: ${COOKIE_SECURE:-0}

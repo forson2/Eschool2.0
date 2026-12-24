@@ -381,7 +381,7 @@ function GettingStarted({ starter }: { starter: Starter }) {
         </View>
         {starter.steps.map((s) => {
           // where each step is done in the app
-          const to = ({ module: '/courses', friend: '/friends', goal: '/schedule?tab=goals', mission: '/soon/career', parent: '/settings/parents' } as Record<string, string>)[s.key];
+          const to = ({ module: '/courses', friend: '/friends', goal: '/schedule?tab=goals', mission: '/career', parent: '/settings/parents' } as Record<string, string>)[s.key];
           const opensInApp = !!to && !s.done;
           const row = (
             <View style={styles.step}>
@@ -414,8 +414,8 @@ const QUICK: { key: string; label: string; icon: IconName; bg: string; fg: strin
   { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: '#B7791F', to: '/leaderboard' },
   { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: '#6550C4', to: '/achievements' },
   { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: '#C8602D', to: '/points' },
-  { key: 'teachers', label: 'Teachers', icon: 'users', bg: palette.mint, fg: '#1E8E74', to: '/soon/teachers' },
-  { key: 'plans', label: 'Plans', icon: 'crown', bg: palette.rose, fg: '#C24A6E', to: '/soon/plans' },
+  { key: 'teachers', label: 'Teachers', icon: 'users', bg: palette.mint, fg: '#1E8E74', to: '/teachers' },
+  { key: 'plans', label: 'Plans', icon: 'crown', bg: palette.rose, fg: '#C24A6E', to: '/plans' },
 ];
 
 function QuickActions() {

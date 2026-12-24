@@ -55,6 +55,20 @@ def prepare(src: str) -> str:
     src = src.replace("{{ course_country_name if course_country != 'OT' else 'your country' }}", "@@text:course_country_label@@")
     src = src.replace("{{ course_country_name }}", "@@text:course_country_name@@")
     src = src.replace('{% for src in course_scripts %}\n<script src="{{ src }}"></script>\n{% endfor %}', "@@scripts:course_scripts@@")
+    # the points page (its avatar's initials)
+    src = src.replace("{{ ((me.firstname if me is defined else session.get('firstname', '')) or '')[:1] | tojson }}", "@@json:first_initial@@")
+    src = src.replace("{{ ((me.lastname if me is defined else session.get('lastname', '')) or '')[:1] | tojson }}", "@@json:last_initial@@")
+    # the schedule page: goals a parent set (a card shown only when there are some)
+    src = src.replace('{% if has_parent_goals %}{% include "Learner/goals-card.html" %}{% endif %}',
+                      '@@if:parent_goals@@{% include "Learner/goals-card.html" %}@@else:parent_goals@@@@endif:parent_goals@@')
+    # live classes and strategies: the signed-in person's id
+    src = src.replace("{{ session.get('user_id') }}", "@@text:user_id@@")
+    src = src.replace("{{ (session.get('user_id') or 0) | tojson }}", "@@json:user_id@@")
+    # help & support: the real EP rules
+    src = src.replace("{{ (ep_rules or {}) | tojson }}", "@@json:ep_rules@@")
+    # teachers and plans: a linked parent, and the site's currency (every learner pays for themselves: independent)
+    src = re.sub(r"\{%\s*if has_parent\s*%\}(.*?)\{%\s*endif\s*%\}", r"@@if:has_parent@@\1@@else:has_parent@@@@endif:has_parent@@", src, flags=re.S)
+    src = src.replace("{{ CURRENCY }}", "@@text:currency@@")
     return src
 
 
@@ -82,6 +96,7 @@ CTX = {
     "firstname": "@@text:firstname@@", "lastname": "@@text:lastname@@",
     "quote_text": "@@text:quote_text@@", "quote_author": "@@text:quote_author@@",
     "role": "student", "session": {"user_id": 1, "role": "student"},
+    "independent": True,      # _is_self_payer(): true for every signed-in learner
 }
 
 
@@ -89,6 +104,9 @@ LOCAL = [  # the same files, served from this site instead of the CDNs (nothing 
     ("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css", "/vendor/fontawesome-6.4.0/css/all.min.css"),
     (re.compile(r"https://fonts\.googleapis\.com/css2\?family=Poppins:wght@300;400;500;600;700&(amp;)?family=Open\+Sans:wght@300;400;500&(amp;)?display=swap"),
      "/vendor/fonts/learner.css"),
+    # PDF.js 3.11.174 (the resources page): the same file from npm, so the page's integrity hash still matches
+    ("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "/vendor/pdfjs-3.11.174/pdf.min.js"),
+    ("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js", "/vendor/pdfjs-3.11.174/pdf.worker.min.js"),
 ]
 
 

@@ -66,11 +66,8 @@ with sync_playwright() as p:
     pg.get_by_role("tab", name="Menu", exact=True).click()
     labels = [pg.get_by_test_id(f"menu-{k}").get_attribute("aria-label") for k in
               ("dashboard", "courses", "schedule", "career", "progress", "resources", "live", "strategies", "messages", "settings", "support")]
-    assert labels[0] == "Dashboard" and labels[2] == "Schedule" and labels[3] == "Career growth, coming soon" and labels[-1] == "Help & Support, coming soon", labels
+    assert labels[0] == "Dashboard" and labels[2] == "Schedule" and labels[3] == "Career growth" and labels[5] == "Resources" and labels[6] == "Live classes" and labels[7] == "Strategies" and labels[-1] == "Help & Support" and not any("coming soon" in (x or "") for x in labels), labels
     shot(pg, "00_menu")
-    pg.get_by_test_id("menu-career").click()
-    expect(pg.get_by_text("Coming to the app soon")).to_be_visible(timeout=10000)
-    back(pg)
     pg.get_by_role("tab", name="Dashboard", exact=True).click()
     pg.wait_for_timeout(800)
 

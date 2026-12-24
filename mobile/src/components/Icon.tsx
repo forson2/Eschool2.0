@@ -13,12 +13,23 @@ export type IconName =
   | 'atom' | 'cross' | 'globe' | 'car' | 'cog' | 'dna' | 'flask' | 'laptop' | 'code' | 'leaf' | 'chip' | 'palette'
   | 'sprout' | 'sqrt' | 'wrench' | 'arrowRight' | 'refresh' | 'list' | 'checkCircle' | 'bolt' | 'layers' | 'paperclip'
   // settings
-  | 'user' | 'mail' | 'eye' | 'pen' | 'copy' | 'download' | 'trash' | 'sliders' | 'plus';
+  | 'user' | 'mail' | 'eye' | 'pen' | 'copy' | 'download' | 'trash' | 'sliders' | 'plus'
+  // resources
+  | 'heart' | 'heartFill' | 'bookmark' | 'bookmarkFill' | 'headphones' | 'image' | 'file' | 'fileText' | 'grid';
 
 const P: Record<IconName, React.ReactNode> = {
   plus: <Path d="M12 5v14M5 12h14" />,
   user: <><Circle cx={12} cy={8} r={4} /><Path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1" /></>,
   mail: <><Rect x={3} y={5} width={18} height={14} rx={2.5} /><Path d="m3.5 7 8.5 6 8.5-6" /></>,
+  heart: <Path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.1 4.4 6.2C19.5 15.4 12 20 12 20z" />,
+  heartFill: <Path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.5 3.1 4.4 6.2C19.5 15.4 12 20 12 20z" fill="currentColor" />,
+  bookmark: <Path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z" />,
+  bookmarkFill: <Path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 0 1 1-1z" fill="currentColor" />,
+  headphones: <><Path d="M3.5 17v-4.5a8.5 8.5 0 0 1 17 0V17" /><Rect x={3.5} y={14} width={4.5} height={6.5} rx={1.8} /><Rect x={16} y={14} width={4.5} height={6.5} rx={1.8} /></>,
+  image: <><Rect x={3} y={4} width={18} height={16} rx={3} /><Circle cx={9} cy={9.5} r={1.8} /><Path d="m3.5 17.5 5-5 4 4 2.5-2.5 5.5 5" /></>,
+  file: <><Path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><Path d="M14 3v5h5" /></>,
+  fileText: <><Path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><Path d="M14 3v5h5M9 13h6M9 17h4" /></>,
+  grid: <><Rect x={3.5} y={3.5} width={7} height={7} rx={2} /><Rect x={13.5} y={3.5} width={7} height={7} rx={2} /><Rect x={3.5} y={13.5} width={7} height={7} rx={2} /><Rect x={13.5} y={13.5} width={7} height={7} rx={2} /></>,
   eye: <><Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><Circle cx={12} cy={12} r={3} /></>,
   pen: <><Path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z" /><Path d="m13.5 6.5 4 4" /></>,
   copy: <><Rect x={8} y={8} width={13} height={13} rx={2.5} /><Path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8" /></>,
@@ -114,6 +125,11 @@ const FA: Record<string, IconName> = {
   'fa-dragon': 'flame', 'fa-mobile-screen': 'device', 'fa-right-to-bracket': 'device', 'fa-layer-group': 'cubes',
   'fa-folder-open': 'book', 'fa-cloud-arrow-up': 'cubes', 'fa-hand': 'hands', 'fa-moon': 'clock', 'fa-bed': 'clock',
   'fa-circle-half-stroke': 'star', 'fa-circle': 'star',
+  // career and subject icons
+  'fa-compass-drafting': 'pen', 'fa-futbol': 'trophy', 'fa-hands-holding-circle': 'hands', 'fa-helmet-safety': 'shield',
+  'fa-landmark': 'book', 'fa-music': 'sparkle', 'fa-newspaper': 'book', 'fa-paw': 'hands', 'fa-plane-departure': 'rocket',
+  'fa-prescription-bottle-medical': 'shield', 'fa-square-root-variable': 'calculator', 'fa-tractor': 'globe',
+  'fa-user-doctor': 'user', 'fa-user-nurse': 'user',
   // achievements
   'fa-anchor': 'shield', 'fa-arrow-trend-up': 'chart', 'fa-arrow-up': 'rocket', 'fa-battery-full': 'bolt',
   'fa-bolt': 'bolt', 'fa-bolt-lightning': 'bolt', 'fa-box-archive': 'layers', 'fa-brain': 'bulb', 'fa-building-columns': 'book',
@@ -135,7 +151,7 @@ export const fromFa = (fa: string | null | undefined): IconName => FA[String(fa 
 
 export function Icon({ name, size = 22, color = '#0D1730', stroke = 1.8 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" color={color} stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       {P[name]}
     </Svg>
   );

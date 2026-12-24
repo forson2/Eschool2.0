@@ -59,6 +59,43 @@ PORTED = [
     "schedule", "api_teacher_schedule", "api_teacher_event_create", "api_teacher_event_change", "api_teacher_event_status",
     "api_teacher_mark_create", "api_teacher_mark_delete", "api_teacher_schedule_import",
     "api_learner_plans", "api_learner_plan", "api_learner_goals", "api_learner_goal_edit", "api_learner_goal_remove", "api_learner_goal_history",
+    # Part 11: resources (list, search, saved, likes, views)
+    "get_resources", "resource_categories", "toggle_resource_save", "save_resources_batch", "get_resource",
+    "track_resource_view", "toggle_resource_like", "resourses", "resources_page_alias",
+    # Part 12: live classes (the list, reminders, watching: join/leave/state/signals, chat, hands, rating; the
+    # teacher's start/end/settings and class creation too, so a teacher's studio can drive a class)
+    "live", "live_classes_api", "live_watch_page", "live_class_reminder", "api_recording_consent",
+    "api_live_start", "api_live_end", "api_live_join", "api_live_leave", "api_live_state", "api_live_signal",
+    "api_live_chat", "api_live_chat_delete", "api_live_hand", "api_live_settings", "api_live_rate", "api_call_config",
+    # Part 13: learning strategies (For me: reviews, focus blocks, picked for you, surprise spin, my strategies;
+    # likes on the 10 strategies; community tips)
+    "strategies", "get_strategy_likes", "toggle_strategy_like", "api_strategies_me", "api_strategies_spin",
+    "api_strategies_review", "api_strategies_focus", "api_strategies_use", "api_strategies_used_today",
+    "opinions_api", "report_opinion", "delete_own_opinion", "toggle_opinion_like",
+    # Part 14: Help & Support (tickets: send, see replies, add more, close, mark seen; the admin's reply and resolve too)
+    "complaints", "my_complaints", "close_my_complaint", "add_to_my_complaint", "seen_my_complaint",
+    "mark_complaint_read", "respond_to_complaint", "resolve_complaint",
+    # Part 15: private teachers (find a teacher, ask for lessons, pay, lessons, rate, end; the teacher's reply and
+    # booking a lesson too, so a whole engagement can be tested)
+    "learner_teachers_page", "tutoring_teachers", "tutoring_teacher", "tutoring_parent", "tutoring_end_preview",
+    "tutoring_family_cancel_lesson", "tutoring_cancel", "tutoring_pay", "tutoring_session_feedback", "tutoring_respond",
+    "tutoring_add_session", "tutoring_pay_online", "tutoring_payment_status",
+    # Part 16: plans (the learner's plan, prices, paying with an M-Pesa code or online, payment history, withdrawing)
+    "learner_plans_page", "api_learner_plan_info", "parent_payments", "parent_payments_online", "parent_payment_status",
+    "parent_cancel_payment",
+    # Part 17: the parent area (pages; children and their progress; controls: limits, pause, bonus time;
+    # contacts and requests; activity; goals; linking: find, look up, codes, email requests, resend, unlink)
+    "parent_dashboard", "Pchildren", "Pteacher", "Plink", "Pprogress", "Pcontrols", "Pmessage", "Pgoals", "parent_settings", "parent_support",
+    "api_parent_children", "api_parent_child_progress", "api_child_controls", "api_child_pause", "api_child_bonus",
+    "api_child_contacts", "api_child_conversation", "api_child_contact_rule", "api_child_requests", "api_contact_request_decision",
+    "api_child_people_search", "api_child_activity", "api_parent_quick_contacts",
+    "api_parent_goals", "api_parent_goal_suggestions", "api_parent_goal_create", "api_parent_goal_edit", "api_parent_goal_cancel", "api_parent_goal_reward",
+    "parent_find_students", "parent_links_api", "parent_links_lookup", "parent_link_resend", "parent_link_delete",
+    "parent_send_link_code", "parent_send_email_request", "parent_email_request_status",
+    # the old app's shared template values (pages the backend renders for real: templates/Parent)
+    "_currency_context", "inject_user",
+    # Part 10: career growth
+    "careerD", "career", "api_career_me", "api_career_mission", "api_career_test_done",
 ]
 
 # start-up steps the old app ran when it began (top-level calls), kept if the function is ported

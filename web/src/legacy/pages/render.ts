@@ -39,8 +39,8 @@ function fillPage(html: string, ctx: Record<string, unknown>): string {
  * values (or answers with a redirect / JSON, which goes back to the browser as it is). The page is then the
  * old template's own HTML for that case, filled with those values.
  */
-export async function serveOldPage(request: Request): Promise<Response> {
-  const r = await forwardToOldApp(request);
+export async function serveOldPage(request: Request, answered?: Response): Promise<Response> {
+  const r = answered ?? (await forwardToOldApp(request));
   const template = r.headers.get("x-eschool-template");
   if (!template) return r;
   const { context } = (await r.json()) as { context: Record<string, unknown> };
