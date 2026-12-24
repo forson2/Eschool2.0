@@ -50,6 +50,12 @@ export interface ApiOptions {
   onTokens?: (pair: TokenPair) => void | Promise<void>;
   /** The old code signed the person out. */
   onSignedOut?: () => void | Promise<void>;
+  /**
+   * Cookies the old code keeps on the device (the accounts added to "Switch account"). The app has no cookie jar on
+   * the web, so it keeps them itself: sent in X-Eschool-Cookie, new values come back in the X-Eschool-Cookie header.
+   */
+  getCookie?: () => string | null | undefined;
+  onCookie?: (value: string) => void | Promise<void>;
 }
 
 export function createApi(opts: ApiOptions) {
@@ -66,6 +72,8 @@ export function createApi(opts: ApiOptions) {
     if (init.auth) {
       const token = await opts.getAccessToken?.();
       if (token) headers.Authorization = `Bearer ${token}`;
+      const kept = opts.getCookie?.();
+      if (kept) headers["X-Eschool-Cookie"] = kept;
     }
     let res: Response;
     try {
@@ -78,6 +86,8 @@ export function createApi(opts: ApiOptions) {
       try { await opts.onTokens(JSON.parse(handed) as TokenPair); } catch { /* keep the old tokens */ }
     }
     if (res.headers.get("x-eschool-session") === "cleared" && opts.onSignedOut) await opts.onSignedOut();
+    const cookie = res.headers.get("x-eschool-cookie");
+    if (cookie && opts.onCookie) await opts.onCookie(cookie);
     const text = await res.text();
     const body = text ? (() => { try { return JSON.parse(text); } catch { return null; } })() : null;
     if (!res.ok) throw new ApiError(res.status, messageFrom(body, res.status), body);
@@ -121,6 +131,18 @@ export function createApi(opts: ApiOptions) {
         at: root,
         headers: { "X-Requested-With": "XMLHttpRequest", "X-Eschool-Context": "1" },
       }).then((r) => r.context),
+    /** Like page, with which page the old route chose too (a profile: the profile, or a "private" or parent note). */
+    pageAndTemplate: <T>(path: string) =>
+      call<{ template: string; context: T }>(path, {
+        auth: true,
+        at: root,
+        headers: { "X-Requested-With": "XMLHttpRequest", "X-Eschool-Context": "1" },
+      }).catch((e: unknown) => {
+        // a profile someone keeps private answers 403, with the same page values
+        const b = e instanceof ApiError ? (e.body as { template?: string; context?: T } | null) : null;
+        if (b?.template && b.context) return { template: b.template, context: b.context };
+        throw e;
+      }),
   };
 }
 

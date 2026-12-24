@@ -110,6 +110,14 @@ class _Request:
         self.host = self.headers.get("host", "")
         self.host_url = (url.split(path)[0] + "/") if path and path in url else "/"
         self.is_secure = url.startswith("https")
+        # on the server the API is reached over plain http from Caddy or the website, which say what the visitor used:
+        # follow them, as url_for(_external=True) does (at worst a cookie is marked https-only when it needn't be)
+        fwd_proto = (self.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+        fwd_host = (self.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+        if fwd_proto == "https":
+            self.is_secure = True
+        if fwd_host and fwd_proto in ("http", "https"):
+            self.host_url = f"{fwd_proto}://{fwd_host}/"
         self.mimetype = (self.headers.get("content-type") or "").split(";")[0].strip()
         self.content_length = len(body or b"")
 
@@ -429,7 +437,9 @@ TEMPLATES = os.path.join(os.path.dirname(__file__), "templates")
 # Old templates rendered here for real, with Jinja as the old app did (tools/copy_templates.py copies them, with
 # CDN links pointed at this site's copies). Their pages loop over live data (each child, plan, grade), so they
 # can't be turned into fixed HTML ahead of time like the learner pages.
-RENDERED = ("Parent/", "Teacher/", "Admin/")
+# the learner profile is drawn here too: it is one page shared by every role (a learner's own, anyone's from a
+# notification, a parent looking at a child), and the old route picks the layout around it
+RENDERED = ("Parent/", "Teacher/", "Admin/", "Learner/profile.html")
 _jinja = None
 
 
@@ -464,6 +474,34 @@ def render_template(name, **ctx):
         return r
     r = Response(dumps({"template": name, "context": _plain(ctx)}), mimetype="application/json")
     r.headers[TEMPLATE_HEADER] = name
+    return r
+
+
+def render_template_string(source, **ctx):
+    """Pages the old code wrote inline (a profile someone keeps private, a parent's "no profile" note, the profile
+    inside the parent layout): rendered here with the same values as render_template. The app asks for the values
+    instead (X-Eschool-Context: 1) and gets which of these pages it is: Profile/parent, Profile/private,
+    Profile/preview, or the profile itself (Learner/profile.html or Teacher/teacher-profile.html)."""
+    if request.headers.get("X-Eschool-Context") == "1":
+        from app.legacy import oldapp
+        kinds = {"NO_PARENT_PROFILE_PAGE": "Profile/parent", "PRIVATE_PROFILE_PAGE": "Profile/private",
+                 "PREVIEW_PROFILE_PAGE": "Profile/preview"}
+        name = next((v for k, v in kinds.items() if getattr(oldapp, k, None) == source), None)
+        if name is None:
+            name = "Teacher/teacher-profile.html" if ctx.get("profile_role") == "teacher" else "Learner/profile.html"
+        r = Response(dumps({"template": name, "context": _plain(ctx)}), mimetype="application/json")
+        r.headers[TEMPLATE_HEADER] = name
+        return r
+    values = {}
+    for fn in CONTEXT_PROCESSORS:
+        values.update(fn() or {})
+    values.update(session=session, request=request, config={})
+    values.update(ctx)
+    r = Response(_jinja_env().from_string(source).render(**values), mimetype="text/html")
+    from app.legacy import oldapp
+    r = oldapp.add_call_script_to_pages(oldapp.add_storage_sync_to_pages(r))
+    r.headers[TEMPLATE_HEADER] = "inline"
+    r.headers["X-Eschool-Rendered"] = "1"
     return r
 
 
@@ -556,6 +594,14 @@ class LegacyApp:
         # the old admin sidebar lists a page only if its template file exists (_admin_template_exists)
         self.root_path = os.path.dirname(__file__)
         self.template_folder = os.path.join(os.path.dirname(__file__), "templates")
+
+    @property
+    def jinja_env(self):
+        return _jinja_env()
+
+    @property
+    def jinja_loader(self):
+        return _jinja_env().loader
 
     def route(self, rule, methods=None, **options):
         def deco(fn):

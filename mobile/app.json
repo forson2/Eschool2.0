@@ -9,7 +9,13 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.eschool.app"
+      "bundleIdentifier": "com.eschool.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Eschool uses the camera for video calls and for teaching live classes.",
+        "NSMicrophoneUsageDescription": "Eschool uses the microphone for calls and for teaching live classes.",
+        "NSPhotoLibraryUsageDescription": "Eschool lets you send pictures and files in messages and resources."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +25,14 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.eschool.app"
+      "package": "com.eschool.app",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "VIBRATE"
+      ]
     },
     "web": {
       "output": "single",

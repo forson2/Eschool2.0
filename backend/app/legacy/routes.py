@@ -69,6 +69,30 @@ def file_response(path_or_file, mimetype=None, as_attachment=False, download_nam
 # Flask-session values the old code keeps between requests that aren't part of the sign-in itself.
 # They travel in one signed cookie (like Flask's own session cookie did).
 STICKY = ("tz_seen",)
+# cookies the old code keeps on the device that the app must keep too: the app has no browser cookie jar on the web,
+# so it sends them back in X-Eschool-Cookie and gets new values in the X-Eschool-Cookie answer header
+APP_COOKIES = ("eschool_accounts",)
+
+
+def _app_cookie_header(headers) -> list[tuple[str, str]]:
+    """The request's headers, with the app's X-Eschool-Cookie added to its cookies (only the cookies in APP_COOKIES)."""
+    from http.cookies import SimpleCookie
+    items = list(headers)
+    extra = next((v for k, v in items if k.lower() == "x-eschool-cookie"), "")
+    if not extra:
+        return items
+    jar = SimpleCookie()
+    try:
+        jar.load(extra)
+    except Exception:
+        return items
+    add = "; ".join(f"{k}={m.value}" for k, m in jar.items() if k in APP_COOKIES)
+    if not add:
+        return items
+    out = [(k, v) for k, v in items if k.lower() != "cookie"]
+    have = next((v for k, v in items if k.lower() == "cookie"), "")
+    out.append(("cookie", f"{have}; {add}" if have else add))
+    return out
 STICKY_COOKIE = "es_sticky"
 
 
@@ -101,7 +125,9 @@ def sticky_cookie(sess) -> str:
     import json
     values = {k: sess.get(k) for k in STICKY if sess.get(k) is not None}
     data = base64.urlsafe_b64encode(json.dumps(values, separators=(",", ":")).encode()).decode().rstrip("=")
-    return f"{STICKY_COOKIE}={data}.{_sign(data)}; Path=/; HttpOnly; SameSite=Lax"
+    from app.core.config import get_settings
+    secure = "; Secure" if get_settings().environment == "production" else ""     # https only on a live site
+    return f"{STICKY_COOKIE}={data}.{_sign(data)}; Path=/; HttpOnly; SameSite=Lax{secure}"
 
 
 def _session_for(token: str | None) -> tuple[Session, dict | None]:
@@ -162,7 +188,7 @@ def _make_endpoint(fn, endpoint: str):
         sticky_before = {k: sess.get(k) for k in STICKY}
         req = _Request(
             method=request.method, path=request.url.path, query=request.url.query.encode(),
-            headers=request.headers.items(), body=body,
+            headers=_app_cookie_header(request.headers.items()), body=body,
             remote_addr=(request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
                          or (request.client.host if request.client else None)),
             form_pairs=form_pairs, files=files, endpoint=endpoint, url=str(request.url),
@@ -180,8 +206,14 @@ def _make_endpoint(fn, endpoint: str):
         start_uid, start_epoch = sess.get("user_id"), sess.get("epoch")
         r = await run_in_threadpool(run_in_request, req, sess, call)
         out = FastResponse(content=r.data, status_code=r.status_code, headers=r.headers)
+        app_cookies = []
         for c in getattr(r, "cookies_out", []):
             out.raw_headers.append((b"set-cookie", c.encode("latin-1")))
+            pair = c.split(";", 1)[0]
+            if pair.split("=", 1)[0] in APP_COOKIES:
+                app_cookies.append(pair)
+        if app_cookies:
+            out.headers["X-Eschool-Cookie"] = "; ".join(app_cookies)
         if sess.get("user_id") and start_uid and sess.get("user_id") != start_uid and sess.get("dev"):
             # the old code switched to another linked account (and started a device for it): new tokens for it
             out.headers["X-Eschool-Tokens"] = await run_in_threadpool(_tokens_for, sess)

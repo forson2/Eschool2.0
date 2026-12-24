@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -154,6 +155,17 @@ export default function Notifications() {
                         {n.request_status === 'accepted' ? 'You are now friends' : n.request_status === 'declined' ? 'Declined' : 'Cancelled'}
                       </Text>
                     ) : null}
+                    {n.from_user_id ? (
+                      <Pressable
+                        onPress={() => router.push({ pathname: '/profile/[id]', params: { id: String(n.from_user_id) } })}
+                        accessibilityRole="link"
+                        hitSlop={8}
+                        style={{ marginTop: 6, alignSelf: 'flex-start' }}
+                        testID={`view-profile-${n.id}`}
+                      >
+                        <Text style={styles.viewProfile}>View profile</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </Card>
               </Animated.View>
@@ -166,6 +178,7 @@ export default function Notifications() {
 }
 
 const styles = StyleSheet.create({
+  viewProfile: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
   error: { marginHorizontal: 20, marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: palette.dangerSoft, color: palette.danger, fontFamily: font.textMedium },
   item: {
     flexDirection: 'row',

@@ -89,3 +89,6 @@ export const sidebarFor = (role?: string | null) =>
   role === 'parent' ? PARENT_SIDEBAR : role === 'teacher' ? TEACHER_SIDEBAR : role === 'admin' ? ADMIN_SIDEBAR : SIDEBAR;
 
 export const pageByKey = (key: string) => [...SIDEBAR, ...OTHER, ...PARENT_SIDEBAR, ...TEACHER_SIDEBAR, ...ADMIN_SIDEBAR].find((p) => p.key === key);
+
+/** The learner page an app screen is (its website address and name), e.g. "/courses" or "/" for the Dashboard. */
+export const pageByPath = (path: string) => [...SIDEBAR, ...OTHER].find((p) => p.to === path);

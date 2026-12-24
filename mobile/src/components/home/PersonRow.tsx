@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
@@ -61,6 +62,12 @@ export function PersonRow({ person, onChanged }: { person: Person; onChanged?: (
   const n = Number(p.followers_count) || 0;
   return (
     <View style={styles.row}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/profile/[id]', params: { id: String(p.id) } })}
+        accessibilityRole="link"
+        accessibilityLabel={`${p.name}'s profile`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+      >
       <Avatar url={p.avatar_url} initials={p.initials} id={p.id} size={46} />
       <View style={{ flex: 1 }}>
         <Text style={styles.name} numberOfLines={1}>
@@ -77,6 +84,7 @@ export function PersonRow({ person, onChanged }: { person: Person; onChanged?: (
           </Text>
         )}
       </View>
+      </Pressable>
       {button ? (
         <PillButton
           label={confirm ? 'Remove friend?' : button.label}

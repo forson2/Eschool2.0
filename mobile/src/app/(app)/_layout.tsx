@@ -1,16 +1,21 @@
 import { Stack } from 'expo-router';
 
 import { LESSON_BG } from '@/components/lesson/lessonHtml';
+import { NotesButton } from '@/components/shell/Notes';
+import { RewardPopups } from '@/components/shell/Rewards';
 import { StudyTimer } from '@/components/StudyTimer';
 import { palette } from '@/constants/theme';
 import { CallsProvider } from '@/lib/calls';
+import { useSession } from '@/lib/session';
 
 export default function AppLayout() {
+  const { user } = useSession();
   return (
     <StudyTimer>
       {/* calls reach you on any screen, as on the old site */}
       <CallsProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
+      {/* a new account (Switch account) starts every screen afresh */}
+      <Stack key={user?.id ?? 0} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
         {/* Dashboard, Courses, Progress, Messages and Menu, with the tab bar */}
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="course/[id]" />
@@ -76,6 +81,9 @@ export default function AppLayout() {
         {/* a lesson slides up over the course, dark like the website's course viewer */}
         <Stack.Screen name="lesson/[id]/[module]" options={{ contentStyle: { backgroundColor: LESSON_BG }, animation: 'slide_from_bottom' }} />
       </Stack>
+      {/* what every old learner page had: the Notes button and the reward pop-ups */}
+      <NotesButton key={`n${user?.id ?? 0}`} />
+      <RewardPopups key={`r${user?.id ?? 0}`} />
       </CallsProvider>
     </StudyTimer>
   );

@@ -20,7 +20,7 @@ const FLASH = "es_flash";
 const PROTECTED = ["/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard", "/welcome", "/courses", "/messages", "/settings", "/progres", "/progress",
   "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",
   "/parent-children", "/parent-teacher", "/parent-progress", "/parent-controls", "/parent-message", "/parent-goals", "/parent-settings", "/parent-support", "/teacher-upload", "/upload", "/teacher-messages", "/teacher-resourses", "/teacher-rankings", "/teacher-parent", "/teacher-tutoring",
-  "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress",
+  "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress", "/profile",
   "/admin-users", "/admin-payments", "/admin_resources", "/admin-live", "/admin-planner", "/admin-reviews", "/admin_messages", "/admin_support", "/admin-announcements", "/admin-activity", "/admin-settings"];
 const GUEST_ONLY = ["/", "/Login", "/register"];
 
@@ -104,7 +104,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/", "/Login", "/login", "/register", "/welcome",
+    "/", "/Login", "/login", "/register", "/welcome", "/profile", "/profile/:path*", "/teacher/stripe/again",
     "/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard",
     "/api/:path*", "/badge-dp/:path*", "/notifications", "/notifications/:path*", "/courses", "/messages", "/messages/:path*", "/settings", "/progres", "/progress", "/static/uploads/:path*",
     "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",

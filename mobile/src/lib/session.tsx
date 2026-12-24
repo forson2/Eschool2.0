@@ -16,6 +16,8 @@ import { getItem, setItem } from './storage';
 const ACCESS_KEY = 'eschool.access';
 const REFRESH_KEY = 'eschool.refresh';
 const USER_KEY = 'eschool.user';
+/** The accounts added to "Switch account" on this phone (the old site's eschool_accounts cookie). */
+const COOKIE_KEY = 'eschool.cookie';
 
 type Session = {
   user: User | null;
@@ -39,12 +41,25 @@ type Session = {
   freshToken: () => Promise<string | null>;
   /** Reads the signed-in user again (after a name, country or email change in Settings). */
   reloadUser: () => Promise<void>;
+  /** Switch account (the old header menu): becomes another learner account added on this phone. */
+  switchAccount: (id: number) => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
 
+/**
+ * A 401 because the sign-in ran out (renew and try again), not an old page's own "no" with 401, like a wrong
+ * password in Add account (trying again would count it as a second failed attempt).
+ */
+function signInExpired(e: ApiError): boolean {
+  const b = e.body as { success?: boolean; message?: string } | null;
+  if (!b || b.success !== false || !b.message) return true;
+  return /log ?in again|sign ?in again|authentication required|not authenticated|not signed in|session/i.test(b.message);
+}
+
 /** The current tokens. Kept outside React (there is one session per app); the copy on disk is in secure storage. */
 const tokens = { access: null as string | null, refresh: null as string | null };
+const kept = { cookie: null as string | null };
 
 export function useSession(): Session {
   const value = use(SessionContext);
@@ -102,6 +117,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // e.g. a new password: the other devices were signed out, this phone keeps going with new tokens
       onTokens: (pair) => save(pair),
       onSignedOut: () => clearLocal(),
+      getCookie: () => kept.cookie,
+      onCookie: (v) => {
+        Object.assign(kept, { cookie: v });
+        return setItem(COOKIE_KEY, v);
+      },
     });
     const wrapped = {} as typeof inner;
     for (const [name, fn] of Object.entries(inner) as [keyof typeof inner, (...a: unknown[]) => Promise<unknown>][]) {
@@ -109,7 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           return await fn(...args);
         } catch (e) {
-          if (e instanceof ApiError && e.status === 401 && (await renew())) return fn(...args);
+          if (e instanceof ApiError && e.status === 401 && signInExpired(e) && (await renew())) return fn(...args);
           throw e;
         }
       };
@@ -120,8 +140,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // On start: load the saved sign-in, show the saved user at once, then check it with the server.
   useEffect(() => {
     (async () => {
-      const [access, refresh, savedUser] = await Promise.all([getItem(ACCESS_KEY), getItem(REFRESH_KEY), getItem(USER_KEY)]);
+      const [access, refresh, savedUser, cookie] = await Promise.all([getItem(ACCESS_KEY), getItem(REFRESH_KEY), getItem(USER_KEY), getItem(COOKIE_KEY)]);
       Object.assign(tokens, { access, refresh });
+      Object.assign(kept, { cookie });
       let shown = false;
       if (refresh && savedUser) {
         try {
@@ -195,6 +216,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       finishFirstStep: () => setFirstStep(null),
       reloadUser: async () => {
+        const fresh = await api.me();
+        setUser(fresh);
+        await setItem(USER_KEY, JSON.stringify(fresh));
+      },
+      switchAccount: async (id) => {
+        // the old code answers with new tokens for that account (saved by onTokens), then we read who it is
+        await api.old(`/api/accounts/switch/${id}`, { method: 'POST' });
         const fresh = await api.me();
         setUser(fresh);
         await setItem(USER_KEY, JSON.stringify(fresh));

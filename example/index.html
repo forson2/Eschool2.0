@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eschool learner pages</title>
+<meta name="claude:search" content="A gallery of screenshots of every learner page of Eschool: the phone app in its new clean and calm design, and the website at desktop size. Switch between App and Website, tap a screen to see it large and step through them. Like a design review board or app store screenshots.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fc,#12172a);--card:light-dark(#fff,#1b2238);--ink:light-dark(#1f2a44,#e8ecf6);--soft:light-dark(#7a839a,#9aa3ba);--blue:#3d6ef5;--line:light-dark(rgba(31,42,68,.08),rgba(255,255,255,.08))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--blue);color:#fff;padding:36px 20px 28px}
+header div{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:900}
+header p{margin:0;opacity:.9;max-width:60ch}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{max-width:1240px;margin:auto;padding:12px 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav a{text-decoration:none;font-weight:800;padding:10px 18px;border-radius:999px;color:var(--ink);background:var(--card);border:1px solid var(--line);min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--blue);color:#fff;border-color:var(--blue)}
+nav span{margin-left:auto;color:var(--soft);font-size:14px}
+main{max-width:1240px;margin:auto;padding:24px 20px 60px}
+.intro{color:var(--soft);margin:0 0 20px;max-width:70ch}
+.grid{display:grid;gap:22px}
+.app .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.web .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+figure{margin:0}
+button.shot{all:unset;cursor:pointer;display:block;width:100%;border-radius:22px;overflow:hidden;background:var(--card);box-shadow:0 10px 30px rgba(31,42,68,.12);transition:transform .15s}
+.web button.shot{border-radius:12px}
+button.shot:hover{transform:translateY(-3px)}
+button.shot:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button.shot img{display:block;width:100%;height:auto}
+figcaption{padding:10px 4px 0;font-weight:800;font-size:15px}
+figcaption small{display:block;color:var(--soft);font-weight:600;font-size:13px}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:96vh}
+dialog::backdrop{background:rgba(10,14,28,.82)}
+.box{display:flex;flex-direction:column;align-items:center;gap:10px}
+.box img{max-width:92vw;max-height:80vh;border-radius:16px;display:block}
+.bar{display:flex;gap:10px;align-items:center;color:#fff;font-weight:800}
+.bar button{min-width:44px;min-height:44px;border-radius:999px;border:0;background:#fff;color:#1f2a44;font:800 16px Nunito,sans-serif;padding:0 16px;cursor:pointer}
+</style>
+<header><div><h1>Every learner page</h1>
+<p>The app in its new design, and the website, which looks exactly like the old site. Same learner on both, with real courses, EP and badges.</p></div></header>
+<nav><div><a href="#app" id="tApp">App (phone)</a><a href="#website" id="tWeb">Website (desktop)</a><span id="count"></span></div></nav>
+<main id="main"></main>
+<dialog id="dlg"><div class="box"><img id="big" alt=""><div class="bar"><button id="prev" aria-label="Previous">‹</button><span id="cap"></span><button id="next" aria-label="Next">›</button><button id="close">Close</button></div></div></dialog>
+<script>
+{
+const APP = [{"t": "Dashboard", "p": "/", "f": "screens/app_00.jpg"}, {"t": "Courses", "p": "/courses", "f": "screens/app_01.jpg"}, {"t": "A course", "p": "/course/math", "f": "screens/app_02.jpg"}, {"t": "Progress", "p": "/progress", "f": "screens/app_03.jpg"}, {"t": "Messages", "p": "/messages", "f": "screens/app_04.jpg"}, {"t": "A chat", "p": "/chat/164", "f": "screens/app_05.jpg"}, {"t": "Menu", "p": "/menu", "f": "screens/app_06.jpg"}, {"t": "Schedule", "p": "/schedule", "f": "screens/app_07.jpg"}, {"t": "Career growth", "p": "/career", "f": "screens/app_08.jpg"}, {"t": "Resources", "p": "/resources", "f": "screens/app_09.jpg"}, {"t": "Live classes", "p": "/live", "f": "screens/app_10.jpg"}, {"t": "Strategies", "p": "/strategies", "f": "screens/app_11.jpg"}, {"t": "A strategy guide", "p": "/strategies/1", "f": "screens/app_12.jpg"}, {"t": "Leaderboard", "p": "/leaderboard", "f": "screens/app_13.jpg"}, {"t": "Achievements", "p": "/achievements", "f": "screens/app_14.jpg"}, {"t": "Eschool Points", "p": "/points", "f": "screens/app_15.jpg"}, {"t": "Teachers", "p": "/teachers", "f": "screens/app_16.jpg"}, {"t": "Plans", "p": "/plans", "f": "screens/app_17.jpg"}, {"t": "Notifications", "p": "/notifications", "f": "screens/app_18.jpg"}, {"t": "My profile", "p": "/profile", "f": "screens/app_19.jpg"}, {"t": "Find learners", "p": "/friends", "f": "screens/app_20.jpg"}, {"t": "Settings", "p": "/settings", "f": "screens/app_21.jpg"}, {"t": "Personal details", "p": "/settings/profile", "f": "screens/app_22.jpg"}, {"t": "Privacy & safety", "p": "/settings/privacy", "f": "screens/app_23.jpg"}, {"t": "Account & security", "p": "/settings/security", "f": "screens/app_24.jpg"}, {"t": "Help & Support", "p": "/help", "f": "screens/app_25.jpg"}, {"t": "Notes (on any screen)", "p": "/", "f": "screens/app_notes.jpg"}], WEB = [{"t": "Dashboard", "p": "/dashboard", "f": "screens/web_00.jpg"}, {"t": "Courses", "p": "/courses", "f": "screens/web_01.jpg"}, {"t": "Schedule", "p": "/schedule", "f": "screens/web_02.jpg"}, {"t": "Career growth", "p": "/careerD", "f": "screens/web_03.jpg"}, {"t": "Progress", "p": "/progres", "f": "screens/web_04.jpg"}, {"t": "Resources", "p": "/resourses", "f": "screens/web_05.jpg"}, {"t": "Live classes", "p": "/live", "f": "screens/web_06.jpg"}, {"t": "Strategies", "p": "/strategies", "f": "screens/web_07.jpg"}, {"t": "Messages", "p": "/messages", "f": "screens/web_08.jpg"}, {"t": "Leaderboard", "p": "/leaderboard", "f": "screens/web_09.jpg"}, {"t": "Achievements", "p": "/achievements", "f": "screens/web_10.jpg"}, {"t": "Eschool Points", "p": "/points", "f": "screens/web_11.jpg"}, {"t": "Teachers", "p": "/teachers", "f": "screens/web_12.jpg"}, {"t": "Plans", "p": "/plans", "f": "screens/web_13.jpg"}, {"t": "My profile", "p": "/profile", "f": "screens/web_14.jpg"}, {"t": "Settings", "p": "/settings", "f": "screens/web_15.jpg"}, {"t": "Help & Support", "p": "/support", "f": "screens/web_16.jpg"}];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const main = document.getElementById('main'), dlg = document.getElementById('dlg'), big = document.getElementById('big'), cap = document.getElementById('cap');
+let list = APP, at = 0;
+function draw() {
+  const web = location.hash === '#website';
+  list = web ? WEB : APP;
+  document.getElementById('tApp').toggleAttribute('aria-current', !web); if (!web) document.getElementById('tApp').setAttribute('aria-current','page');
+  document.getElementById('tWeb').toggleAttribute('aria-current', web); if (web) document.getElementById('tWeb').setAttribute('aria-current','page');
+  document.getElementById('count').textContent = list.length + ' screens';
+  main.className = web ? 'web' : 'app';
+  main.innerHTML = '<p class="intro">' + (web
+    ? 'The website at desktop size (1440 wide). These are the old pages, moved over unchanged, with the same sidebar and colours.'
+    : 'The app at phone size (390 wide), in the clean and calm design: everything in the same place as on the old site, only the look is new. The tab bar and Menu hold the old sidebar.') + '</p><div class="grid">' +
+    list.map((s, i) => '<figure><button class="shot" data-i="' + i + '" aria-label="' + esc(s.t) + ', open large"><img loading="lazy" src="' + esc(s.f) + '" alt="' + esc(s.t) + '"></button><figcaption>' + esc(s.t) + '<small>' + esc(s.p) + '</small></figcaption></figure>').join('') + '</div>';
+}
+function show(i) { at = (i + list.length) % list.length; big.src = list[at].f; big.alt = list[at].t; cap.textContent = list[at].t + '  ·  ' + (at + 1) + ' / ' + list.length; }
+main.addEventListener('click', e => { const b = e.target.closest('.shot'); if (!b) return; show(+b.dataset.i); dlg.showModal(); });
+document.getElementById('prev').onclick = () => show(at - 1);
+document.getElementById('next').onclick = () => show(at + 1);
+document.getElementById('close').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+addEventListener('keydown', e => { if (!dlg.open) return; if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+addEventListener('hashchange', draw);
+draw();
+}
+</script></body></html>

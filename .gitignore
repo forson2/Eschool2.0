@@ -27,5 +27,11 @@ mobile/android/
 # databases and uploads
 *.db
 *.sqlite
-uploads/
+# (only the old code's upload folder: web/src/app/uploads is part of the website)
+backend/app/legacy/uploads/
+backend/recordings/
+
+# server backups
+backups/
+*.dump
 recordings/

@@ -35,6 +35,10 @@ def localise(html: str) -> str:
 if __name__ == "__main__":
     src = Path(sys.argv[1])
     for folder in sys.argv[2:]:
+        if folder.endswith(".html"):  # one page, e.g. Learner/profile.html (with the layout it is built on)
+            (OUT / folder).parent.mkdir(parents=True, exist_ok=True)
+            (OUT / folder).write_text(localise((src / folder).read_text(encoding="utf-8")), encoding="utf-8")
+            continue
         (OUT / folder).mkdir(parents=True, exist_ok=True)
         for f in sorted((src / folder).glob("*.html")):
             (OUT / folder / f.name).write_text(localise(f.read_text(encoding="utf-8")), encoding="utf-8")

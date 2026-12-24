@@ -294,6 +294,7 @@ export default function Chat() {
 
       <Sheet visible={menu} onClose={() => setMenu(false)} bottom={insets.bottom}>
         <Text style={[type.overline, { marginBottom: 6 }]}>{name.toUpperCase()}</Text>
+        <SheetRow icon="user" label="View profile" onPress={() => { setMenu(false); router.push({ pathname: '/profile/[id]', params: { id: String(other) } }); }} />
         <SheetRow icon="bell" label={info?.muted ? 'Unmute' : 'Mute notifications'} onPress={() => toggle('mute')} />
         <SheetRow icon="xCircle" label={info?.blocked ? 'Unblock' : 'Block'} onPress={() => toggle('block')} danger={!info?.blocked} />
         <SheetRow icon="flag" label="Report" danger onPress={() => { setMenu(false); setReporting(true); }} />

@@ -3,6 +3,7 @@ import { AppState, Vibration } from 'react-native';
 
 import { CallScreen, IncomingCard, type ActiveCall, type Incoming } from '@/components/calls/CallUI';
 import { useSession } from '@/lib/session';
+import { askMedia } from '@/lib/media';
 
 export type CallPerson = { id: number; name: string; avatar_url?: string | null };
 type Calls = {
@@ -84,8 +85,9 @@ export function CallsProvider({ children }: { children: ReactNode }) {
     return () => Vibration.cancel();
   }, [incoming]);
 
-  const answer = useCallback(() => {
+  const answer = useCallback(async () => {
     if (!incoming) return;
+    await askMedia(incoming.kind === 'video');
     setActive(incoming.group
       ? { mode: 'join', id: incoming.id, kind: incoming.kind, title: incoming.title || (incoming.kind === 'video' ? 'Group video call' : 'Group voice call') }
       : { mode: 'answer', id: incoming.id, kind: incoming.kind, person: incoming.person });
@@ -101,14 +103,16 @@ export function CallsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Calls>(
     () => ({
       busy: !!active,
-      start: (person, kind) => {
+      start: async (person, kind) => {
         if (busyRef.current) return;
         setIncoming(null);
+        await askMedia(kind === 'video');
         setActive({ mode: 'start', kind, person });
       },
-      startGroup: (people, kind, title) => {
+      startGroup: async (people, kind, title) => {
         if (busyRef.current) return;
         setIncoming(null);
+        await askMedia(kind === 'video');
         setActive({ mode: 'startGroup', kind, ids: people.map((p) => p.id), title: title || (kind === 'video' ? 'Group video call' : 'Group voice call') });
       },
     }),

@@ -7,7 +7,7 @@
 from app.legacy import sqlite_compat as sqlite3
 from app.legacy.flaskshim import (
     Response, abort, app, current_app, flash, g, has_request_context, jsonify, make_response, redirect,
-    Mail, Message, UPLOAD_FOLDER, render_template, request, send_file, send_from_directory, session, url_for,
+    Mail, Message, UPLOAD_FOLDER, render_template, render_template_string, request, send_file, send_from_directory, session, url_for,
 )
 import os
 import uuid
@@ -1649,6 +1649,132 @@ def jprofile():
         return redirect(url_for('login'))
 
     return render_template('Teacher/teacher-profile.html', **ctx)
+
+
+def profile_template_for_role(role):
+    """
+    Which profile page to show, so it opens inside the viewer's own layout:
+    learners get the learner profile (Learner/body.html, learner sidebar),
+    teachers and everyone else keep the teacher profile.
+    """
+    if (role or 'student') == 'student':
+        return 'Learner/profile.html'
+    return 'Teacher/teacher-profile.html'
+
+
+_EXTENDS_RE = re.compile(r'{%-?\s*extends\s+["\'][^"\']+["\']\s*-?%}')
+
+
+PROFILE_BASE_STYLE = """
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Open+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--primary-color:#4361ee;--secondary-color:#3a0ca3;--accent-color:#4cc9f0;--success-color:#4ade80;--warning-color:#f59e0b;
+--danger-color:#ef4444;--light-color:#f8fafc;--dark-color:#1e293b;--gray-color:#64748b;--primary-light:#e0e7ff;--primary-dark:#3a0ca3;
+--card-bg:#fff;--card-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -1px rgba(0,0,0,.06);--transition:all .3s ease}
+.es-prof-wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px;font-family:'Open Sans',system-ui,sans-serif;color:#1e293b}
+.es-prof-wrap h1,.es-prof-wrap h2,.es-prof-wrap h3{font-family:'Poppins',system-ui,sans-serif}
+.es-prof-back{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:8px 14px;border-radius:10px;border:1px solid #e2e8f0;
+background:#fff;color:#334155;font-weight:600;font-size:.88rem;text-decoration:none}
+.es-prof-back:hover{border-color:#4361ee;color:#4361ee}
+</style>
+<div class="es-prof-wrap">
+"""
+
+
+PROFILE_PARENT_EXTRA = {   # per page: what a parent doesn't need on it
+    'Learner/profile.html': '<style>.profile-search-section{visibility:hidden}</style>',
+    'Teacher/teacher-profile.html': '<a class="es-prof-back" href="javascript:history.length>1?history.back():location.assign(\'/parent-teacher\')"><i class="fas fa-arrow-left"></i> Back</a>',
+}
+
+
+NO_PARENT_PROFILE_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No profile · Eschool</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f1f5f9;font-family:system-ui,sans-serif;color:#1e293b}
+.c{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:32px 28px;max-width:420px;text-align:center;margin:16px}
+h1{font-size:1.25rem;margin:0 0 8px}p{color:#64748b;line-height:1.55;margin:0 0 20px}
+a{display:inline-block;padding:10px 18px;border-radius:10px;background:#4361ee;color:#fff;text-decoration:none;font-weight:600}</style></head>
+<body><div class="c"><h1>{{ name }} is a parent</h1><p>Parents don't have a profile on Eschool. You can still message them from Messages.</p>
+<a href="javascript:history.length>1?history.back():location.assign('/')">Go back</a></div></body></html>"""
+
+
+def render_profile(ctx):
+    """Renders the profile page inside the VIEWER's own menu. Parents used to get
+    the teacher profile with the teacher menu, so its buttons (Messages, Settings ...)
+    took them to teacher pages. For parents the same profile content is shown
+    inside the parent layout (Parent/parent-body.html) instead."""
+    template = profile_template_for_role(session.get('role'))
+    if session.get('role') == 'parent':
+        # the normal profile of whoever it belongs to: a child's learner profile, a teacher's teacher profile
+        template = 'Teacher/teacher-profile.html' if ctx.get('profile_role') == 'teacher' else 'Learner/profile.html'
+        try:
+            src = app.jinja_loader.get_source(app.jinja_env, template)[0]
+            if _EXTENDS_RE.search(src):
+                src = _EXTENDS_RE.sub('{% extends "Parent/parent-body.html" %}', src, count=1)
+                if '{% block allcontent %}' not in src and '{% block content %}' in src:
+                    src = src.replace('{% block content %}', '{% block allcontent %}', 1)
+                # the colours and fonts the learner layout gives this page, so it looks the same here
+                src = src.replace('{% block allcontent %}', '{% block allcontent %}' + PROFILE_BASE_STYLE + PROFILE_PARENT_EXTRA.get(template, ''), 1)
+                src = '</div>{% endblock %}'.join(src.rsplit('{% endblock %}', 1))
+                return render_template_string(src, **ctx)
+        except Exception as e:   # fall back to the normal page rather than failing
+            app.logger.warning('parent profile layout skipped: %s', e)
+    return render_template(template, **ctx)
+
+
+@app.route('/profile/<int:user_id>')
+def view_profile(user_id):
+    """Anyone else's profile page — this is what the Follow button and
+    live followers/following counts are actually for."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    # Viewing your own id through this route just sends you to the
+    # canonical /profile instead of duplicating the same page.
+    if user_id == session['user_id']:
+        return redirect(url_for('profile'))
+
+    ctx = build_profile_context(user_id)
+    if ctx is None:
+        abort(404)
+    if (ctx.get('profile_role') or '') == 'parent' and session.get('role') != 'admin':
+        name = f"{ctx.get('firstname') or ''} {ctx.get('lastname') or ''}".strip() or 'This parent'
+        return render_template_string(NO_PARENT_PROFILE_PAGE, name=name)
+
+    conn = sqlite3.connect('users.db')
+    try:
+        allowed = can_view_profile(conn, session['user_id'], session.get('role'), user_id)
+    finally:
+        conn.close()
+    first = (ctx.get('firstname') or 'This learner').strip()
+    if not allowed and session.get('role', 'student') == 'student' and (ctx.get('profile_role') or 'student') == 'student':
+        # learner to learner: say exactly why, and only offer Add friend when it makes sense
+        conn = _links_db()
+        try:
+            vis = get_privacy(conn, user_id)['profile_visibility']
+            _friends_tables(conn)
+            rel = relationship(conn, session['user_id'], session.get('role', 'student'), user_id)
+            name = f"{ctx.get('firstname') or ''} {ctx.get('lastname') or ''}".strip() or 'This learner'
+            if rel.get('state') == 'friends':          # already friends, but they limited their profile
+                return render_template_string(PRIVATE_PROFILE_PAGE, name=name, first=first, mode='friends_limited', vis=vis), 403
+            if vis == 'private':                       # only them: adding a friend wouldn't change anything
+                return render_template_string(PRIVATE_PROFILE_PAGE, name=name, first=first, mode='only_me', vis=vis), 403
+            if user_id not in deactivated_user_ids(conn):
+                st = _learner_stats(conn.execute('SELECT ' + SUMMARY_COLS + ' FROM student_progress_summary WHERE student_id = ?',
+                                                 (user_id,)).fetchone() if conn.execute("SELECT 1 FROM sqlite_master WHERE name='student_progress_summary'").fetchone() else None,
+                                    _ep_totals(conn, [user_id]).get(user_id))
+                key = _career_keys(conn, [user_id]).get(user_id)
+                career = _career_public(CAREER_PATHS[key]) if key else None
+                return render_template_string(PREVIEW_PROFILE_PAGE, uid=user_id,
+                                              name=_short_name(ctx.get('firstname'), ctx.get('lastname')),
+                                              first=(ctx.get('firstname') or 'this learner'),
+                                              badge=get_avatar_url(user_id, None), level=st.get('level', 1),
+                                              career=career, state=rel.get('state'), vis=vis)
+        finally:
+            conn.close()
+    if not allowed:   # the person chose who can see their profile (Settings > Privacy)
+        name = f"{ctx.get('firstname') or ''} {ctx.get('lastname') or ''}".strip() or 'This person'
+        return render_template_string(PRIVATE_PROFILE_PAGE, name=name, first=first, mode='chosen', vis=None), 403
+
+    return render_profile(ctx)
 
 
 @app.route('/parent-dashboard')
@@ -8825,6 +8951,22 @@ def admin_dashboard_users():
         conn.close()
 
 
+@app.route('/profile')
+def profile():
+    """The logged-in user's own profile page."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+
+    if session.get('role') == 'parent':
+        return redirect('/parent-settings')     # parents have no profile on Eschool: their details live in Settings
+    ctx = build_profile_context(session['user_id'])
+    if ctx is None:
+        session.clear()
+        return redirect(url_for('login'))
+
+    return render_profile(ctx)
+
+
 @app.route('/career')
 def career():
     # The Career page was replaced by Support; keep old links working.
@@ -11069,6 +11211,51 @@ def get_resource(resource_id):
         return jsonify({'success': False, 'message': str(e)}), 500
 
 
+@app.route('/api/resources/user/<int:user_id>', methods=['GET'])
+def get_user_resources(user_id):
+    """Get resources for a specific user (their private ones only for themselves)"""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    try:
+        conn = sqlite3.connect('users.db')
+        cursor = conn.cursor()
+        own = session['user_id'] == user_id
+        cursor.execute('''
+            SELECT r.*, u.firstname, u.lastname, u.avatar_filename
+            FROM resources r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.user_id = ? AND (? OR COALESCE(r.privacy, 'public') = 'public')
+              AND (u.role = 'admin' OR ?)
+            ORDER BY r.upload_date DESC
+        ''', (user_id, 1 if own else 0, 1 if session.get('role') == 'admin' else 0))
+        
+        rows = cursor.fetchall()
+        liked_ids = get_liked_resource_ids(cursor, session.get('user_id'))
+        following_ids = get_following_ids(cursor, session.get('user_id'))
+        follower_counts = get_follower_counts(cursor, (row[1] for row in rows))
+        conn.close()
+        
+        resources = [
+            serialize_resource(
+                row,
+                liked_by_current_user=row[0] in liked_ids,
+                following_uploader=row[1] in following_ids,
+                uploader_followers_count=follower_counts.get(row[1], 0)
+            )
+            for row in rows
+        ]
+        
+        return jsonify({
+            'success': True,
+            'resources': resources,
+            'total': len(resources)
+        })
+        
+    except Exception as e:
+        print(f"Error getting user resources: {str(e)}")
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+
 @app.route('/api/resources/<int:resource_id>/like', methods=['POST', 'DELETE'])
 def toggle_resource_like(resource_id):
     """
@@ -11450,6 +11637,54 @@ def toggle_opinion_like(opinion_id):
     except Exception as e:
         print(f"Error toggling opinion like: {str(e)}")
         return jsonify({'success': False, 'message': str(e)}), 500
+
+
+@app.route('/api/users/suggestions', methods=['GET'])
+def get_follow_suggestions():
+    """A short list of other real users the logged-in user isn't already
+    following yet, for the dashboard's 'People You May Know' card."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    my_id = session['user_id']
+
+    conn = sqlite3.connect('users.db')
+    cursor = conn.cursor()
+
+    following_ids = get_following_ids(cursor, my_id)
+    exclude_ids = following_ids | {my_id}
+
+    placeholders = ','.join('?' for _ in exclude_ids)
+    cursor.execute(f'''
+        SELECT id, firstname, lastname, avatar_filename, country
+        FROM users
+        WHERE id NOT IN ({placeholders})
+        ORDER BY id DESC
+        LIMIT 5
+    ''', tuple(exclude_ids))
+
+    rows = cursor.fetchall()
+    conn.close()
+
+    country_labels = {'KE': '🇰🇪 Kenya', 'US': '🇺🇸 United States'}
+
+    suggestions = []
+    for row in rows:
+        user_id, firstname, lastname, avatar_filename, country = row
+        firstname = (firstname or '').strip()
+        lastname = (lastname or '').strip()
+        full_name = f"{firstname} {lastname}".strip() or 'Eschool User'
+        initials = (f"{firstname[:1]}{lastname[:1]}" or 'ES').upper()
+
+        suggestions.append({
+            'id': user_id,
+            'name': full_name,
+            'initials': initials,
+            'avatar_url': get_avatar_url(user_id, avatar_filename),
+            'country_label': country_labels.get(country, 'Learner')
+        })
+
+    return jsonify({'success': True, 'suggestions': suggestions})
 
 
 @app.route('/api/users/<int:target_user_id>/follow', methods=['POST', 'DELETE'])
@@ -13073,6 +13308,42 @@ def _profile_db():
     return conn
 
 
+@app.route('/api/users/<int:user_id>/live-classes')
+def api_user_live_classes(user_id):
+    """Every live class a teacher has created (no time cutoff), for their profile."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    conn = _profile_db()
+    try:
+        rows = conn.execute(
+            """SELECT id, title, subject, grade, description, start_time, duration_min,
+                      COALESCE(state, 'scheduled') AS state, COALESCE(peak_viewers, 0) AS peak_viewers
+               FROM live_classes
+               WHERE teacher_id = ?
+               ORDER BY start_time DESC""",
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return jsonify({
+        'success': True,
+        'classes': [{
+            'id': r['id'],
+            'title': r['title'],
+            'description': r['description'] or '',
+            'scheduled_at': r['start_time'],
+            'duration_minutes': r['duration_min'],
+            'join_url': f"/live/watch/{r['id']}",
+            'state': r['state'],
+            'peak_viewers': r['peak_viewers'],
+            'subject': r['subject'] or '',
+            'grade': r['grade'] or '',
+        } for r in rows]
+    })
+
+
 @app.route('/api/users/<int:user_id>/ratings', methods=['GET'])
 def api_user_ratings(user_id):
     if 'user_id' not in session:
@@ -13185,6 +13456,36 @@ def _can_review_teacher(conn, me, role, teacher_id):
             kids = []
         return any(learner_ok(k) for k in kids)
     return False
+
+
+@app.route('/api/ratings/<int:rating_id>/report', methods=['POST'])
+def api_report_rating(rating_id):
+    """Report a review. It becomes a support ticket for the Eschool team (with the review text)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    me = session['user_id']
+    if _reset_rate_limited(f'review-report:{me}', limit=10, window=3600):
+        return jsonify({'success': False, 'message': 'Too many reports. Please try again later.'}), 429
+    conn = _profile_db()
+    try:
+        r = conn.execute('SELECT id, teacher_id, reviewer_id, stars, comment FROM teacher_ratings WHERE id = ?', (rating_id,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'That review was removed.'}), 404
+        reason = str((request.get_json(silent=True) or {}).get('reason') or '').strip()[:300]
+        desc = (f"Review #{r['id']} on teacher {r['teacher_id']}'s profile, by user {r['reviewer_id']}, {r['stars']} stars:\n"
+                f"“{(r['comment'] or '(no text)')[:1000]}”\n\nWhy it was reported: {reason or '(not given)'}")
+        cur = conn.execute("INSERT INTO complaints (user_id, subject, description, category, priority, status, is_read) VALUES (?, ?, ?, 'content', 'high', 'pending', 0)",
+                           (me, f'Reported review #{rating_id}', desc))
+        conn.commit()
+        tid = cur.lastrowid
+    finally:
+        conn.close()
+    try:
+        _support_alert({'id': tid, 'subject': f'Reported review #{rating_id}', 'priority': 'high', 'category': 'content',
+                        'user_name': _full_name(session.get('firstname'), session.get('lastname'), 'A user')})
+    except Exception as e:
+        print('support alert:', e)
+    return jsonify({'success': True, 'ticket_id': tid})
 
 
 @app.route('/api/users/<int:user_id>/ratings', methods=['POST'])
@@ -13742,6 +14043,36 @@ def switch_linked_account(target_id):
     session['quote_author'] = quote['author']
 
     return _save_linked_ids(jsonify({'success': True}), linked)
+
+
+@app.route('/api/teachers/follow-stats', methods=['GET'])
+def teacher_follow_stats():
+    """following_count = teachers I follow, followers_count = teachers who follow me."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+
+    my_id = session['user_id']
+    conn = sqlite3.connect('users.db')
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        SELECT COUNT(*) FROM follows f
+        JOIN users u ON u.id = f.following_id
+        WHERE f.follower_id = ? AND u.role = 'teacher'
+    ''', (my_id,))
+    following_count = cursor.fetchone()[0]
+
+    cursor.execute('''
+        SELECT COUNT(*) FROM follows f
+        JOIN users u ON u.id = f.follower_id
+        WHERE f.following_id = ? AND u.role = 'teacher'
+    ''', (my_id,))
+    followers_count = cursor.fetchone()[0]
+
+    conn.close()
+    return jsonify({'success': True,
+                    'following_count': following_count,
+                    'followers_count': followers_count})
 
 
 EP_RULES = {'module': 10, 'quiz': 5, 'course': 200,          # shown on the pages
@@ -14519,6 +14850,75 @@ def can_message(conn, sender_id, sender_role, receiver_id, kind='message'):
         else 'their parents'
     who = f'their friends, teachers and {family}' if rule == 'following' else f'teachers and {family}'
     return False, f'This person only accepts messages from {who}.'
+
+
+PRIVATE_PROFILE_PAGE = '''<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private profile - Eschool</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f1f5f9;font-family:Inter,"Open Sans",sans-serif;color:#1e293b;padding:20px;box-sizing:border-box}
+ .box{background:#fff;border-radius:18px;padding:36px 28px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,.08)}
+ .ic{width:72px;height:72px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#4361ee;font-size:28px}
+ h1{font-size:1.3rem;margin:0 0 8px} p{color:#64748b;line-height:1.55;margin:0 0 22px}
+ a{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;background:#4361ee;color:#fff;text-decoration:none;font-weight:600}
+ .tag{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;padding:5px 12px;border-radius:999px;background:#dcfce7;color:#15803d;margin:-6px 0 14px}
+</style></head><body><div class="box"><div class="ic"><i class="fas {% if mode == 'friends_limited' %}fa-user-lock{% else %}fa-lock{% endif %}"></i></div>
+{% if mode == 'friends_limited' %}
+<h1>{{ first }} has limited their profile</h1>
+<div class="tag"><i class="fas fa-user-check"></i> You're friends</div>
+<p>{{ first }} has chosen to keep their profile {% if vis == 'teachers' %}for teachers and parents only{% else %}to themselves{% endif %} for now, so even friends can't open it. Nothing has changed between you: you can still message each other and learn together in courses and live classes.</p>
+{% elif mode == 'only_me' %}
+<h1>{{ name }}'s profile is private</h1>
+<p>{{ first }} has chosen to keep their profile to themselves, so nobody else can open it right now. You can still learn together in courses and live classes.</p>
+{% else %}
+<h1>{{ name }}'s profile is private</h1>
+<p>{{ name }} has chosen who can see their profile. You can still learn together in courses and live classes.</p>
+{% endif %}
+<a href="javascript:history.length>1?history.back():location.href='/dashboard'"><i class="fas fa-arrow-left"></i> Go back</a></div></body></html>'''
+
+
+PREVIEW_PROFILE_PAGE = '''<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ name }} - Eschool</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f1f5f9;font-family:Inter,system-ui,"Segoe UI",sans-serif;color:#0f172a;padding:20px;box-sizing:border-box}
+ .box{background:#fff;border-radius:22px;padding:30px 26px;max-width:400px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.12)}
+ .pic{width:120px;height:auto;margin:0 auto 10px;display:block;filter:drop-shadow(0 10px 18px rgba(15,23,42,.2))}
+ h1{font-size:1.35rem;margin:4px 0 6px}
+ .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 18px}
+ .chip{font-size:.8rem;font-weight:600;padding:5px 11px;border-radius:999px;background:#eef2ff;color:#4338ca;display:inline-flex;gap:6px;align-items:center}
+ .chip.c{background:color-mix(in srgb,var(--cc) 12%,#fff);color:var(--cc)}
+ p{color:#64748b;line-height:1.55;margin:0 0 18px;font-size:.92rem}
+ .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;border:0;background:#4361ee;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+ .btn[disabled]{background:#94a3b8;cursor:default}
+ .back{display:block;margin-top:14px;color:#4361ee;font-weight:600;text-decoration:none;font-size:.9rem}
+ .msg{min-height:1.2em;margin-top:10px;font-size:.85rem;color:#059669}
+</style></head><body><div class="box">
+{% if badge %}<img class="pic" src="{{ badge }}" alt="">{% endif %}
+<h1>{{ name }}</h1>
+<div class="chips"><span class="chip"><i class="fas fa-user-graduate"></i> Learner · Level {{ level }}</span>
+{% if career %}<span class="chip c" style="--cc:{{ career.color }}"><i class="fas {{ career.icon }}"></i> Future {{ career.name | lower }}</span>{% endif %}</div>
+{% if vis == 'friends' %}<p>{{ first }} only shares their full profile with friends. Add {{ first }} as a friend, and once they accept you'll see their progress, career and achievements.</p>
+{% else %}<p>{{ first }} only shares their full profile with teachers and parents. You can still add {{ first }} as a friend to message each other and learn together.</p>{% endif %}
+<button class="btn" id="add" {% if state in ('sent', 'friends') %}disabled{% endif %}>
+ {% if state == 'friends' %}<i class="fas fa-user-check"></i> Friends{% elif state == 'sent' %}<i class="fas fa-clock"></i> Request sent{% elif state == 'received' %}<i class="fas fa-user-plus"></i> Accept friend request{% else %}<i class="fas fa-user-plus"></i> Add friend{% endif %}</button>
+<div class="msg" id="msg" role="status"></div>
+<a class="back" href="javascript:history.length>1?history.back():location.href='/dashboard'"><i class="fas fa-arrow-left"></i> Go back</a>
+</div>
+<script>
+document.getElementById('add').addEventListener('click', async function () {
+  this.disabled = true;
+  try {
+    const r = await fetch('/api/users/{{ uid }}/friend', { method: 'POST', credentials: 'same-origin' });
+    const d = await r.json();
+    document.getElementById('msg').textContent = d.message || (d.success ? 'Done.' : 'Something went wrong.');
+    if (d.success) { this.innerHTML = '<i class="fas fa-check"></i> ' + (/friends/.test(d.message || '') ? 'Friends' : 'Request sent'); if (/friends/.test(d.message || '')) location.reload(); }
+    else this.disabled = false;
+  } catch (e) { document.getElementById('msg').textContent = 'Something went wrong. Try again.'; this.disabled = false; }
+});
+</script></body></html>'''
 
 
 @app.route('/api/privacy', methods=['GET', 'POST'])
@@ -22455,6 +22855,109 @@ def tutoring_payment_status(pid):
         conn.close()
 
 
+@app.route('/api/mpesa/callback/<secret>', methods=['POST'])
+def mpesa_callback(secret):
+    """Safaricom calls this when the parent answers (or ignores) the prompt."""
+    ok = {'ResultCode': 0, 'ResultDesc': 'Accepted'}
+    if not ONLINE_PAY['mpesa_callback_secret'] or not _hmac.compare_digest(secret, ONLINE_PAY['mpesa_callback_secret']):
+        return jsonify({'ResultCode': 1, 'ResultDesc': 'Rejected'}), 403
+    cb = ((request.get_json(silent=True) or {}).get('Body') or {}).get('stkCallback') or {}
+    ref = cb.get('CheckoutRequestID')
+    if not ref:
+        return jsonify(ok)
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        _pay_columns(conn)
+        p = conn.execute("SELECT * FROM tutoring_payments WHERE reference = ? AND method = 'mpesa_stk'", (ref,)).fetchone()
+        if p and p['status'] == 'started':
+            if str(cb.get('ResultCode')) == '0':
+                items = {i.get('Name'): i.get('Value') for i in ((cb.get('CallbackMetadata') or {}).get('Item') or [])}
+                paid = float(items.get('Amount') or 0)
+                receipt = str(items.get('MpesaReceiptNumber') or '') or None
+                if paid + 0.01 >= p['amount']:
+                    _confirm_tutoring_payment(conn, p, receipt=receipt)
+                else:   # paid less than asked: leave it for an admin to sort out
+                    conn.execute("UPDATE tutoring_payments SET status = 'pending', receipt = ?, note = ? WHERE id = ?",
+                                 (receipt, f'Paid {_money(paid)} of {_money(p["amount"])}', p['id']))
+            else:
+                _fail_tutoring_payment(conn, p, cb.get('ResultDesc'))
+            conn.commit()
+        return jsonify(ok)
+    finally:
+        conn.close()
+
+
+@app.route('/api/stripe/webhook', methods=['POST'])
+def stripe_webhook():
+    """Stripe tells us about finished card payments, even if the parent closed the page."""
+    # two endpoints can point here: your account's events, and (for paying teachers) the Connect events, each with its own secret
+    secrets = [x for x in (ONLINE_PAY['stripe_webhook_secret'], os.environ.get('STRIPE_CONNECT_WEBHOOK_SECRET', '')) if x]
+    if not secrets:
+        return jsonify({'error': 'not set up'}), 503
+    raw = request.get_data()
+    parts = {}
+    for kv in (request.headers.get('Stripe-Signature') or '').split(','):
+        k, _, v = kv.partition('=')
+        parts.setdefault(k.strip(), []).append(v.strip())
+    try:
+        ts = int((parts.get('t') or ['0'])[0])
+    except ValueError:
+        ts = 0
+    goods = [_hmac.new(sec.encode(), f'{ts}.'.encode() + raw, hashlib.sha256).hexdigest() for sec in secrets]
+    if not ts or abs(_ptime.time() - ts) > 300 or not any(_hmac.compare_digest(g, s) for g in goods for s in parts.get('v1', [])):
+        return jsonify({'error': 'bad signature'}), 400
+    ev = json.loads(raw or b'{}')
+    obj = (ev.get('data') or {}).get('object') or {}
+    try:
+        pid = int((obj.get('metadata') or {}).get('payment_id') or obj.get('client_reference_id') or 0)
+    except ValueError:
+        pid = 0
+    if ev.get('type') == 'account.updated' and obj.get('id'):      # a teacher finished (or broke) their Stripe setup
+        conn = _links_db()
+        try:
+            _payout_tables(conn)
+            _teacher_stripe_store(conn, obj)
+            conn.commit()
+        finally:
+            conn.close()
+        return jsonify({'received': True})
+    if not pid:
+        return jsonify({'received': True})
+    if (obj.get('metadata') or {}).get('kind') == 'plan':
+        conn = _links_db()
+        try:
+            _payments_table(conn)
+            _plan_pay_columns(conn)
+            p = conn.execute(PAYMENT_SELECT + " WHERE p.id = ? AND p.method = 'stripe'", (pid,)).fetchone()
+            if p and p['status'] == 'started' and p['reference'] == obj.get('id'):
+                t = ev.get('type')
+                if t in ('checkout.session.completed', 'checkout.session.async_payment_succeeded') and obj.get('payment_status') in ('paid', 'no_payment_required'):
+                    _confirm_plan_payment(conn, p, receipt=obj.get('payment_intent'))
+                elif t in ('checkout.session.expired', 'checkout.session.async_payment_failed'):
+                    conn.execute("UPDATE plan_payments SET status = 'failed', note = 'Card payment not finished', decided_at = ? WHERE id = ?",
+                                 (_iso(_utc_now()), p['id']))
+                conn.commit()
+            return jsonify({'received': True})
+        finally:
+            conn.close()
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        _pay_columns(conn)
+        p = conn.execute("SELECT * FROM tutoring_payments WHERE id = ? AND method = 'stripe'", (pid,)).fetchone()
+        if p and p['status'] == 'started' and p['reference'] == obj.get('id'):
+            t = ev.get('type')
+            if t in ('checkout.session.completed', 'checkout.session.async_payment_succeeded') and obj.get('payment_status') in ('paid', 'no_payment_required'):
+                _confirm_tutoring_payment(conn, p, receipt=obj.get('payment_intent'))
+            elif t in ('checkout.session.expired', 'checkout.session.async_payment_failed'):
+                _fail_tutoring_payment(conn, p, 'Card payment not finished')
+            conn.commit()
+        return jsonify({'received': True})
+    finally:
+        conn.close()
+
+
 PAYOUT_DEFAULTS = {'share_pct': '15', 'pay_day': '1', 'auto': '1'}
 
 
@@ -22732,6 +23235,49 @@ def _payout_failed(conn, pid, why):
     for (admin_id,) in conn.execute("SELECT id FROM users WHERE role = 'admin'").fetchall():
         create_notification(conn, admin_id, 'Teacher payout failed', f'A payout could not be sent: {str(why)[:150]}. See Payments.',
                             icon='fa-triangle-exclamation', color='red')
+
+
+def _b2c_result(timeout=False):
+    d = request.get_json(silent=True) or {}
+    r = d.get('Result') or {}
+    oid = str(r.get('OriginatorConversationID') or '')
+    pid = int(oid.rsplit('-', 1)[-1]) if oid.startswith('eschool-payout-') and oid.rsplit('-', 1)[-1].isdigit() else None
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        p = conn.execute('SELECT * FROM teacher_payouts WHERE id = ?', (pid,)).fetchone() if pid else None
+        if not p and r.get('ConversationID'):
+            p = conn.execute('SELECT * FROM teacher_payouts WHERE conversation_id = ?', (r.get('ConversationID'),)).fetchone()
+        if not p or p['status'] != 'sending':
+            return jsonify({'ResultCode': 0, 'ResultDesc': 'Accepted'})
+        if timeout or str(r.get('ResultCode')) != '0':
+            _payout_failed(conn, p['id'], 'M-Pesa timed out' if timeout else (r.get('ResultDesc') or 'M-Pesa did not send it'))
+        else:
+            params = {i.get('Key'): i.get('Value') for i in ((r.get('ResultParameters') or {}).get('ResultParameter') or [])}
+            code = params.get('TransactionReceipt') or r.get('TransactionID')
+            conn.execute("UPDATE teacher_payouts SET status = 'paid', reference = ?, paid_at = ? WHERE id = ?", (code, _iso(_utc_now()), p['id']))
+            label = datetime.strptime(p['month'] + '-01', '%Y-%m-%d').strftime('%B %Y')
+            create_notification(conn, p['teacher_id'], 'You have been paid',
+                                f"Eschool sent you {_money(p['net'])} for {p['lessons']} lesson{'s' if p['lessons'] != 1 else ''} in {label}"
+                                f" (Eschool's {p['share_pct']}% share taken off). M-Pesa code {code}.", icon='fa-money-bill-wave', color='green')
+        conn.commit()
+        return jsonify({'ResultCode': 0, 'ResultDesc': 'Accepted'})
+    finally:
+        conn.close()
+
+
+@app.route('/api/mpesa/b2c/result/<secret>', methods=['POST'])
+def mpesa_b2c_result(secret):
+    if not ONLINE_PAY['mpesa_callback_secret'] or not _hmac_cmp.compare_digest(secret, ONLINE_PAY['mpesa_callback_secret']):
+        return jsonify({'ResultCode': 1, 'ResultDesc': 'Unknown'}), 404
+    return _b2c_result()
+
+
+@app.route('/api/mpesa/b2c/timeout/<secret>', methods=['POST'])
+def mpesa_b2c_timeout(secret):
+    if not ONLINE_PAY['mpesa_callback_secret'] or not _hmac_cmp.compare_digest(secret, ONLINE_PAY['mpesa_callback_secret']):
+        return jsonify({'ResultCode': 1, 'ResultDesc': 'Unknown'}), 404
+    return _b2c_result(timeout=True)
 
 
 def _money_month_bounds(month):
@@ -23137,6 +23683,19 @@ def teacher_stripe_connect():
         return jsonify({'success': True, 'url': link['url']})
     finally:
         conn.close()
+
+
+@app.route('/teacher/stripe/again')
+def teacher_stripe_again():
+    """Stripe sends the teacher here when a setup link has expired: make a fresh one."""
+    if session.get('role') != 'teacher':
+        return redirect(url_for('login'))
+    resp = teacher_stripe_connect()
+    try:
+        data = (resp[0] if isinstance(resp, tuple) else resp).get_json() or {}
+    except Exception:
+        data = {}
+    return redirect(data.get('url') or '/teacher-settings?stripe=error#earnings')
 
 
 @app.route('/api/teacher/stripe/dashboard', methods=['POST'])
@@ -25088,6 +25647,61 @@ def api_career_mission():
         conn.close()
 
 
+@app.route('/api/career/profile/<int:user_id>')
+def api_career_profile(user_id):
+    """The Career tab on a learner's profile: their dream career, readiness, place among learners
+    with the same dream, subjects (as of their last visit to the Career page), missions and the
+    career badge. Only for people who may open the profile (the learner, friends, linked parents, staff)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please log in again.'}), 401
+    conn = _links_db()
+    try:
+        if not can_view_profile(conn, session['user_id'], session.get('role'), user_id):
+            return jsonify({'success': False, 'message': 'Not allowed.'}), 403
+        _career_tables(conn)
+        _ep_table(conn)
+        own = user_id == session['user_id']
+        key = _career_keys(conn, [user_id]).get(user_id)
+        if not key:
+            return jsonify({'success': True, 'career': None, 'own': own})
+        c = CAREER_PATHS[key]
+        flags = conn.execute('SELECT readiness, chosen_at, subjects_json, career_key FROM career_flags WHERE user_id = ?', (user_id,)).fetchone()
+        same_snapshot = bool(flags and flags['career_key'] == key)
+        readiness = flags['readiness'] if same_snapshot else None
+        try:
+            subjects = json.loads(flags['subjects_json'] or '[]') if same_snapshot else []
+        except (ValueError, TypeError):
+            subjects = []
+        keys = _career_keys(conn)
+        same = [i for i, k in keys.items() if k == key]
+        ready = _career_readiness_of(conn, same)
+        vals = sorted(ready.values(), reverse=True)
+        rank = (1 + sum(1 for v in vals if v > readiness)) if readiness is not None else None
+        missions = conn.execute('SELECT COUNT(*), COALESCE(SUM(correct), 0) FROM career_missions WHERE user_id = ?', (user_id,)).fetchone()
+        week_done = conn.execute('SELECT COUNT(*) FROM career_missions WHERE user_id = ? AND week = ? AND (career_key = ? OR career_key IS NULL)',
+                                 (user_id, _week_start(), key)).fetchone()[0]
+        career_ep = conn.execute("SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE user_id = ? AND kind LIKE 'career_%'", (user_id,)).fetchone()[0]
+        perfect = _career_perfect_weeks(conn, user_id, key)
+        earned = _career_earned_levels(conn, user_id, key)
+        levels = _career_levels(key, perfect, readiness, subjects, earned)
+        others = _career_earned_levels(conn, user_id)
+        return jsonify({'success': True, 'own': own, 'career': {
+            **_career_public(c), 'chosen_at': flags['chosen_at'] if same_snapshot else None,
+            'readiness': readiness, 'rank': rank, 'of': len(vals), 'learners': len(same),
+            'ahead_pct': round(100 * sum(1 for v in vals if v < readiness) / (len(vals) - 1)) if readiness is not None and len(vals) > 1 else None,
+            'avg': round(sum(vals) / len(vals)) if vals else None, 'top': vals[0] if vals else None,
+            'subjects': subjects, 'missions': missions[0], 'correct': missions[1],
+            'correct_pct': round(100 * missions[1] / missions[0]) if missions[0] else None,
+            'week_done': week_done, 'perfect_weeks': perfect, 'career_ep': career_ep,
+            'badge': {'level': max([lv['level'] for lv in levels if lv['earned']] or [0]), 'levels': levels},
+            'other_badges': [{'key': k, 'name': CAREER_PATHS[k]['name'], 'icon': CAREER_ICONS.get(k, 'fa-briefcase'),
+                              'color': CAREER_COLORS.get(CAREER_PATHS[k]['area'], '#4361ee'), 'level': max(v)}
+                             for k, v in others.items() if k in CAREER_PATHS and k != key and v],
+        }})
+    finally:
+        conn.close()
+
+
 COURSE_ACTIVITY_NAMES = {'lucky': 'Lucky Dip', 'braindump': 'Brain Dump', 'pitch': '2-Minute Pitch',
                          'muddy': 'Muddiest Point', 'charades': 'Learning Charades', 'tps': 'Think-Pair-Share'}
 
@@ -25735,4 +26349,4 @@ def api_career_test_done():
         conn.close()
 
 # the endpoints FastAPI serves (other routes above are only here because the code uses them)
-PORTED_ENDPOINTS = ['ADMIN_PAGE_ROUTES', 'CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_make_admin_page', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'admin_activity_page', 'admin_announcements', 'admin_announcements_page', 'admin_badges', 'admin_dashboard', 'admin_dashboard_overview', 'admin_dashboard_users', 'admin_decide_payment', 'admin_decide_tutoring_payment', 'admin_delete_user', 'admin_get_users', 'admin_inbox', 'admin_inbox_find', 'admin_inbox_person', 'admin_inbox_replies', 'admin_inbox_reply_delete', 'admin_lesson_report', 'admin_list_payments', 'admin_live_action', 'admin_live_list', 'admin_live_overview', 'admin_live_page', 'admin_live_report', 'admin_live_review', 'admin_log_list', 'admin_mark_refunded', 'admin_message_report_decide', 'admin_messages', 'admin_moderation_action', 'admin_moderation_list', 'admin_moderation_person', 'admin_moderation_seen', 'admin_moderation_warnings', 'admin_moderation_words', 'admin_money', 'admin_payments_page', 'admin_payouts_decide', 'admin_payouts_held', 'admin_payouts_lessons', 'admin_payouts_missed', 'admin_payouts_month', 'admin_payouts_pay', 'admin_payouts_settings', 'admin_payouts_summary', 'admin_payouts_teacher_number', 'admin_people', 'admin_people_export', 'admin_person', 'admin_person_action', 'admin_person_delete', 'admin_person_file', 'admin_person_plan', 'admin_planner_bulk', 'admin_planner_career_info', 'admin_planner_day', 'admin_planner_mission_delete', 'admin_planner_missions', 'admin_planner_overview', 'admin_planner_page', 'admin_planner_publish', 'admin_planner_question_delete', 'admin_planner_questions', 'admin_planner_settings', 'admin_planner_week', 'admin_planner_week_get', 'admin_recording_file', 'admin_refunds', 'admin_resource_stats', 'admin_resources', 'admin_resources_announce', 'admin_resources_bulk', 'admin_resources_list', 'admin_resources_overview', 'admin_review_action', 'admin_reviews_list', 'admin_reviews_page', 'admin_set_user_plan', 'admin_settings_page', 'admin_support', 'admin_support_action', 'admin_support_export', 'admin_support_list', 'admin_support_ticket', 'admin_team', 'admin_tutoring_payments', 'admin_users_page', 'admin_withdraw_announcement', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_admin_decide_lesson', 'api_call_answer', 'api_call_config', 'api_call_decline', 'api_call_end', 'api_call_get', 'api_call_ice', 'api_call_incoming', 'api_call_reanswer', 'api_call_restart', 'api_call_start', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_decline', 'api_group_call_incoming', 'api_group_call_invite', 'api_group_call_join', 'api_group_call_leave', 'api_group_call_signal', 'api_group_call_start', 'api_group_call_state', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_audience', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_people', 'api_live_rate', 'api_live_recording_chunk', 'api_live_remove', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_admin_nav', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teacher_end', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']
+PORTED_ENDPOINTS = ['ADMIN_PAGE_ROUTES', 'CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_make_admin_page', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'admin_activity_page', 'admin_announcements', 'admin_announcements_page', 'admin_badges', 'admin_dashboard', 'admin_dashboard_overview', 'admin_dashboard_users', 'admin_decide_payment', 'admin_decide_tutoring_payment', 'admin_delete_user', 'admin_get_users', 'admin_inbox', 'admin_inbox_find', 'admin_inbox_person', 'admin_inbox_replies', 'admin_inbox_reply_delete', 'admin_lesson_report', 'admin_list_payments', 'admin_live_action', 'admin_live_list', 'admin_live_overview', 'admin_live_page', 'admin_live_report', 'admin_live_review', 'admin_log_list', 'admin_mark_refunded', 'admin_message_report_decide', 'admin_messages', 'admin_moderation_action', 'admin_moderation_list', 'admin_moderation_person', 'admin_moderation_seen', 'admin_moderation_warnings', 'admin_moderation_words', 'admin_money', 'admin_payments_page', 'admin_payouts_decide', 'admin_payouts_held', 'admin_payouts_lessons', 'admin_payouts_missed', 'admin_payouts_month', 'admin_payouts_pay', 'admin_payouts_settings', 'admin_payouts_summary', 'admin_payouts_teacher_number', 'admin_people', 'admin_people_export', 'admin_person', 'admin_person_action', 'admin_person_delete', 'admin_person_file', 'admin_person_plan', 'admin_planner_bulk', 'admin_planner_career_info', 'admin_planner_day', 'admin_planner_mission_delete', 'admin_planner_missions', 'admin_planner_overview', 'admin_planner_page', 'admin_planner_publish', 'admin_planner_question_delete', 'admin_planner_questions', 'admin_planner_settings', 'admin_planner_week', 'admin_planner_week_get', 'admin_recording_file', 'admin_refunds', 'admin_resource_stats', 'admin_resources', 'admin_resources_announce', 'admin_resources_bulk', 'admin_resources_list', 'admin_resources_overview', 'admin_review_action', 'admin_reviews_list', 'admin_reviews_page', 'admin_set_user_plan', 'admin_settings_page', 'admin_support', 'admin_support_action', 'admin_support_export', 'admin_support_list', 'admin_support_ticket', 'admin_team', 'admin_tutoring_payments', 'admin_users_page', 'admin_withdraw_announcement', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_admin_decide_lesson', 'api_call_answer', 'api_call_config', 'api_call_decline', 'api_call_end', 'api_call_get', 'api_call_ice', 'api_call_incoming', 'api_call_reanswer', 'api_call_restart', 'api_call_start', 'api_career_me', 'api_career_mission', 'api_career_profile', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_decline', 'api_group_call_incoming', 'api_group_call_invite', 'api_group_call_join', 'api_group_call_leave', 'api_group_call_signal', 'api_group_call_start', 'api_group_call_state', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_audience', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_people', 'api_live_rate', 'api_live_recording_chunk', 'api_live_remove', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_report_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_live_classes', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_follow_suggestions', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'get_user_resources', 'inject_admin_nav', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'mpesa_b2c_result', 'mpesa_b2c_timeout', 'mpesa_callback', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'profile', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'stripe_webhook', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_follow_stats', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_again', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teacher_end', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'view_profile', 'whoami']

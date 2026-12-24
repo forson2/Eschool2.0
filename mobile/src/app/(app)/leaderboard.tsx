@@ -275,9 +275,14 @@ export default function Leaderboard() {
 
 function Row({ e, first }: { e: Entry; first: boolean }) {
   return (
-    <View
-      style={[styles.row, !first && styles.rule, e.is_me && { backgroundColor: palette.blueSoft }]}
-      accessible
+    <Pressable
+      onPress={() => {
+        tap('light');
+        router.push(e.is_me ? '/profile' : { pathname: '/profile/[id]', params: { id: String(e.id) } });
+      }}
+      style={({ pressed }) => [styles.row, !first && styles.rule, e.is_me && { backgroundColor: palette.blueSoft }, pressed && { opacity: 0.75 }]}
+      accessibilityRole="button"
+      testID={`lb-row-${e.id}`}
       accessibilityLabel={`${e.rank ? `Number ${e.rank}` : 'Not ranked'}: ${e.is_me ? 'You' : e.name}, ${e.ep} EP this month, level ${e.level}`}
     >
       <Text style={[styles.rank, (e.rank ?? 99) <= 3 && { color: PODIUM[(e.rank ?? 1) - 1].ink }]}>{e.rank ?? '–'}</Text>
@@ -301,7 +306,7 @@ function Row({ e, first }: { e: Entry; first: boolean }) {
         </View>
       </View>
       <Text style={styles.rowEp}>{e.ep.toLocaleString()}<Text style={styles.small}> EP</Text></Text>
-    </View>
+    </Pressable>
   );
 }
 

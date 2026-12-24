@@ -13,6 +13,7 @@ import { Toggle, useConfirm, useToast } from '@/components/settings/kit';
 import { font, palette, radii, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { useSession } from '@/lib/session';
+import { askMedia } from '@/lib/media';
 
 type Info = {
   id: number; title: string; subject: string; grade?: string; start: string; minutes: number; state: string; went_live_at?: string | null;
@@ -157,6 +158,7 @@ export default function Studio() {
     let alive = true;
     const page = studio;
     (async () => {
+      await askMedia(true);
       const ice = await api.old<{ iceServers?: unknown[] }>('/api/calls/config').then((c) => c.iceServers ?? []).catch(() => []);
       let first: Info;
       try {

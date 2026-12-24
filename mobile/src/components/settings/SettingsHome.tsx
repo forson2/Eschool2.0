@@ -8,8 +8,10 @@ import Animated, { FadeInDown, useAnimatedStyle, useDerivedValue, withSpring } f
 import { tap } from '@/components/auth/Buttons';
 import { Avatar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
-import { Group, NavRow, ROW_PRESSED, SettingsPage, useConfirm } from '@/components/settings/kit';
+import { AccountsGroup } from '@/components/settings/Accounts';
+import { Group, NavRow, ROW_PRESSED, SettingsPage, ToggleRow, useConfirm } from '@/components/settings/kit';
 import { font, motion, palette, type } from '@/constants/theme';
+import { useNotesButton } from '@/lib/notes';
 import { useSession } from '@/lib/session';
 import {
   CAREER_AREAS,
@@ -40,6 +42,7 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
   const [refreshing, setRefreshing] = useState(false);
   const { confirm, element: confirmSheet } = useConfirm();
   const learner = (user?.role ?? 'student') === 'student';
+  const [notesOn, setNotesOn] = useNotesButton(user?.id);
 
   const load = useCallback(async () => {
     const [shell, details, security, privacy, notifs] = await Promise.allSettled([
@@ -118,6 +121,9 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
           ) : null}
 
           <Group title="You">
+            {learner ? (
+              <NavRow testID="row-open-profile" icon="user" color="#6550C4" title="Open my profile" value="What others see: your badge, friends, progress and career" onPress={() => router.push('/profile')} />
+            ) : null}
             <NavRow
               testID="row-profile"
               icon="user"
@@ -138,6 +144,8 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
             ) : null}
           </Group>
 
+          {learner ? <AccountsGroup /> : null}
+
           <Group title="Preferences">
             <NavRow
               testID="row-notifications"
@@ -155,6 +163,9 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
               value={pv ? `Profile: ${labelOf(VISIBILITY.map(([k, l]) => [k, l] as [string, string]), pv.privacy.profile_visibility)}` : null}
               onPress={() => router.push('/settings/privacy')}
             />
+            {learner ? (
+              <ToggleRow title="Show the Notes button" desc="The Notes button sits in the corner of every screen so you can write short notes while you learn." value={notesOn} onChange={setNotesOn} />
+            ) : null}
           </Group>
 
           {learner ? (

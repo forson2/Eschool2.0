@@ -8,8 +8,10 @@ Website  (Next.js 16 + React 19 + TypeScript)  ─┐
 Mobile app (React Native + Expo + TypeScript)  ─┘
 ```
 
-The move happens in small parts. **Part 1** (foundation, accounts, the old public pages) is done. **Part 2 is under way:**
-the whole old database on PostgreSQL, the old endpoint code running on FastAPI, and the learner dashboard.
+Everything the old site did is built, on the website and in the app (see "The plan, part by part" at the end).
+**To put it online, follow [LAUNCH.md](LAUNCH.md)**: a server, a domain, one command from your PC, and the app build.
+
+**See it:** [example/](example/) has a picture of every learner page, in the app and on the website.
 
 ## Folders
 
@@ -21,6 +23,7 @@ the whole old database on PostgreSQL, the old endpoint code running on FastAPI, 
 | `packages/shared/` | TypeScript shared by the website and app: API calls, types, password rules, country list |
 | `tools/` | scripts that move old code over without changing it: `port_public.py` + `html2jsx.py` (public pages), `port_learner.py` (signed-in learner pages), `port_backend.py` (old endpoint code), `legacy_schema.py` (old tables) |
 | `e2e/` | browser tests, and `parity/`: the old site vs the new site, pixel by pixel |
+| `deploy/` | running it on a server: `docker-compose.prod.yml` (with Caddy for https, nightly backups, an optional TURN relay for calls), `upload.ps1` (from your PC), `setup-server.sh`, `deploy.sh`, `restore.sh`, `make-admin.sh`, `move-old-data.sh`, `env.production.example`. See LAUNCH.md |
 
 ## Run everything with Docker
 
@@ -86,7 +89,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 105 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 113 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -135,6 +138,11 @@ python e2e/fake_google.py &                       # a stand-in for Google, for t
 python e2e/test_web_google.py                     # Google sign-in on the website (new learner, a forged answer refused)
 python e2e/test_mobile_google.py                  # "Continue with Google" in the app (signed out)
 python e2e/test_mobile_calls.py                   # app calls: app to app video, website to app voice, a group call
+python e2e/parity/signed_in.py /profile           # your own profile, old vs new
+python e2e/test_web_profile.py                    # website profiles: a friend request sent and accepted, each viewer's layout, private and parent
+python e2e/test_mobile_profile.py                 # app profiles: bio, a friend request accepted from the profile, tabs, block, private, parent, teacher
+python e2e/test_mobile_shell.py                   # app: the Notes button, a reward pop-up, Switch account (add Brian, switch, back)
+SITE=https://your-domain python e2e/test_production.py   # the live site: https, hidden API docs, a real sign-up, secure cookies (see LAUNCH.md)
 ```
 
 ## Moving users from the old app
@@ -631,6 +639,36 @@ groups (Overview, People, Money, Content, Help desk, Account) with its numbers, 
   sends people back to https addresses (or localhost), so on a phone the app's Google button works once the API is
   online with https; at home over Wi-Fi (`http://192.168...`) use email and password.
 
+### Profiles
+
+- **Website**: `/profile` (your own) and `/profile/<id>` (anyone's) are the old pages, unchanged. The API draws
+  `templates/Learner/profile.html` itself with Jinja, like the parent and teacher pages, so each viewer gets it inside
+  their own layout (a parent sees their child's profile in the parent menu, a teacher in the teacher menu), and the
+  old "private", "preview" and "is a parent" pages come back as they were.
+- **App**: Profile on the dashboard, "View profile" on notifications, a chat's ⋯ menu, leaderboard rows, people you
+  may know, the friend requests link and Settings > Open my profile all open it. A learner's profile has the badge
+  picture, counts, the friend button (Add friend, Request sent and Cancel, Accept or Decline, Friends and Remove),
+  Message, ⋯ (Block, Report), the bio (add or edit on your own), and Progress, Career, Achievements and Leaderboard;
+  the friends sheet has requests, friends, sent requests and teachers. A teacher's has Uploads, Live classes and
+  Ratings (with a review once you've had a lesson or a class with them). Teachers' own profile stays on
+  Menu > Profile; parents have none (their details are in Settings), as on the old site.
+- As on the old site, "Follow teacher" answers that teachers are hired on the Teachers page, not followed.
+
+### App: what every old learner page had
+
+- **Notes button**: in the corner of every learner screen (above the tab bar, and above a screen's own bottom bar;
+  hidden while typing and in chats). The panel has This page, All notes (with search) and Pinned; a note saves as you
+  type and can be pinned or deleted. They are the same notes as the website's Notes button, filed under the same page
+  (a note written on Courses in the app shows under Courses on the website). Settings > Preferences > "Show the Notes
+  button" hides it, like the website's Settings > Appearance. Formatting from the website (bold, lists) is shown as
+  plain words in the app, and a note edited in the app keeps its words but not that formatting.
+- **Reward pop-ups**: "+10 EP" and "New badge" cards, and a full-screen moment for a Legendary badge, from the old
+  /api/rewards/check: when the app opens, every 90 seconds while it is open, and after moving to another screen.
+- **Switch account** (the old header menu, learners): Settings > Switch account lists the learner accounts added on
+  this phone; Add account signs in with another account's email and password (the old checks and limits). The list is
+  the old site's `eschool_accounts` cookie: the app keeps it itself and sends it in an `X-Eschool-Cookie` header,
+  because the app has no browser cookie jar on the web (`backend/app/legacy/routes.py`, only that one cookie).
+
 ## Things that work differently on purpose
 
 - Signed out, the old `/progres` page opened with no name and no data. The new site asks you to sign in first.
@@ -652,26 +690,25 @@ was never created, so two accounts could share one email. The new site refuses i
 
 ## The plan, part by part
 
-1. ✅ **Foundation and accounts**: project setup, database, sign-up, sign-in, devices, user migration, and the old
-   public layout, home page, sign-in, sign-up and welcome pages moved over unchanged
-2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard and
-   every learner page on the website and in the app, the parent and teacher pages on the website, and in the app
-   the whole parent side and the whole teacher side (dashboard, lesson requests, schedule, progress, live classes and
-   the studio, rankings, profile, settings and help), and the whole admin side on the website and in the app
-3. ✅ **Profile and settings**: settings page on the website and Settings in the app (details, privacy, password
-   and email, devices, parent access), forgot password on the website and in the app (the reset email needs the
-   MAIL_* settings; its link opens the website to choose the new password), Google sign-in on the website and in the
-   app
-4. ✅ **Messages and notifications**: direct messages, files, block, mute and report on the website and in the app,
-   notifications in the app, voice and video calls from Messages and group calls on the website and in the app
-5. **Resources**: upload, download, likes, saves, file storage
-6. ✅ **Courses**: the courses page on the website; courses, lessons, module tests, course quizzes, the Daily Quiz
-   and Activities in the app
-7. ◐ **Motivation**: ✅ the Progress page (grades, weekly EP goal, streaks, study time) on the website and in the app;
-   still to do: points, achievements, leaderboard, goals, study plans, planner
-8. **Parents**: linking children, controls, child progress and goals
-9. **Teachers**: schedule, events, to-dos, rankings, badges, analytics
-10. **Live classes and calls**: live studio, chat, raised hands, 1-to-1 and group calls (WebRTC)
-11. **Tutoring and payments**: tutoring bookings, M-Pesa, Stripe, plans, refunds, payouts
-12. **Admin, public pages and launch**: users, moderation, support, announcements, reviews, activity, about,
-    services, contact, earn and support pages, friends and follows, moving all the old data, launch
+1. ✅ **Foundation and accounts**: project setup, database, sign-up, sign-in, devices, moving the old data (every
+   table, `scripts/migrate_from_sqlite.py`), and the old public layout, home page, sign-in, sign-up and welcome pages
+   moved over unchanged
+2. ✅ **Dashboards and the mobile app**: the old endpoint code on FastAPI; every learner, parent, teacher and admin
+   page on the website (the old pages, unchanged) and in the app (the same things in the same places, in the new design)
+3. ✅ **Profile and settings**: settings, forgot password, Google sign-in, profiles (your own and other people's,
+   friends), Switch account, on the website and in the app
+4. ✅ **Messages and notifications**: direct messages, files, block, mute and report, notifications, voice and video
+   calls and group calls, on the website and in the app
+5. ✅ **Resources**: the list, search, saves, likes, views and the viewer for learners; uploads and management for
+   admins
+6. ✅ **Courses**: courses, lessons, module tests, course quizzes, the Daily Quiz and Activities
+7. ✅ **Motivation**: progress, EP, points and rewards, achievements, leaderboard, goals, study plans, the planner,
+   notes and the reward pop-ups
+8. ✅ **Parents**: linking children, controls, child progress, goals and rewards, teachers and plans
+9. ✅ **Teachers**: dashboard, lesson requests, schedule, rankings, badges, profile, progress, settings and help
+10. ✅ **Live classes and calls**: the studio, watching, chat, raised hands, recordings, 1-to-1 and group calls
+11. ◐ **Tutoring and payments**: ✅ lesson requests, bookings, plans, refunds and payouts, with M-Pesa and Stripe in the
+    code; to go live they need the real M-Pesa and Stripe keys (no real payment has been made from this project)
+12. ◐ **Admin, public pages and launch**: ✅ the admin area, the public pages (about, services, contact, earn,
+    policies); still to do: putting it online (a domain with https, the production settings in `.env`, Google's and
+    the payment providers' live keys, then building the app for the stores)

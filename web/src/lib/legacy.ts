@@ -19,7 +19,8 @@ export async function forwardToOldApp(request: Request, path = new URL(request.u
   const jar = await cookies();
   const url = new URL(request.url);
   const h = new Headers(await forwardedHeaders());
-  for (const name of ["content-type", "accept", "accept-language", "referer", "origin", "x-requested-with"]) {
+  // stripe-signature: Stripe's events are checked against it (POST /api/stripe/webhook), so it must reach the old code
+  for (const name of ["content-type", "accept", "accept-language", "referer", "origin", "x-requested-with", "stripe-signature"]) {
     const v = request.headers.get(name);
     if (v) h.set(name, v);
   }

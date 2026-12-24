@@ -301,8 +301,9 @@ export function LearnerHome() {
                   </View>
                   {requests ? (
                     <Pressable
-                      onPress={() => router.push('/notifications')}
+                      onPress={() => router.push('/profile')}
                       accessibilityRole="button"
+                      testID="friend-requests-link"
                       style={({ pressed }) => [styles.requests, pressed && { opacity: 0.8 }]}
                     >
                       <Icon name="userPlus" size={18} color={palette.blue} />
@@ -410,7 +411,7 @@ function GettingStarted({ starter }: { starter: Starter }) {
 
 /** Quick Actions: the old dashboard's six shortcuts, in its order. */
 const QUICK: { key: string; label: string; icon: IconName; bg: string; fg: string; to: string }[] = [
-  { key: 'profile', label: 'Profile', icon: 'user', bg: palette.sky, fg: '#2F6FC2', to: '/settings/profile' },
+  { key: 'profile', label: 'Profile', icon: 'user', bg: palette.sky, fg: '#2F6FC2', to: '/profile' },
   { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: '#B7791F', to: '/leaderboard' },
   { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: '#6550C4', to: '/achievements' },
   { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: '#C8602D', to: '/points' },
