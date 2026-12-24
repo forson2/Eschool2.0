@@ -1,5 +1,6 @@
 import { LearnerHome } from '@/components/home/LearnerHome';
 import { RoleHome } from '@/components/home/RoleHome';
+import { ParentHome } from '@/components/parent/ParentHome';
 import { Welcome } from '@/components/Welcome';
 import { useSession } from '@/lib/session';
 
@@ -8,5 +9,7 @@ export default function Home() {
   const { user, firstStep } = useSession();
   if (firstStep === 'welcome') return <Welcome />;
   if (!user) return null;
-  return user.role === 'student' ? <LearnerHome /> : <RoleHome />;
+  if (user.role === 'student') return <LearnerHome />;
+  if (user.role === 'parent') return <ParentHome />;
+  return <RoleHome />;
 }

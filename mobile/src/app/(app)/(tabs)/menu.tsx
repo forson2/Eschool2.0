@@ -10,13 +10,13 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon } from '@/components/Icon';
 import { useConfirm } from '@/components/settings/kit';
 import { font, palette } from '@/constants/theme';
-import { SIDEBAR } from '@/lib/pages';
+import { pageByKey, sidebarFor } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 
 const TINTS = [palette.sky, palette.mint, palette.butter, palette.lilac, palette.peach, palette.rose];
 const INKS = ['#2F6FC2', '#1E8E74', '#B7791F', '#6550C4', '#C8602D', '#C24A6E'];
 
-/** The Menu: the old website's sidebar, every item in its order, with your account at the top and Log Out at the end. */
+/** The Menu: the old website's sidebar for your role (learner or parent), every item in its order, with your account at the top and Log Out at the end. */
 export default function MenuTab() {
   const { api, user, signOut } = useSession();
   const [shell, setShell] = useState<LearnerShell | null>(null);
@@ -30,7 +30,7 @@ export default function MenuTab() {
 
   const open = (to: string) => {
     tap('light');
-    if (to === '/' || to === '/courses' || to === '/progress' || to === '/messages') router.navigate(to as never);
+    if (['/', '/courses', '/progress', '/messages', '/children', '/goals'].includes(to)) router.navigate(to as never);
     else router.push(to as never);
   };
 
@@ -41,7 +41,7 @@ export default function MenuTab() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         <Pressable
           testID="menu-me"
-          onPress={() => open('/settings')}
+          onPress={() => open(user?.role === 'parent' ? pageByKey('parent-settings')?.to ?? '/' : '/settings')}
           accessibilityRole="button"
           accessibilityLabel={`${user?.firstname} ${user?.lastname}, ${shell?.country_name ?? ''}. Open your settings`}
           style={({ pressed }) => [styles.me, pressed && { opacity: 0.85 }]}
@@ -49,13 +49,13 @@ export default function MenuTab() {
           <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={54} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.name} numberOfLines={1}>{user?.firstname} {user?.lastname}</Text>
-            <Text style={styles.sub} numberOfLines={1}>{shell?.country_name || 'Learner'} · {user?.email}</Text>
+            <Text style={styles.sub} numberOfLines={1}>{shell?.country_name || (user?.role === 'parent' ? 'Parent' : 'Learner')} · {user?.email}</Text>
           </View>
           <Icon name="chevronRight" size={18} color={palette.inkFaint} stroke={2.2} />
         </Pressable>
 
         <View style={styles.list}>
-          {SIDEBAR.map((p, i) => (
+          {sidebarFor(user?.role).map((p, i) => (
             <Pressable
               key={p.key}
               testID={`menu-${p.key}`}

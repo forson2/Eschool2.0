@@ -439,7 +439,8 @@ def render_template(name, **ctx):
     """Most pages are drawn by the Next.js website, from the old templates' own HTML: the old route code runs
     unchanged here and answers with which template it chose and its values. The folders in RENDERED are
     rendered here, with the same values the old app gave them (its context processors too)."""
-    if name.startswith(RENDERED):
+    # the app asks for a page's values, not its HTML (X-Eschool-Context: 1), and draws the screen itself
+    if name.startswith(RENDERED) and request.headers.get("X-Eschool-Context") != "1":
         values = {}
         for fn in CONTEXT_PROCESSORS:
             values.update(fn() or {})

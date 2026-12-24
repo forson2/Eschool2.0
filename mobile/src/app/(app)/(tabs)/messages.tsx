@@ -12,9 +12,16 @@ import { font, palette, radii, type } from '@/constants/theme';
 import { conversations, searchPeople, shortTime, type Conversation, type Person } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
-/** Chats with friends and teachers (the website's Messages page): recent chats, and search to start a new one. */
+type Quick = { id: number; name: string; group: 'child' | 'teacher' | string; note: string; avatar_url: string | null };
+
+/**
+ * Chats with friends and teachers (the website's Messages page): recent chats, and search to start a new one.
+ * A parent also sees their quick contacts first, as on the old parent Messages page: their children and the
+ * teachers they hired.
+ */
 export default function Messages() {
-  const { api } = useSession();
+  const { api, user } = useSession();
+  const [quick, setQuick] = useState<Quick[]>([]);
   const reduce = useReducedMotion();
   const [list, setList] = useState<Conversation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,15 +30,18 @@ export default function Messages() {
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
 
+  const isParent = user?.role === 'parent';
   const load = useCallback(
-    () =>
-      conversations(api)
+    () => {
+      if (isParent) api.old<{ contacts: Quick[] }>('/api/parent/quick-contacts').then((r) => setQuick(r.contacts ?? [])).catch(() => {});
+      return conversations(api)
         .then((c) => {
           setList(c.filter((x) => x.id > 0));
           setError(null);
         })
-        .catch(() => setError('Couldn’t load your chats. Pull down to try again.')),
-    [api],
+        .catch(() => setError('Couldn’t load your chats. Pull down to try again.'));
+    },
+    [api, isParent],
   );
   // when the tab opens, then every 15 seconds while it's open
   useFocusEffect(
@@ -83,6 +93,27 @@ export default function Messages() {
         ) : null}
       </View>
       <Text style={styles.hint}>You can find people who are allowed to message you: friends, teachers and family.</Text>
+      {isParent && quick.length && !found ? (
+        <>
+          <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 8 }]}>QUICK CONTACTS</Text>
+          <View style={styles.quick}>
+            {quick.map((c) => (
+              <Pressable
+                key={`${c.group}-${c.id}`}
+                testID="quick-contact"
+                onPress={() => open(c.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Message ${c.name}, ${c.note}`}
+                style={({ pressed }) => [styles.quickItem, pressed && { opacity: 0.8 }]}
+              >
+                <Avatar url={c.avatar_url} initials={c.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()} id={c.id} size={52} />
+                <Text style={styles.quickName} numberOfLines={1}>{c.name.split(' ')[0]}</Text>
+                <Text style={styles.quickNote} numberOfLines={1}>{c.note}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
       <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 6 }]}>{found ? 'PEOPLE' : 'RECENT CHATS'}</Text>
     </View>
   );
@@ -190,4 +221,8 @@ const styles = StyleSheet.create({
   empty: { marginHorizontal: 20, marginTop: 10, alignItems: 'center', padding: 28, gap: 6 },
   emptyTitle: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: palette.ink, marginTop: 10, textAlign: 'center' },
   emptyText: { ...type.body, fontSize: 14.5, lineHeight: 21, textAlign: 'center' },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20 },
+  quickItem: { width: 84, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  quickName: { fontFamily: font.textBold, fontSize: 13, color: palette.ink, maxWidth: 76 },
+  quickNote: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkMuted, maxWidth: 76 },
 });

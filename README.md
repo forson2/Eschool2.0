@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 86 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 87 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -116,6 +116,7 @@ python e2e/test_mobile_live.py                    # the app's Live classes: a re
 python e2e/test_mobile_strategies.py              # the app's Strategies: a review quiz, the focus timer, the quiz, Surprise me, a guide, flashcards, tips
 python e2e/test_mobile_help.py                    # the app's Help & Support: questions, a ticket sent, the team's reply, more info, solved
 python e2e/test_mobile_teachers.py                # the app's Teachers and Plans: ask a teacher, accepted, pay window, withdraw; the plans
+python e2e/test_mobile_parent.py                  # the app for parents: dashboard, report, access, pay, goals, progress, linking, a chat
 ```
 
 ## Moving users from the old app
@@ -409,6 +410,32 @@ API renders them itself with Jinja, as the old app did: `tools/copy_templates.py
 Compared with the old site by `e2e/parity/parent_pages.py` (PHONE=1 for phones): the same pixels apart from data
 (the child's badge number, and test live classes and teachers that only the new database has).
 
+### App: the parent side
+
+A parent who signs in gets their own tabs (Dashboard, Children, Goals, Messages, Menu; `components/TabBar.tsx`
+`TABS`) and the old parent sidebar in Menu (`lib/pages.ts` `PARENT_SIDEBAR`). The old parent pages were drawn on
+the server, so the app asks those same pages for the values they were drawn with: `api.page("/parent-dashboard")`
+sends `X-Eschool-Context: 1`, and `flaskshim.render_template` answers with the template's values as JSON instead
+of HTML. The screens are drawn from those facts in the app's design, with the old pages' sections, words and
+actions; everything else goes to the same old endpoints (`/api/parent/...`).
+
+- **Dashboard** (`components/parent/ParentHome.tsx`): greeting, children linked and teachers hired, link requests
+  waiting, quick access, goals and rewards, recent activity (by kind and child), each child's rank, points, grade
+  and quiz streak with their Report (shared as text), the calendar (work completed, live classes), progress by
+  child or compared, worth your attention, family leaderboard.
+- **My children** (`(tabs)/children.tsx`): plan with Upgrade or Renew, numbers, courses, achievements, teachers,
+  Manage access (what the parent can see), Message, Unlink, search, filters and sorting, plan payments (withdraw a
+  wrong M-Pesa code), link requests (resend, cancel). Paying (`components/parent/PayPlanSheet.tsx`): child, plan and
+  length, then card (Stripe) or M-Pesa with its steps; it says so when Eschool's payments aren't set up.
+- **Goals & rewards** (`(tabs)/goals.tsx`): running, to reward, history (shared as CSV) and insights; suggested
+  goals from the child's results; setting, changing, removing, trying again and rewarding a goal.
+- **Link a child** (`parent/link.tsx`): find by name, then a link code (sent to the child's notifications) or an
+  email request (checked every 4 seconds), relationship and what to see, review and consent.
+- **Learner progress** (`parent/progress.tsx`): status, what stands out, eight key numbers, and Overview, Courses,
+  Results (search, type, CSV), Activity, Lessons and Achievements, for 30 days, a term, a year or all time.
+- **Messages**: a parent's children and hired teachers as quick contacts above the chats.
+- Still on the website for now (Menu shows Soon): Teachers, Manage learner, Settings and Help & Support.
+
 ## Things that work differently on purpose
 
 - Signed out, the old `/progres` page opened with no name and no data. The new site asks you to sign in first.
@@ -432,8 +459,10 @@ was never created, so two accounts could share one email. The new site refuses i
 
 1. ✅ **Foundation and accounts**: project setup, database, sign-up, sign-in, devices, user migration, and the old
    public layout, home page, sign-in, sign-up and welcome pages moved over unchanged
-2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard;
-   still to do: teacher, parent and admin dashboards, and the mobile screens rebuilt to match the old site on a phone
+2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard and
+   every learner page on the website and in the app, the parent pages on the website, and in the app the parent's
+   dashboard, children, goals, linking, progress and messages; still to do: the parent's teachers, controls,
+   settings and support in the app, then teacher and admin
 3. ◐ **Profile and settings**: ✅ settings page on the website and Settings in the app (details, privacy, password
    and email, devices, parent access); still to do: forgot or reset password by email, Google sign-in
 4. ◐ **Messages and notifications**: ✅ direct messages, files, block, mute and report on the website and in the app,

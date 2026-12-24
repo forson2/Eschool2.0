@@ -9,12 +9,18 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', messages: 'message', menu: 'list' };
+const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', messages: 'message', menu: 'list' };
+/** Each role's tabs: the first items of its old sidebar, Messages, and Menu for the rest. */
+export const TABS: Record<string, string[]> = {
+  student: ['index', 'courses', 'progress', 'messages', 'menu'],
+  parent: ['index', 'children', 'goals', 'messages', 'menu'],
+};
 
 /**
- * The bottom tab bar: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread), and Menu
- * (everything else in the sidebar; it shows parent requests waiting for an answer). A soft pill slides to the
- * open tab. Hidden while the welcome steps show, and for accounts whose screens aren't in the app yet.
+ * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
+ * and Menu (everything else; it shows parent requests waiting for an answer). Parents: Dashboard, Children, Goals
+ * (with rewards waiting to be given), Messages and Menu. A soft pill slides to the open tab. Hidden while the welcome
+ * steps show, and for accounts whose screens aren't in the app yet.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -22,20 +28,33 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const { api, user, firstStep } = useSession();
   const [waiting, setWaiting] = useState(0);
   const [unreadChats, setUnreadChats] = useState(0);
+  const [rewards, setRewards] = useState(0);
   const [width, setWidth] = useState(0);
-  const x = useSharedValue(state.index);
+  const role = user?.role ?? '';
+  const names = TABS[role] ?? [];
+  const routes = state.routes.filter((r) => names.includes(r.name));
+  const at = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
+  const x = useSharedValue(Math.max(at, 0));
 
   useEffect(() => {
-    x.set(reduce ? state.index : withSpring(state.index, motion.spring));
-  }, [state.index, reduce, x]);
+    if (at < 0) return;
+    x.set(reduce ? at : withSpring(at, motion.spring));
+  }, [at, reduce, x]);
 
   // the unread counts: when the tab changes, and every 30 seconds
   useEffect(() => {
     let alive = true;
     const check = () => {
-      api.old<{ requests?: unknown[] }>('/api/student/parent-requests')
-        .then((r) => alive && setWaiting(Array.isArray(r?.requests) ? r.requests.length : 0))
-        .catch(() => {});
+      if (role === 'student') {
+        api.old<{ requests?: unknown[] }>('/api/student/parent-requests')
+          .then((r) => alive && setWaiting(Array.isArray(r?.requests) ? r.requests.length : 0))
+          .catch(() => {});
+      } else if (role === 'parent') {
+        // goals reached whose reward hasn't been given yet
+        api.old<{ goals?: { status: string }[] }>('/api/parent/goals')
+          .then((r) => alive && setRewards((r?.goals ?? []).filter((g) => g.status === 'achieved').length))
+          .catch(() => {});
+      }
       api.old<{ unread: number }[]>('/messages/conversations')
         .then((c) => alive && setUnreadChats(Array.isArray(c) ? c.reduce((s, x) => s + (Number(x.unread) || 0), 0) : 0))
         .catch(() => {});
@@ -46,20 +65,21 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       alive = false;
       clearInterval(h);
     };
-  }, [api, state.index]);
+  }, [api, state.index, role]);
 
-  const slot = width / state.routes.length;
+  const slot = width / Math.max(routes.length, 1);
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * slot + (slot - 64) / 2 }] }));
 
-  if (firstStep === 'welcome' || user?.role !== 'student') return null;
+  if (firstStep === 'welcome' || !names.length) return null;
 
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width ? <Animated.View style={[styles.pill, pill]} /> : null}
-      {state.routes.map((route, i) => {
-        const focused = state.index === i;
+      {width && at >= 0 ? <Animated.View style={[styles.pill, pill]} /> : null}
+      {routes.map((route, i) => {
+        const focused = at === i;
         const label = descriptors[route.key].options.title ?? route.name;
-        const badge = route.name === 'menu' ? waiting : route.name === 'messages' ? unreadChats : 0;
+        const badge = route.name === 'menu' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
+        const badgeWord = route.name === 'messages' ? 'unread' : route.name === 'goals' ? 'rewards to give' : 'waiting';
         return (
           <Pressable
             key={route.key}
@@ -73,7 +93,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
-            accessibilityLabel={badge ? `${label}, ${badge} ${route.name === 'menu' ? 'waiting' : 'unread'}` : label}
+            accessibilityLabel={badge ? `${label}, ${badge} ${badgeWord}` : label}
             style={styles.item}
           >
             <View>

@@ -78,11 +78,13 @@ export function PillButton({
   onPress,
   tone = 'blue',
   disabled,
+  testID,
 }: {
   label: string;
   onPress: () => void;
   tone?: 'blue' | 'soft' | 'quiet' | 'danger';
   disabled?: boolean;
+  testID?: string;
 }) {
   const t = {
     blue: { bg: palette.blue, fg: '#fff', border: palette.blue },
@@ -97,6 +99,7 @@ export function PillButton({
         onPress();
       }}
       disabled={disabled}
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       hitSlop={6}

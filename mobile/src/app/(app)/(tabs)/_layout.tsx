@@ -11,6 +11,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Dashboard' }} />
       <Tabs.Screen name="courses" options={{ title: 'Courses' }} />
       <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
+      {/* a parent's tabs (the tab bar shows each role its own) */}
+      <Tabs.Screen name="children" options={{ title: 'Children' }} />
+      <Tabs.Screen name="goals" options={{ title: 'Goals' }} />
       <Tabs.Screen name="messages" options={{ title: 'Messages' }} />
       <Tabs.Screen name="menu" options={{ title: 'Menu' }} />
     </Tabs>

@@ -111,6 +111,16 @@ export function createApi(opts: ApiOptions) {
         at: root,
         headers: { "X-Requested-With": "XMLHttpRequest" },
       }),
+    /**
+     * The values an old page that the API draws itself (the parent pages) was drawn with, e.g. "/parent-dashboard":
+     * the same facts the website shows, for the app to draw its own screen.
+     */
+    page: <T>(path: string) =>
+      call<{ template: string; context: T }>(path, {
+        auth: true,
+        at: root,
+        headers: { "X-Requested-With": "XMLHttpRequest", "X-Eschool-Context": "1" },
+      }).then((r) => r.context),
   };
 }
 

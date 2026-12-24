@@ -23,7 +23,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,  # tokens go in the Authorization header, not cookies
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Eschool-Context"],
     expose_headers=["X-Eschool-Tokens", "X-Eschool-Session"],  # so the app on the web can read them too
 )
 

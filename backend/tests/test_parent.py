@@ -78,3 +78,19 @@ def test_goals_create_edit_cancel_and_unlink(client, register):
     link = client.get("/api/parent/links", headers=mum).json()["links"][0]
     assert client.delete(f"/api/parent/links/{link['id']}", headers=mum).json()["success"]
     assert client.get("/api/parent/children", headers=mum).json()["children"] == []
+
+
+def test_parent_pages_give_the_app_their_values(client, register):
+    """The app asks a parent page for the values it was drawn with (X-Eschool-Context: 1) instead of its HTML."""
+    kid, mum, cid = _linked(client, register)
+    html = client.get("/parent-dashboard", headers=mum)
+    assert html.headers["content-type"].startswith("text/html") and "Welcome back" in html.text
+    page = client.get("/parent-dashboard", headers={**mum, "X-Eschool-Context": "1"})
+    assert page.headers["content-type"].startswith("application/json"), page.headers
+    ctx = page.json()["context"]
+    assert ctx["stats"]["children_count"] == 1 and ctx["children"][0]["id"] == cid
+    assert {"activities", "alerts", "calendar_events", "leaderboard", "performance", "today_key"} <= set(ctx)
+    kids = client.get("/parent-children", headers={**mum, "X-Eschool-Context": "1"}).json()["context"]
+    assert kids["children"][0]["link_id"] and "plans" in kids["payment_options"]
+    # a learner still can't open a parent page, data or not
+    assert client.get("/parent-dashboard", headers={**kid, "X-Eschool-Context": "1"}, follow_redirects=False).status_code in (301, 302)
