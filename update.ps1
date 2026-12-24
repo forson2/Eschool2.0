@@ -20,7 +20,7 @@ if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 Expand-Archive -LiteralPath $zip.FullName -DestinationPath $tmp -Force
 
 # copy, and list every file that was added, changed or removed
-$log = robocopy "$tmp\eschool-v2" $Proj /MIR /XD .git node_modules .next .expo .venv __pycache__ /XF update.ps1 .env .env.local *.db /FP /NJH /NJS /NDL /NP /NS /NC
+$log = robocopy "$tmp\eschool-v2" $Proj /MIR /XD .git .vscode node_modules .next .expo .venv __pycache__ /XF update.ps1 .env .env.local *.db /FP /NJH /NJS /NDL /NP /NS /NC
 # new and changed files are listed with the zip's path, removed ones with the project's path
 $src = "$tmp\eschool-v2"
 $changed = @($log | ForEach-Object { $_.Trim() } | Where-Object { $_ -like "$src*" -or $_ -like "$Proj*" } | ForEach-Object { if ($_ -like "$src*") { $Proj + $_.Substring($src.Length) } else { $_ } })
