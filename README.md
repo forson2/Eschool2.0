@@ -86,7 +86,7 @@ On a real phone, `localhost` means the phone itself. Use your computer's network
 ## Tests and checks
 
 ```bash
-cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 93 tests, real PostgreSQL
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://USER:PASS@localhost:5432/eschool_test pytest   # 105 tests, real PostgreSQL
 cd backend && ruff check .
 cd web && npx tsc --noEmit && npx eslint src && npm run build
 cd mobile && npx tsc --noEmit && npx expo lint
@@ -121,10 +121,20 @@ python e2e/test_mobile_parent_more.py             # parents: settings, privacy, 
 python e2e/parity/teacher_pages.py                # every teacher page, old vs new (PHONE=1 for phone)
 python e2e/parity/teacher_api.py                  # every address the teacher pages read, old vs new
 python e2e/test_web_teacher.py                    # the teacher website: every page, a to-do, accepting a parent's lesson request
+python e2e/parity/admin_pages.py                  # every admin page, old vs new (PHONE=1 for phone; empty databases)
+python e2e/parity/admin_api.py                    # every address the admin pages read, old vs new
+python e2e/test_web_admin.py                      # the admin website: every page, an announcement, answering a support ticket
+python e2e/test_mobile_forgot.py                  # forgot password in the app (signed out)
+python e2e/test_mobile_admin.py                   # the admin app: suspend and lift, a plan, a ticket, a message, an announcement, a payment, a quiz day, an upload
 python e2e/test_mobile_teacher.py                 # the app for teachers: dashboard, a task, accept/decline, book a lesson, notes, payments, stop teaching
 python e2e/test_mobile_teacher_more.py            # teachers: schedule (shared class, did these happen), help (safety ticket), settings (lessons, M-Pesa, privacy, policies)
 python e2e/test_mobile_teacher_profile.py         # teachers: rankings (rank, legends, badges, leaderboard), profile (edit About, answer a review)
 python e2e/test_mobile_teacher_live.py            # teachers: progress, plan a live class, go live (fake camera), a learner watches, chat, hands, recording, end
+python e2e/test_web_calls.py                      # website calls: a learner video-calls a parent from Messages, then a group call
+python e2e/fake_google.py &                       # a stand-in for Google, for the two tests below (see their notes for the API settings)
+python e2e/test_web_google.py                     # Google sign-in on the website (new learner, a forged answer refused)
+python e2e/test_mobile_google.py                  # "Continue with Google" in the app (signed out)
+python e2e/test_mobile_calls.py                   # app calls: app to app video, website to app voice, a group call
 ```
 
 ## Moving users from the old app
@@ -154,7 +164,7 @@ the later one renamed to `name+dup<id>@domain` (it is listed in the output).
   code on the API by `web/src/lib/legacy.ts`).
 - The forms still post to `/Login` and `/register`, and the page comes back with the message, like before.
 - Tokens are kept in `httpOnly` cookies that page scripts can't read. Only the Next.js server talks to the API.
-- The teacher, parent and admin dashboards are still **temporary** pages; the learner dashboard is done (Part 2).
+- Every dashboard is now the old page: learner, parent, teacher and admin.
 
 How the old pages were moved, so nothing is changed by hand: `tools/port_public.py` copies each old template's
 `<style>` byte for byte to `web/public/legacy/css/`, renders the markup with Jinja itself and converts it to JSX
@@ -433,6 +443,28 @@ a new teacher on empty databases (a few pixels move between runs: an animation c
 `e2e/parity/teacher_api.py`: every address the pages read gives the same answer.
 As on the old site, only Eschool adds learning resources, so a teacher's upload page sends them to Lesson requests.
 
+### Website: the admin area
+
+The old admin pages (/admin-dashboard, /admin-users, /admin-payments, /admin_resources, /admin-live, /admin-planner,
+/admin-reviews, /admin_messages, /admin_support, /admin-announcements, /admin-activity, /admin-settings) are rendered
+by the API the same way, from `backend/app/legacy/templates/Admin`, with the old sidebar and its numbers. All 110 old
+functions they use are ported: the overview, people (search, one person, role, plan, suspend and lift it, reset a
+password, sign out everywhere, export), payments, refunds and teacher payouts, resources, live classes and lesson
+reports with recordings, the learning planner, reviews and moderation, messages, support tickets, announcements,
+the activity log and the admin team. Only admins can open them, as before.
+- An admin account is made the old way: a normal sign-up, then its role set to `admin` in the database.
+- `e2e/parity/admin_pages.py`: on empty databases every admin page is the same pixels as the old site except two
+  overview cards, which on a brand-new old database say "Not available right now" (those tables don't exist there
+  yet; the new database has every table, so they show zeros). `e2e/parity/admin_api.py`: every address gives the
+  same answer.
+- Two fixes found on the way. The old code keeps per-request notes in `g.__dict__`, and on the API that was shared by
+  every request, so a picture or plan worked out once stayed until a restart (an account made admin still showed a
+  learner badge); it is per request now. The overview's database size read the size of the `users.db` file, which
+  PostgreSQL doesn't have; it asks PostgreSQL instead (`ADAPT` in `tools/port_backend.py`, the only change made to
+  the copied code).
+- Some old pages loaded Font Awesome 6.0.0 from cdnjs (four admin pages and the teacher upload page). That version
+  is now served from this site too (`web/public/vendor/fontawesome-6.0.0`), so no page loads anything from a CDN.
+
 ### App: the parent side
 
 A parent who signs in gets their own tabs (Dashboard, Children, Goals, Messages, Menu; `components/TabBar.tsx`
@@ -550,6 +582,55 @@ page that points to the website).
 - Sharing your screen isn't possible from a phone app, so the studio doesn't offer it (it says so in "How a live
   class works"). "Copy watch link" is left out because the app doesn't know your website's address.
 
+### App: the admin side
+
+Everything on the old admin website is in the app, in the same places: the old admin sidebar is the Menu, in its
+groups (Overview, People, Money, Content, Help desk, Account) with its numbers, and its first items are the tabs.
+- **Tabs**: Overview, Users, Messages (the help-desk inbox) and Menu (with tickets and payments waiting).
+- **Overview** (`components/admin/AdminHome.tsx`): what needs your action, people, new sign-ups, countries, courses,
+  careers, strategies, engagement, live classes, payments, resources, safety and support, recent admin activity, the
+  newest accounts (with search) and system health; 7, 30 or 90 days.
+- **Users** (`app/(app)/(tabs)/people.tsx`) and **a person** (`app/(app)/admin/person/[id].tsx`): search and the old
+  filters; the person file (overview, activity, money, reports and safety, support, family, sign-ins) and every
+  action: message, send a notice, plan, account type, reset password (shows the temporary one), sign out everywhere,
+  suspend (with a reason they see) or lift it, delete (typing their email).
+- **Messages**: the inbox (waiting and unread first, how fast the team replies, new message to anyone); a chat shows
+  who the person is, anything open about them, and the saved replies (`components/admin/ChatExtras.tsx`).
+- **Support** and **a ticket**: need you, waiting on them, solved; reply, reply and solve, private notes, solve or
+  reopen, priority and kind, their other tickets.
+- **Payments**: the money flow, money in (confirm or reject an M-Pesa code), held for lessons, teacher payouts (each
+  teacher, mark paid with the code, their M-Pesa number, send), missed lessons to decide, refunds, and the settings.
+- **Live classes** and **a report**: the old numbers and tabs, and the full report for a class or a paid lesson (who
+  was there, what happened, the chat, ratings, the recording to watch) with the decision.
+- **Learning planner**: the month of Daily Quizzes, planning a day from questions admins wrote (and writing new ones),
+  drafts and publishing, the career of each week, and the reminders. Picking questions from inside the course files
+  needs the course pages, so that part stays on the website.
+- **Reviews & community**, **Resources** (including adding a file from the phone), **Announcements**, the **Activity
+  log** and **Settings** (your details, password and security through the Security screen, the admin team).
+- **Forgot password** (`app/forgot-password.tsx`, for everyone, signed out): "Forgot?" on sign-in now opens it. It
+  sends the reset email through the old /forgot-password step, with its checks, limits and words; the email's link
+  opens the website to choose the new password. Without the MAIL_* settings the server says it can't send emails now.
+- Shared pieces: `lib/admin.ts` (the data and helpers) and `components/admin/parts.tsx` (numbers, filters, rows and
+  one form sheet for every "give a reason" step, which shows the server's own message when it says no).
+
+### Calls and Google sign-in
+
+- **Calls on the website**: the old call addresses (`/api/call/*`, `/api/group-call/*`) are now on FastAPI, so the
+  phone and camera buttons in Messages, the ringing card on every page and group calls work as on the old site.
+- **Calls in the app**: phone and camera buttons at the top of a chat; a ringing card on any screen (Answer or
+  Decline, the phone vibrates); the call screen with Mute, Camera, Flip and End, and the time. "Group call" on the
+  Messages tab (learners and teachers): up to 7 people from your chats, voice or video, with a name; Add during the
+  call. App and website call each other both ways. Files: `lib/calls.tsx`, `components/calls/*`.
+- Calls connect directly between the two devices. Some networks (mobile data, school Wi-Fi) block that; a TURN relay
+  (`TURN_URLS`, `TURN_USERNAME`, `TURN_PASSWORD` in `.env`) fixes it.
+- **Google sign-in**: the website's "Sign in with Google" uses the old addresses (`/login/google` and
+  `/login/google/callback`); the app has "Continue with Google" on sign-in. A new Google account becomes a learner,
+  a returning one signs in, a suspended one is refused with the reason, as on the old site.
+- **Setting it up**: in Google Cloud Console make an OAuth client ("Web application"), add the two redirect
+  addresses shown in `.env.example`, and put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Google only
+  sends people back to https addresses (or localhost), so on a phone the app's Google button works once the API is
+  online with https; at home over Wi-Fi (`http://192.168...`) use email and password.
+
 ## Things that work differently on purpose
 
 - Signed out, the old `/progres` page opened with no name and no data. The new site asks you to sign in first.
@@ -576,11 +657,13 @@ was never created, so two accounts could share one email. The new site refuses i
 2. ◐ **Dashboards and the mobile app**: ✅ whole database, old endpoint code on FastAPI, learner dashboard and
    every learner page on the website and in the app, the parent and teacher pages on the website, and in the app
    the whole parent side and the whole teacher side (dashboard, lesson requests, schedule, progress, live classes and
-   the studio, rankings, profile, settings and help); still to do: admin
-3. ◐ **Profile and settings**: ✅ settings page on the website and Settings in the app (details, privacy, password
-   and email, devices, parent access); still to do: forgot or reset password by email, Google sign-in
-4. ◐ **Messages and notifications**: ✅ direct messages, files, block, mute and report on the website and in the app,
-   notifications in the app; still to do: calls from Messages, group calls
+   the studio, rankings, profile, settings and help), and the whole admin side on the website and in the app
+3. ✅ **Profile and settings**: settings page on the website and Settings in the app (details, privacy, password
+   and email, devices, parent access), forgot password on the website and in the app (the reset email needs the
+   MAIL_* settings; its link opens the website to choose the new password), Google sign-in on the website and in the
+   app
+4. ✅ **Messages and notifications**: direct messages, files, block, mute and report on the website and in the app,
+   notifications in the app, voice and video calls from Messages and group calls on the website and in the app
 5. **Resources**: upload, download, likes, saves, file storage
 6. ✅ **Courses**: the courses page on the website; courses, lessons, module tests, course quizzes, the Daily Quiz
    and Activities in the app

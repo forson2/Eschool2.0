@@ -91,3 +91,19 @@ def test_rows_and_errors_like_sqlite(both):
         b.execute("ALTER TABLE t ADD COLUMN name TEXT")
     assert [r[1] for r in b.execute("PRAGMA table_info(t)").fetchall()] == ["id", "name", "n", "at"]
     b.execute("CREATE TABLE IF NOT EXISTS t (id INTEGER)")       # already there: nothing happens
+
+
+def test_g_dict_is_per_request():
+    """g.__dict__ (used by the old code to cache per request) is the request's own store, never shared."""
+    from app.legacy import flaskshim
+    from app.legacy.flaskshim import g
+    seen = []
+    for n in (1, 2):
+        state = flaskshim._RequestState.__new__(flaskshim._RequestState)
+        state.g = __import__("types").SimpleNamespace()
+        tok = flaskshim._ctx.set(state)
+        try:
+            seen.append(g.__dict__.setdefault("cache", n))
+        finally:
+            flaskshim._ctx.reset(tok)
+    assert seen == [1, 2]

@@ -5,7 +5,7 @@ import { redirectTo } from "./lib/redirect";
 /**
  * Runs before each page, and keeps the old site's addresses and behaviour:
  *  - the forms still post to /Login and /register: those posts are handed to /web-auth/*
- *  - /login (small l) goes to /Login, and /login/google answers like the old site without Google set up
+ *  - /login (small l) goes to /Login (Google sign-in: app/login/google)
  *  - signed-in pages need a sign-in, otherwise -> /Login
  *  - /, /Login and /register send signed-in people to their own home page (old redirect_if_logged_in)
  *  - when the short-lived access token has expired, quietly gets a new one with the refresh token
@@ -20,7 +20,8 @@ const FLASH = "es_flash";
 const PROTECTED = ["/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard", "/welcome", "/courses", "/messages", "/settings", "/progres", "/progress",
   "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",
   "/parent-children", "/parent-teacher", "/parent-progress", "/parent-controls", "/parent-message", "/parent-goals", "/parent-settings", "/parent-support", "/teacher-upload", "/upload", "/teacher-messages", "/teacher-resourses", "/teacher-rankings", "/teacher-parent", "/teacher-tutoring",
-  "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress"];
+  "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress",
+  "/admin-users", "/admin-payments", "/admin_resources", "/admin-live", "/admin-planner", "/admin-reviews", "/admin_messages", "/admin_support", "/admin-announcements", "/admin-activity", "/admin-settings"];
 const GUEST_ONLY = ["/", "/Login", "/register"];
 
 /** Reads the role from the token without checking it: only used to pick a page, never for access. */
@@ -50,11 +51,6 @@ export async function proxy(request: NextRequest) {
   }
   if (path === "/login") {
     return redirectTo("/Login" + request.nextUrl.search, 302, request);
-  }
-  if (path === "/login/google") {
-    // Google sign-in comes with Part 2; until then the answer the old site gave without Google set up
-    const msg = "Google sign-in isn't available right now. Please sign in with your email and password.";
-    return redirectTo("/Login?" + new URLSearchParams({ message: msg }).toString(), 302, request);
   }
 
   let access = request.cookies.get(ACCESS)?.value;
@@ -108,7 +104,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/", "/Login", "/login", "/login/google", "/register", "/welcome",
+    "/", "/Login", "/login", "/register", "/welcome",
     "/dashboard", "/parent-dashboard", "/teacher-dashboard", "/admin-dashboard",
     "/api/:path*", "/badge-dp/:path*", "/notifications", "/notifications/:path*", "/courses", "/messages", "/messages/:path*", "/settings", "/progres", "/progress", "/static/uploads/:path*",
     "/leaderboard", "/achievements", "/points", "/schedule", "/careerD", "/resourses", "/resources", "/live", "/strategies", "/teachers", "/plans",
@@ -117,5 +113,6 @@ export const config = {
     "/parent-settings", "/parent-support", "/teacher-upload", "/upload", "/teacher-messages", "/teacher-resourses", "/teacher-rankings", "/teacher-parent", "/teacher-tutoring",
     "/teacher-settings", "/teacher-support", "/teacher-schedule", "/teacher-live", "/teacher-profile", "/teacher-progress",
     "/teacher-live/:path*", "/teacher-dp/:path*", "/teacher-legend/:path*",
+    "/admin-users", "/admin-payments", "/admin_resources", "/admin-live", "/admin-planner", "/admin-reviews", "/admin_messages", "/admin_support", "/admin-announcements", "/admin-activity", "/admin-settings",
   ],
 };

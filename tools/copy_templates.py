@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "backend" / "app" / "legacy" / "templates"
 LOCAL = [
     ("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css", "/vendor/fontawesome-6.4.0/css/all.min.css"),
+    ("https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css", "/vendor/fontawesome-6.0.0/css/all.min.css"),
     ("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "/vendor/pdfjs-3.11.174/pdf.min.js"),
     ("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js", "/vendor/pdfjs-3.11.174/pdf.worker.min.js"),
 ]
@@ -25,7 +26,7 @@ def localise(html: str) -> str:
         html = html.replace(old, new)
     html = re.sub(r'https://fonts\.googleapis\.com/css2\?[^"\']+', lambda m: local_font_css(m.group(0)), html)
     html = re.sub(r"\n\s*<link rel=\"preconnect\" href=\"https://fonts\.g[^>]*>", "", html)
-    left = re.search(r".{60}(googleapis|cdnjs|jsdelivr|unpkg).{60}", html)
+    left = re.search(r".{0,60}(googleapis|cdnjs|jsdelivr|unpkg).{0,60}", html)
     if left:
         raise SystemExit("a CDN link is left: " + left.group(0))
     return html

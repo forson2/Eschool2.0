@@ -106,9 +106,28 @@ PORTED = [
     "teacher_dp_image",
     # the old app's shared template values (pages the backend renders for real: templates/Parent)
     "_currency_context", "inject_user",
+    # Part 19: the admin area (every page in the admin sidebar and every address they call: overview, users and
+    # one person, payments, refunds and payouts, resources, live classes, the learning planner, reviews and
+    # moderation, messages, support, announcements, the activity log, settings and the sidebar numbers)
+    'admin_announcements', 'admin_badges', 'admin_dashboard', 'admin_dashboard_overview', 'admin_dashboard_users', 'admin_decide_payment', 'admin_decide_tutoring_payment', 'admin_delete_user', 'admin_get_users', 'admin_inbox', 'admin_inbox_find', 'admin_inbox_person', 'admin_inbox_replies', 'admin_inbox_reply_delete', 'admin_lesson_report', 'admin_list_payments', 'admin_live_action', 'admin_live_list', 'admin_live_overview', 'admin_live_report', 'admin_live_review', 'admin_log_list', 'admin_mark_refunded', 'admin_message_report_decide', 'admin_messages', 'admin_moderation_action', 'admin_moderation_list', 'admin_moderation_person', 'admin_moderation_seen', 'admin_moderation_warnings', 'admin_moderation_words', 'admin_money', 'admin_payouts_decide', 'admin_payouts_held', 'admin_payouts_lessons', 'admin_payouts_missed', 'admin_payouts_month', 'admin_payouts_pay', 'admin_payouts_settings', 'admin_payouts_summary', 'admin_payouts_teacher_number', 'admin_people', 'admin_people_export', 'admin_person', 'admin_person_action', 'admin_person_delete', 'admin_person_file', 'admin_person_plan', 'admin_planner_bulk', 'admin_planner_career_info', 'admin_planner_day', 'admin_planner_mission_delete', 'admin_planner_missions', 'admin_planner_overview', 'admin_planner_page', 'admin_planner_publish', 'admin_planner_question_delete', 'admin_planner_questions', 'admin_planner_settings', 'admin_planner_week', 'admin_planner_week_get', 'admin_recording_file', 'admin_refunds', 'admin_resource_stats', 'admin_resources', 'admin_resources_announce', 'admin_resources_bulk', 'admin_resources_list', 'admin_resources_overview', 'admin_review_action', 'admin_reviews_list', 'admin_set_user_plan', 'admin_support', 'admin_support_action', 'admin_support_export', 'admin_support_list', 'admin_support_ticket', 'admin_team', 'admin_tutoring_payments', 'admin_withdraw_announcement', 'api_admin_decide_lesson', 'api_live_audience', 'api_live_people', 'api_live_remove',
+    "ADMIN_PAGE_ROUTES", "_make_admin_page", "inject_admin_nav",
+    # Part 20: calls (one-to-one voice and video calls from Messages, and group calls of up to 8), what the old
+    # eschool-calls.js on every signed-in page uses
+    "api_call_start", "api_call_answer", "api_call_restart", "api_call_reanswer", "api_call_decline", "api_call_end",
+    "api_call_ice", "api_group_call_start", "api_group_call_join", "api_group_call_decline", "api_group_call_leave",
+    "api_group_call_invite", "api_group_call_state", "api_group_call_signal",
     # Part 10: career growth
     "careerD", "career", "api_career_me", "api_career_mission", "api_career_test_done",
 ]
+
+# the only changes made to the copied code: things that read the SQLite file itself, which PostgreSQL doesn't have
+ADAPT = [
+    ("os.path.getsize('users.db')", "sqlite3.database_size()"),     # the admin overview's database size
+]
+
+# endpoints the old app added with app.add_url_rule in a loop (not functions of their own)
+LOOP_ENDPOINTS = ["admin_users_page", "admin_payments_page", "admin_live_page", "admin_reviews_page",
+                  "admin_announcements_page", "admin_activity_page", "admin_settings_page"]
 
 # start-up steps the old app ran when it began (top-level calls), kept if the function is ported
 STARTUP_CALLS = ["_refresh_courses"]
@@ -196,6 +215,11 @@ def main():
             calls = {n.func.id for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
             if calls & set(STARTUP_CALLS) and calls & need:
                 keep.add(id(node))
+            # `for path, (...) in ADMIN_PAGE_ROUTES.items(): app.add_url_rule(...)`
+            adds = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "add_url_rule"
+                       for n in ast.walk(node))
+            if adds and isinstance(node, ast.For) and used(node.iter) & need:
+                keep.add(id(node))
 
     body = []
     for node in tree.body:
@@ -207,8 +231,12 @@ def main():
                      - set(defs) - PROVIDED - set(dir(builtins)) - _imported(imports))
     # imports of Flask inside functions (e.g. `from flask import g, has_request_context`) use the shim too
     body = [re.sub(r"^(\s*)from flask import ", r"\1from app.legacy.flaskshim import ", b, flags=re.M) for b in body]
+    for old, new in ADAPT:
+        if not any(old in b for b in body):
+            raise SystemExit(f"ADAPT: not found in the copied code: {old}")
+        body = [b.replace(old, new) for b in body]
     footer = ("\n\n# the endpoints FastAPI serves (other routes above are only here because the code uses them)\n"
-              "PORTED_ENDPOINTS = " + repr(sorted(PORTED)) + "\n")
+              "PORTED_ENDPOINTS = " + repr(sorted(PORTED + LOOP_ENDPOINTS)) + "\n")
     OUT.write_text(HEADER + "\n".join(imports) + "\n\n\n" + "\n\n\n".join(body) + footer, encoding="utf-8")
     print(f"wrote {OUT} ({len(body)} definitions, {sum(len(b.splitlines()) for b in body)} lines)")
     print("names used but not defined at top level (should be locals only):",

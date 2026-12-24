@@ -3,10 +3,13 @@ import { Stack } from 'expo-router';
 import { LESSON_BG } from '@/components/lesson/lessonHtml';
 import { StudyTimer } from '@/components/StudyTimer';
 import { palette } from '@/constants/theme';
+import { CallsProvider } from '@/lib/calls';
 
 export default function AppLayout() {
   return (
     <StudyTimer>
+      {/* calls reach you on any screen, as on the old site */}
+      <CallsProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
         {/* Dashboard, Courses, Progress, Messages and Menu, with the tab bar */}
         <Stack.Screen name="(tabs)" />
@@ -49,6 +52,19 @@ export default function AppLayout() {
       <Stack.Screen name="teacher/progress" />
       <Stack.Screen name="teacher/live" />
       <Stack.Screen name="teacher/studio/[id]" />
+      {/* an admin's pages (the old admin sidebar) that open over the tabs */}
+      <Stack.Screen name="admin/person/[id]" />
+      <Stack.Screen name="admin/payments" />
+      <Stack.Screen name="admin/resources" />
+      <Stack.Screen name="admin/live" />
+      <Stack.Screen name="admin/report/[id]" />
+      <Stack.Screen name="admin/planner" />
+      <Stack.Screen name="admin/reviews" />
+      <Stack.Screen name="admin/support" />
+      <Stack.Screen name="admin/ticket/[id]" />
+      <Stack.Screen name="admin/announcements" />
+      <Stack.Screen name="admin/activity" />
+      <Stack.Screen name="admin/settings" />
         {/* Settings and the pages inside it */}
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/profile" />
@@ -60,6 +76,7 @@ export default function AppLayout() {
         {/* a lesson slides up over the course, dark like the website's course viewer */}
         <Stack.Screen name="lesson/[id]/[module]" options={{ contentStyle: { backgroundColor: LESSON_BG }, animation: 'slide_from_bottom' }} />
       </Stack>
+      </CallsProvider>
     </StudyTimer>
   );
 }

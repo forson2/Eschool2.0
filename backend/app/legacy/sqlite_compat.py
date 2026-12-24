@@ -809,6 +809,18 @@ def _params_for(values: list[str], params, idxs: list[int]) -> list:
 # ------------------------------------------------------------------ module-level API
 
 
+def database_size() -> int | None:
+    """How big the database is in bytes: the old code read the size of the users.db file (the admin overview)."""
+    try:
+        c = Connection()
+        try:
+            return int(c.execute("SELECT pg_database_size(current_database())").fetchone()[0])
+        finally:
+            c.close()
+    except (psycopg.Error, Error):
+        return None
+
+
 def connect(database=None, timeout=5.0, *args, **kwargs) -> Connection:
     """Every old `sqlite3.connect('users.db')` gets a PostgreSQL connection from the pool."""
     try:

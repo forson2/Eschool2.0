@@ -15,9 +15,15 @@ export type IconName =
   // settings
   | 'user' | 'mail' | 'eye' | 'pen' | 'copy' | 'download' | 'trash' | 'sliders' | 'plus'
   // resources
-  | 'heart' | 'heartFill' | 'bookmark' | 'bookmarkFill' | 'headphones' | 'image' | 'file' | 'fileText' | 'grid';
+  | 'heart' | 'heartFill' | 'bookmark' | 'bookmarkFill' | 'headphones' | 'image' | 'file' | 'fileText' | 'grid'
+  // calls
+  | 'mic' | 'micOff' | 'videoOff' | 'hangup';
 
 const P: Record<IconName, React.ReactNode> = {
+  mic: <><Rect x={9} y={3} width={6} height={11} rx={3} /><Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>,
+  micOff: <><Path d="M15 10V6a3 3 0 0 0-5.6-1.5M9 9v2a3 3 0 0 0 4.5 2.6" /><Path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.5 6.5 0 0 1-.5 2.5M12 17.5V21M8.5 21h7M3 3l18 18" /></>,
+  videoOff: <><Path d="M10 6h3a2.5 2.5 0 0 1 2.5 2.5v3M15.5 15.5A2.5 2.5 0 0 1 13 18H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 6" /><Path d="m15.5 10.5 6-3.5v10l-3.5-2M3 3l18 18" /></>,
+  hangup: <Path d="M3.3 13.6c4.9-4.4 12.5-4.4 17.4 0 .6.6.6 1.5 0 2.1l-1.6 1.6c-.5.5-1.3.6-1.9.2l-2-1.3a1.5 1.5 0 0 1-.7-1.3v-1.6a12 12 0 0 0-5 0v1.6c0 .5-.3 1-.7 1.3l-2 1.3c-.6.4-1.4.3-1.9-.2l-1.6-1.6a1.5 1.5 0 0 1 0-2.1z" />,
   plus: <Path d="M12 5v14M5 12h14" />,
   user: <><Circle cx={12} cy={8} r={4} /><Path d="M4 21v-1a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7v1" /></>,
   mail: <><Rect x={3} y={5} width={18} height={14} rx={2.5} /><Path d="m3.5 7 8.5 6 8.5-6" /></>,

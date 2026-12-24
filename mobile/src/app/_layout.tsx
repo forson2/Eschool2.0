@@ -54,13 +54,16 @@ function RootNavigator() {
     <>
       {!isLoading && (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
-          <Stack.Protected guard={!!user}>
+          <Stack.Protected guard={!!user} redirectTo="/sign-in">
             <Stack.Screen name="(app)" />
           </Stack.Protected>
           <Stack.Protected guard={!user}>
             <Stack.Screen name="sign-in" options={{ contentStyle: { backgroundColor: palette.blue } }} />
             <Stack.Screen name="register" options={{ contentStyle: { backgroundColor: palette.blue } }} />
+            <Stack.Screen name="forgot-password" options={{ contentStyle: { backgroundColor: palette.blue } }} />
           </Stack.Protected>
+          {/* Google sign-in's way back; listed last so a signed-out start still lands on sign-in */}
+          <Stack.Screen name="google" options={{ contentStyle: { backgroundColor: palette.blue } }} />
         </Stack>
       )}
       <Splash ready={!isLoading} target={user ? 'app' : 'auth'} />

@@ -9,6 +9,7 @@ import {
 import Animated, { FadeIn, FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AdminPersonStrip, SavedReplies } from '@/components/admin/ChatExtras';
 import { tap } from '@/components/auth/Buttons';
 import { Avatar, PillButton } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
@@ -17,6 +18,7 @@ import {
   chatUser, clock, dayLabel, openFile, report, REPORT_REASONS, send, sendFile, setBlock, setMute, thread,
   type ChatMessage, type ChatUser,
 } from '@/lib/messages';
+import { useCalls } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 
 type Row = { kind: 'msg'; m: ChatMessage; first: boolean; last: boolean } | { kind: 'day'; label: string; key: string };
@@ -28,6 +30,7 @@ export default function Chat() {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const { api, user, freshToken } = useSession();
+  const calls = useCalls();
   const me = user?.id ?? 0;
   const [info, setInfo] = useState<ChatUser | null>(null);
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
@@ -168,6 +171,26 @@ export default function Chat() {
             {info?.muted ? 'Muted · ' : ''}Only the two of you can read this chat
           </Text>
         </View>
+        {/* voice and video calls, as on the old Messages page (the person must be someone you may message) */}
+        {(['audio', 'video'] as const).map((k) => (
+          <Pressable
+            key={k}
+            testID={`call-${k}`}
+            onPress={() => {
+              tap('light');
+              if (!info) return;
+              if (calls.busy) setNote('You are already on a call.');
+              else calls.start({ id: other, name, avatar_url: info.user.avatar_url }, k);
+            }}
+            disabled={!canSend}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={k === 'audio' ? 'Voice call' : 'Video call'}
+            style={[styles.iconBtn, !canSend && { opacity: 0.35 }]}
+          >
+            <Icon name={k === 'audio' ? 'phone' : 'video'} size={20} color={palette.ink} stroke={2} />
+          </Pressable>
+        ))}
         <Pressable
           onPress={() => {
             tap('light');
@@ -181,6 +204,9 @@ export default function Chat() {
           <Icon name="list" size={20} color={palette.ink} stroke={2.2} />
         </Pressable>
       </View>
+
+      {/* an admin answering the help desk: who this is and anything open about them (the old admin Messages page) */}
+      {user?.role === 'admin' ? <AdminPersonStrip id={other} /> : null}
 
       {!msgs ? (
         <ActivityIndicator color={palette.blue} style={{ marginTop: 60, flex: 1 }} />
@@ -237,6 +263,8 @@ export default function Chat() {
           {info.blocked ? <PillButton label="Unblock" tone="soft" onPress={() => toggle('block')} /> : null}
         </View>
       ) : (
+        <>
+        {user?.role === 'admin' ? <SavedReplies onPick={(t) => setText((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} /> : null}
         <View style={[styles.compose, { paddingBottom: insets.bottom + 10 }]}>
           <Pressable onPress={attach} disabled={busy || !canSend} hitSlop={6} accessibilityRole="button" accessibilityLabel="Send a file" style={styles.attach}>
             {busy ? <ActivityIndicator size="small" color={palette.inkMuted} /> : <Icon name="paperclip" size={21} color={palette.inkSoft} stroke={2} />}
@@ -261,6 +289,7 @@ export default function Chat() {
             <Icon name="arrowRight" size={20} color="#fff" stroke={2.4} />
           </Pressable>
         </View>
+        </>
       )}
 
       <Sheet visible={menu} onClose={() => setMenu(false)} bottom={insets.bottom}>

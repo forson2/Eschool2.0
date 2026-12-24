@@ -41,6 +41,7 @@ type ButtonProps = {
   disabled?: boolean;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 };
 
 export function PrimaryButton({ title, onPress, busy, busyTitle, disabled, icon, style, color }: ButtonProps) {
@@ -69,10 +70,11 @@ export function PrimaryButton({ title, onPress, busy, busyTitle, disabled, icon,
   );
 }
 
-export function SecondaryButton({ title, onPress, style, icon }: Omit<ButtonProps, 'busy' | 'busyTitle'>) {
+export function SecondaryButton({ title, onPress, style, icon, testID }: Omit<ButtonProps, 'busy' | 'busyTitle'>) {
   const press = usePress();
   return (
     <AnimatedPressable
+      testID={testID}
       accessibilityRole="button"
       onPress={() => {
         tap('light');

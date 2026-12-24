@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
+import { AdminInbox } from '@/components/admin/AdminInbox';
+import { GroupCallSheet } from '@/components/calls/GroupCallSheet';
 import { tap } from '@/components/auth/Buttons';
 import { Avatar, IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
@@ -19,7 +21,13 @@ type Quick = { id: number; name: string; group: 'child' | 'teacher' | string; no
  * A parent also sees their quick contacts first, as on the old parent Messages page: their children and the
  * teachers they hired.
  */
-export default function Messages() {
+/** Admins get the help-desk inbox here (the old admin Messages page); everyone else their chats. */
+export default function MessagesTab() {
+  const { user } = useSession();
+  return user?.role === 'admin' ? <AdminInbox /> : <Messages />;
+}
+
+function Messages() {
   const { api, user } = useSession();
   const [quick, setQuick] = useState<Quick[]>([]);
   const reduce = useReducedMotion();
@@ -28,6 +36,7 @@ export default function Messages() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<{ q: string; people: Person[] } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [groupCall, setGroupCall] = useState(false);
   const latest = useRef(0);
 
   const isParent = user?.role === 'parent';
@@ -123,7 +132,16 @@ export default function Messages() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style="dark" />
-      <ScreenHeader back={false} title="Messages" />
+      <ScreenHeader
+        back={false}
+        title="Messages"
+        right={
+          // learners and teachers can start a group call here, as on their old Messages pages
+          user?.role === 'student' || user?.role === 'teacher' ? (
+            <PillButton testID="group-call" label="Group call" tone="soft" onPress={() => setGroupCall(true)} />
+          ) : undefined
+        }
+      />
       {error && !list ? (
         <View style={styles.center}>
           <Text style={styles.muted}>{error}</Text>
@@ -196,6 +214,7 @@ export default function Messages() {
           }
         />
       )}
+      <GroupCallSheet open={groupCall} onClose={() => setGroupCall(false)} />
     </View>
   );
 }

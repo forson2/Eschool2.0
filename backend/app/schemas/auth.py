@@ -71,3 +71,14 @@ class AuthOut(TokenPair):
 
 class MessageOut(BaseModel):
     message: str
+
+
+class GoogleCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=2048)
+    redirect_uri: str = Field(min_length=1, max_length=500)
+    remember: bool = False
+    client: str = "web"
+
+
+class GoogleHandoffIn(BaseModel):
+    code: str = Field(min_length=1, max_length=200)

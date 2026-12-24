@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # web server, a load balancer). Comma-separated addresses or ranges like 172.16.0.0/12.
     trusted_proxies: str = "127.0.0.1,::1"
 
+    # Sign in with Google (the same Google Cloud values the old app used). Empty: the button answers that Google
+    # sign-in isn't available, as before.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # where Google's one-time codes are swapped (only changed for tests, to a stand-in for Google)
+    google_token_url: str = "https://oauth2.googleapis.com/token"
+
     # Wrong-password protection (same numbers as the old app)
     login_max_fails_per_email: int = 5
     login_max_fails_per_ip: int = 20

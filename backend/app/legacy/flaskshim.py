@@ -225,6 +225,13 @@ class _G(_Proxy):
     def __contains__(self, name):
         return hasattr(self._obj(), name)
 
+    def __getattribute__(self, name):
+        # the old code caches per request with g.__dict__.setdefault(...): that must be this request's store, not
+        # the proxy's own attributes (which would keep the values for every later request)
+        if name == "__dict__":
+            return object.__getattribute__(self, "_obj")().__dict__
+        return object.__getattribute__(self, name)
+
 
 g: Any = _G("g")
 
@@ -422,7 +429,7 @@ TEMPLATES = os.path.join(os.path.dirname(__file__), "templates")
 # Old templates rendered here for real, with Jinja as the old app did (tools/copy_templates.py copies them, with
 # CDN links pointed at this site's copies). Their pages loop over live data (each child, plan, grade), so they
 # can't be turned into fixed HTML ahead of time like the learner pages.
-RENDERED = ("Parent/", "Teacher/")
+RENDERED = ("Parent/", "Teacher/", "Admin/")
 _jinja = None
 
 
@@ -546,12 +553,19 @@ class LegacyApp:
         self.static_folder = os.environ.get("LEGACY_STATIC_DIR", os.path.join(os.path.dirname(__file__), "..", "..", "content"))
         self.secret_key = os.environ.get("JWT_SECRET", "")
         self.json = SimpleNamespace(sort_keys=True)
+        # the old admin sidebar lists a page only if its template file exists (_admin_template_exists)
+        self.root_path = os.path.dirname(__file__)
+        self.template_folder = os.path.join(os.path.dirname(__file__), "templates")
 
     def route(self, rule, methods=None, **options):
         def deco(fn):
             self.routes.append((rule, [m.upper() for m in (methods or ["GET"])], fn, options.get("endpoint") or fn.__name__))
             return fn
         return deco
+
+    def add_url_rule(self, rule, endpoint=None, view_func=None, methods=None, **options):
+        # the old app added its admin pages in a loop (ADMIN_PAGE_ROUTES), each with its own endpoint name
+        self.routes.append((rule, [m.upper() for m in (methods or ["GET"])], view_func, endpoint or view_func.__name__))
 
     def get(self, rule, **o):
         return self.route(rule, methods=["GET"], **o)

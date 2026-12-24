@@ -2219,11 +2219,61 @@ def _current_plan(plan, started_at, expires_at):
             'percent_left': percent_left, 'ending_soon': days_left < 7}
 
 
+@app.route('/api/admin/users/<int:user_id>/plan', methods=['POST'])
+def admin_set_user_plan(user_id):
+    """
+    Admin sets a learner's plan, e.g. after a payment is confirmed.
+    JSON: {"plan": "basic"|"pro"|"free", "days": 30}
+    Adding days to the SAME plan that is still running extends it from its
+    current end date, so nobody loses paid time.
+    """
+    if 'user_id' not in session or session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+
+    data = request.get_json(silent=True) or {}
+    plan = (data.get('plan') or '').strip().lower()
+    if plan not in PLAN_NAMES:
+        return jsonify({'success': False, 'message': 'Plan must be free, basic or pro'}), 400
+
+    conn = _links_db()
+    try:
+        _ensure_plan_columns(conn)
+        row = conn.execute('SELECT plan, plan_started_at, plan_expires_at FROM users WHERE id = ?',
+                           (user_id,)).fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'User not found'}), 404
+
+        now = _utc_now()
+        if plan == 'free':
+            conn.execute("UPDATE users SET plan = 'free', plan_started_at = NULL, plan_expires_at = NULL WHERE id = ?",
+                         (user_id,))
+        else:
+            try:
+                days = int(data.get('days'))
+            except (TypeError, ValueError):
+                return jsonify({'success': False, 'message': 'Give the number of days, e.g. 30'}), 400
+            if not 1 <= days <= 3660:
+                return jsonify({'success': False, 'message': 'Days must be between 1 and 3660'}), 400
+
+            _extend_plan(conn, user_id, plan, days)
+        conn.commit()
+
+        updated = conn.execute('SELECT plan, plan_started_at, plan_expires_at FROM users WHERE id = ?',
+                               (user_id,)).fetchone()
+        return jsonify({'success': True,
+                        'plan': _current_plan(updated['plan'], updated['plan_started_at'], updated['plan_expires_at'])})
+    finally:
+        conn.close()
+
+
 PLAN_FEATURES = {
     'free':  {'live': False, 'all_courses': False, 'ads': True},     # Free shows ads
     'basic': {'live': True,  'all_courses': False, 'ads': False},
     'pro':   {'live': True,  'all_courses': True,  'ads': False},
 }
+
+
+PRO_ONLY_COURSES = {'math'}
 
 
 def _plan_key_of(conn, uid):
@@ -2628,6 +2678,69 @@ def parent_cancel_payment(payment_id):
         conn.commit()
         if not cur.rowcount:
             return jsonify({'success': False, 'message': 'Only payments that are still waiting can be withdrawn.'}), 404
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payments', methods=['GET'])
+def admin_list_payments():
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    status = request.args.get('status', 'pending')
+    conn = _links_db()
+    try:
+        _payments_table(conn)
+        sql, args = PAYMENT_SELECT, ()
+        if status in ('pending', 'confirmed', 'rejected', 'cancelled'):
+            sql += ' WHERE p.status = ?'
+            args = (status,)
+        rows = conn.execute(sql + ' ORDER BY p.id DESC LIMIT 200', args).fetchall()
+        out = []
+        for r in rows:
+            item = _serialize_payment(r)
+            parent = conn.execute('SELECT firstname, lastname, email FROM users WHERE id = ?', (r['parent_id'],)).fetchone()
+            item['parent_name'] = _full_name(parent['firstname'], parent['lastname'], 'Parent') if parent else 'Parent'
+            item['parent_email'] = parent['email'] if parent else ''
+            out.append(item)
+        return jsonify({'payments': out})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payments/<int:payment_id>', methods=['POST'])
+def admin_decide_payment(payment_id):
+    """JSON: {"action": "confirm" | "reject", "note": "optional reason"}"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')
+    note = str(data.get('note') or '').strip()[:300] or None
+    if action not in ('confirm', 'reject'):
+        return jsonify({'success': False, 'message': 'action must be confirm or reject'}), 400
+    conn = _links_db()
+    try:
+        _payments_table(conn)
+        p = conn.execute(PAYMENT_SELECT + " WHERE p.id = ? AND p.status = 'pending'", (payment_id,)).fetchone()
+        if not p:
+            return jsonify({'success': False, 'message': 'No waiting payment with that id'}), 404
+        plan_name = PLAN_NAMES.get(p['plan'], p['plan'])
+        child = _full_name(p['firstname'], p['lastname'], 'Your child')
+        if action == 'confirm':
+            if not conn.execute('SELECT 1 FROM users WHERE id = ?', (p['student_id'],)).fetchone():
+                return jsonify({'success': False, 'message': 'The learner account no longer exists'}), 404
+            _plan_pay_columns(conn)
+            _confirm_plan_payment(conn, p, by=session['user_id'], note=note)
+        else:
+            create_notification(conn, p['parent_id'], 'Payment not confirmed',
+                                f"We couldn't confirm M-Pesa code {p['reference']} for {child}." + (f" {note}" if note else ''),
+                                icon='fa-triangle-exclamation', color='red')
+        if action == 'reject':
+            conn.execute("UPDATE plan_payments SET status = 'rejected', note = ?, decided_at = ?, decided_by = ? WHERE id = ?",
+                         (note, _iso(_utc_now()), session['user_id'], payment_id))
+        admin_log(conn, 'Confirmed plan payment' if action == 'confirm' else 'Rejected plan payment', 'payment', payment_id,
+                  f"{p['reference']} · {_money(p['amount'])} · {plan_name} for {child}" + (f" · {note}" if note else ''))
+        conn.commit()
         return jsonify({'success': True})
     finally:
         conn.close()
@@ -3853,6 +3966,100 @@ def tutoring_family_cancel_lesson(sid):
         conn.close()
 
 
+def _card_refundable(conn, tutoring_id):
+    """How much of this arrangement's card payments can still go back to the card."""
+    if not _stripe_ready():
+        return 0
+    _pay_columns(conn)
+    r = conn.execute('''SELECT COALESCE(SUM(amount - COALESCE(refunded, 0)), 0) FROM tutoring_payments
+                        WHERE tutoring_id = ? AND method = 'stripe' AND status = 'confirmed' AND receipt LIKE 'pi_%' ''', (tutoring_id,)).fetchone()
+    return r[0] or 0
+
+
+def _refund_to_card(conn, f):
+    """Sends one owed refund back to the card(s) it was paid with, newest payment first. Returns the Stripe refund ids."""
+    left = float(f['amount'])
+    if _card_refundable(conn, f['tutoring_id']) + 0.001 < left:
+        raise ValueError('Not enough of this family\'s card payments is left to refund. Send it another way.')
+    ids = []
+    for p in conn.execute('''SELECT id, amount, COALESCE(refunded, 0) AS refunded, receipt FROM tutoring_payments
+                             WHERE tutoring_id = ? AND method = 'stripe' AND status = 'confirmed' AND receipt LIKE 'pi_%' ORDER BY id DESC''',
+                          (f['tutoring_id'],)).fetchall():
+        take = min(float(p['amount']) - float(p['refunded']), left)
+        if take <= 0.001:
+            continue
+        rf = _stripe('POST', '/refunds', {'payment_intent': p['receipt'], 'amount': _stripe_amount(take),
+                                          'metadata[refund_id]': f['id'], 'metadata[tutoring_id]': f['tutoring_id']},
+                     idem=f"eschool-refund-{f['id']}-{p['id']}")
+        conn.execute('UPDATE tutoring_payments SET refunded = COALESCE(refunded, 0) + ? WHERE id = ?', (_round_money(take), p['id']))
+        ids.append(rf.get('id'))
+        left -= take
+        if left <= 0.001:
+            break
+    return ids
+
+
+@app.route('/api/admin/refunds', methods=['GET'])
+def admin_refunds():
+    """Money to send back to families for paid lessons that were not taught. ?status=owed|refunded|all"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    st = request.args.get('status', 'owed')
+    conn = _links_db()
+    try:
+        _refunds_table(conn)
+        sql = '''SELECT f.*, t.subject, p.firstname AS p_first, p.lastname AS p_last, p.email AS p_email,
+                        s.firstname AS s_first, s.lastname AS s_last, te.firstname AS t_first, te.lastname AS t_last
+                 FROM tutoring_refunds f JOIN tutoring t ON t.id = f.tutoring_id
+                 LEFT JOIN users p ON p.id = f.parent_id LEFT JOIN users s ON s.id = f.student_id LEFT JOIN users te ON te.id = f.teacher_id'''
+        args = ()
+        if st in ('owed', 'refunded'):
+            sql += ' WHERE f.status = ?'
+            args = (st,)
+        rows = conn.execute(sql + ' ORDER BY f.id DESC LIMIT 200', args).fetchall()
+        return jsonify({'success': True, 'refunds': [{
+            'id': r['id'], 'amount': r['amount'], 'sessions': r['sessions'], 'status': r['status'], 'note': r['note'] or '',
+            'subject': r['subject'], 'payer': _full_name(r['p_first'], r['p_last'], 'Family'), 'payer_email': r['p_email'] or '',
+            'learner': _full_name(r['s_first'], r['s_last'], 'Learner'), 'teacher': _full_name(r['t_first'], r['t_last'], 'Teacher'),
+            'self_paid': r['parent_id'] == r['student_id'], 'created_at': r['created_at'], 'decided_at': r['decided_at'],
+            'card': r['status'] == 'owed' and _card_refundable(conn, r['tutoring_id']) + 0.001 >= float(r['amount'] or 0)} for r in rows]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/refunds/<int:rid>', methods=['POST'])
+def admin_mark_refunded(rid):
+    """{"note": "M-Pesa reversal QWE..."}: the money was sent back by hand.
+    {"method": "card"}: Eschool sends it back to the card it was paid with, through Stripe."""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    body = request.get_json(silent=True) or {}
+    note = str(body.get('note') or '').strip()[:300] or None
+    conn = _links_db()
+    try:
+        _refunds_table(conn)
+        f = conn.execute("SELECT * FROM tutoring_refunds WHERE id = ? AND status = 'owed'", (rid,)).fetchone()
+        if not f:
+            return jsonify({'success': False, 'message': 'No refund waiting with that id.'}), 404
+        if body.get('method') == 'card':
+            try:
+                ids = _refund_to_card(conn, f)
+            except (ValueError, _rq.RequestException) as e:
+                conn.commit()      # keep any part that did go back
+                return jsonify({'success': False, 'message': str(e) if isinstance(e, ValueError) else 'Stripe is not answering. Try again in a minute.'}), 502
+            note = 'Back to the card it was paid with (Stripe ' + ', '.join(i for i in ids if i) + '). Banks take 5 to 10 days to show it.'
+        conn.execute("UPDATE tutoring_refunds SET status = 'refunded', note = ?, decided_at = ?, decided_by = ? WHERE id = ?",
+                     (note, _iso(_utc_now()), session['user_id'], rid))
+        create_notification(conn, f['parent_id'], 'Refund sent',
+                            f"Eschool sent back {_money(f['amount'])} for {f['sessions']} lesson{'s' if f['sessions'] != 1 else ''} that were not taught."
+                            + (f" {note}" if note else ''), icon='fa-rotate-left', color='green', category='tutoring')
+        admin_log(conn, 'Refund sent', 'refund', rid, f"{_money(f['amount'])} · {f['sessions']} lessons" + (f" · {note}" if note else ''))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
 @app.route('/api/tutoring/<int:tid>/cancel', methods=['POST'])
 def tutoring_cancel(tid):
     """Parent withdraws a request (before paying) or ends an active arrangement. Ending: booked lessons are
@@ -4236,6 +4443,9 @@ TZ_SCRIPT = ('<script>try{(function(){var z=Intl.DateTimeFormat().resolvedOption
 LESSON_CANCEL_HOURS = 2          # a family can cancel a booked lesson up to this long before it starts
 
 
+LESSON_GRACE_MINUTES = 30        # wait this long after the lesson end before deciding
+
+
 LESSON_OUTCOME_TEXT = {
     'taught': 'Taught (proved by the Eschool call)',
     'learner_absent': 'Learner absent (teacher waited)',
@@ -4282,6 +4492,100 @@ def _lesson_json(s, for_role):
         out['teacher_notes'] = s['teacher_notes'] or ''
         out['parent_report'] = s['parent_report'] or ''
     return out
+
+
+@app.route('/api/admin/lessons/<int:sid>/decide', methods=['POST'])
+def api_admin_decide_lesson(sid):
+    """{"outcome": "taught" | "not_taught", "note": "..."}. "not_taught" gives the lesson back to the parent."""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    d = request.get_json(silent=True) or {}
+    outcome = d.get('outcome')
+    if outcome not in ('taught', 'not_taught'):
+        return jsonify({'success': False, 'message': 'outcome must be taught or not_taught'}), 400
+    note = str(d.get('note') or '').strip()[:400]
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        rows = _lesson_rows(conn, 's.id = ?', (sid,))
+        if not rows:
+            return jsonify({'success': False, 'message': 'Lesson not found'}), 404
+        s = rows[0]
+        if s['status'] in ('scheduled', 'cancelled') and s['outcome'] != 'not_taught':
+            return jsonify({'success': False, 'message': 'Only lessons that are over can be decided.'}), 409
+        status = 'completed' if outcome == 'taught' else 'cancelled'
+        conn.execute('''UPDATE tutoring_sessions SET status = ?, outcome = ?, decided_by = ?, decided_at = ?, decision_note = ?,
+                        updated_at = ? WHERE id = ?''', (status, outcome, session['user_id'], _iso(_utc_now()), note or None,
+                                                         _iso(_utc_now()), sid))
+        learner = _full_name(s['s_first'], s['s_last'], 'your child')
+        text = (f"Eschool checked {learner}'s {s['subject']} lesson: " +
+                ('it was taught.' if outcome == 'taught' else "it wasn't taught, so the lesson goes back to you to book again.")
+                + (f" Note: {note}" if note else ''))
+        create_notification(conn, s['parent_id'], 'Lesson checked', text, icon='fa-scale-balanced', color='blue', category='tutoring')
+        create_notification(conn, s['teacher_id'], 'Lesson checked',
+                            f"An admin decided your {s['subject']} lesson with {learner} was " +
+                            ('taught.' if outcome == 'taught' else 'not taught.') + (f" Note: {note}" if note else ''),
+                            icon='fa-scale-balanced', color='blue', category='tutoring')
+        if outcome == 'not_taught':
+            r = conn.execute(TUTORING_SELECT + ' WHERE t.id = (SELECT tutoring_id FROM tutoring_sessions WHERE id = ?)', (sid,)).fetchone()
+            if r and r['status'] == 'ended':     # lessons already ended: nothing to book again, so the money goes back
+                _refunds_table(conn)
+                n, amount = _unused_lessons(conn, r)
+                if n:
+                    conn.execute('''INSERT INTO tutoring_refunds (tutoring_id, parent_id, teacher_id, student_id, sessions, amount, created_at)
+                                    VALUES (?, ?, ?, ?, ?, ?, ?)''', (r['id'], r['parent_id'], r['teacher_id'], r['student_id'], n, amount, _iso(_utc_now())))
+        admin_log(conn, 'Decided lesson', 'lesson', sid, f"{s['subject']}: {outcome}")
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/tutoring-payments')
+def admin_tutoring_payments():
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        rows = conn.execute('''SELECT p.*, t.subject, t.teacher_id, t.student_id FROM tutoring_payments p
+                               JOIN tutoring t ON t.id = p.tutoring_id WHERE p.status = ? ORDER BY p.id DESC LIMIT 200''',
+                            (request.args.get('status', 'pending'),)).fetchall()
+        return jsonify({'payments': [dict(r) for r in rows]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/tutoring-payments/<int:pay_id>', methods=['POST'])
+def admin_decide_tutoring_payment(pay_id):
+    """{"action": "confirm" | "reject", "note": "..."}"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    d = request.get_json(silent=True) or {}
+    if d.get('action') not in ('confirm', 'reject'):
+        return jsonify({'success': False, 'message': 'action must be confirm or reject'}), 400
+    note = str(d.get('note') or '').strip()[:300] or None
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        p = conn.execute("SELECT * FROM tutoring_payments WHERE id = ? AND status = 'pending'", (pay_id,)).fetchone()
+        if not p:
+            return jsonify({'success': False, 'message': 'No waiting payment with that id'}), 404
+        r = conn.execute(TUTORING_SELECT + ' WHERE t.id = ?', (p['tutoring_id'],)).fetchone()
+        now = _iso(_utc_now())
+        if d['action'] == 'confirm':
+            _confirm_tutoring_payment(conn, p, by=session['user_id'], note=note)
+        else:
+            create_notification(conn, r['parent_id'], 'Teaching payment not confirmed',
+                                f"We couldn't confirm M-Pesa code {p['reference']}." + (f" {note}" if note else ''), icon='fa-triangle-exclamation', color='red')
+        conn.execute('UPDATE tutoring_payments SET status = ?, note = ?, decided_at = ?, decided_by = ? WHERE id = ?',
+                     ('confirmed' if d['action'] == 'confirm' else 'rejected', note, now, session['user_id'], pay_id))
+        admin_log(conn, 'Confirmed teaching payment' if d['action'] == 'confirm' else 'Rejected teaching payment', 'payment', pay_id,
+                  f"{p['reference']} · {_money(p['amount'])} · {r['subject']}" + (f" · {note}" if note else ''))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
 
 
 PROGRESS_COURSE_STYLE = {
@@ -7983,6 +8287,33 @@ def parent_email_request_status(request_id):
         conn.close()
 
 
+@app.route('/admin_messages')
+def admin_messages():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for('dashboard'))
+    return render_template('Admin/admin_messages.html')
+
+
+@app.route('/admin_resources')
+def admin_resources():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for('dashboard'))
+    return render_template('Admin/admin_resources.html')
+
+
+@app.route('/admin_support')
+def admin_support():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for('dashboard'))
+    return render_template('Admin/admin_support.html')
+
+
 @app.route('/intro')
 def intro():
     return redirect_if_logged_in() or render_template('Home/intro.html')
@@ -8143,14 +8474,355 @@ def reset_password(token):
     return render_template('Home/reset_password.html', invalid='', error=error, email=row[2])
 
 
+@app.route('/admin-dashboard')
+def admin_dashboard():
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for('dashboard'))
+    conn = sqlite3.connect('users.db')          # (no daily quote here: quotes are for learners)
+    try:
+        stats = _admin_dash_stats(conn)
+        recent = _admin_recent_users(conn)
+    finally:
+        conn.close()
+    return render_template(
+        'Admin/admin_dashboard.html',
+        firstname=session.get('firstname') or 'Admin',
+        lastname=session.get('lastname') or '',
+        recent_users=recent, **stats)
+
+
+def _admin_dash_stats(conn):
+    one = lambda q: conn.execute(q).fetchone()[0]
+    try:
+        tickets = one("SELECT COUNT(*) FROM complaints WHERE status = 'pending'")
+    except sqlite3.Error:
+        tickets = 0
+    try:
+        resources = one('SELECT COUNT(*) FROM resources')
+    except sqlite3.Error:
+        resources = 0
+    return {'total_users': one('SELECT COUNT(*) FROM users'),
+            'total_admins': one("SELECT COUNT(*) FROM users WHERE role = 'admin'"),
+            'total_resources': resources, 'pending_complaints': tickets}
+
+
+def _admin_recent_users(conn, q='', limit=10):
+    """The newest accounts, or a search by name or email. Only what the table shows."""
+    q = (q or '').strip()[:80]
+    if q:
+        like = f"%{q.lower()}%"
+        rows = conn.execute("""SELECT id, firstname, lastname, email, role, country, joined_at FROM users
+                               WHERE lower(firstname || ' ' || COALESCE(lastname, '')) LIKE ? OR lower(email) LIKE ? OR CAST(id AS TEXT) = ?
+                               ORDER BY id DESC LIMIT ?""", (like, like, q, limit)).fetchall()
+    else:
+        rows = conn.execute('SELECT id, firstname, lastname, email, role, country, joined_at FROM users ORDER BY id DESC LIMIT ?', (limit,)).fetchall()
+    return [{'id': r[0], 'name': f"{r[1] or ''} {r[2] or ''}".strip() or 'No name', 'email': r[3] or '',
+             'role': r[4] if r[4] in ('student', 'teacher', 'parent', 'admin') else 'student',
+             'country': (r[5] or '').upper()[:2], 'joined': r[6] or ''} for r in rows]
+
+
 STRATEGY_TITLES = {1: 'Active Recall', 2: 'Pomodoro Technique', 3: 'SQ3R Reading Method', 4: 'Memory Palace',
                    5: 'Spaced Repetition', 6: 'Feynman Technique', 7: 'Skimming', 8: 'Mind Mapping',
                    9: 'Interleaved Practice', 10: 'Elaborative Questioning'}
 
 
+ADMIN_LOG_LABELS = {
+    'resource_announce': 'told learners about new resources', 'resource_edit': 'edited a resource',
+    'resource_delete': 'deleted a resource', 'resource_bulk_public': 'made resources public',
+    'resource_bulk_private': 'made resources private', 'resource_bulk_delete': 'deleted resources',
+}
+
+
 def _dt(col):
     """A date column as 'YYYY-MM-DD HH:MM:SS' whichever way it was saved (ISO with T/Z or SQLite style)."""
     return f"replace(substr({col}, 1, 19), 'T', ' ')"
+
+
+def _dash_section(out, key, fn):
+    try:
+        out[key] = fn()
+    except Exception as e:          # one broken card must never break the whole dashboard
+        print(f'admin dashboard: {key} skipped: {e}')
+        out[key] = None
+
+
+@app.route('/api/admin/dashboard/overview')
+def admin_dashboard_overview():
+    bad = _admin_guard()
+    if bad:
+        return bad
+    days = _res_period(request.args.get('days'))
+    win, win2 = f'-{days} days', f'-{days * 2} days'
+    conn = sqlite3.connect('users.db')
+    try:
+        _res_admin_tables(conn)
+        one = lambda q, a=(): conn.execute(q, a).fetchone()[0]
+        out = {'success': True, 'days': days, 'now': _iso(_utc_now())}
+        role = "COALESCE(u.role, 'student')"
+
+        # ---------- people ----------
+        def people():
+            roles = dict(conn.execute(f"SELECT {role}, COUNT(*) FROM users u GROUP BY 1").fetchall())
+            new_now = dict(conn.execute(f"SELECT {role}, COUNT(*) FROM users u WHERE {_dt('u.joined_at')} >= datetime('now', ?) GROUP BY 1", (win,)).fetchall())
+            new_before = dict(conn.execute(f"SELECT {role}, COUNT(*) FROM users u WHERE {_dt('u.joined_at')} >= datetime('now', ?) "
+                                           f"AND {_dt('u.joined_at')} < datetime('now', ?) GROUP BY 1", (win2, win)).fetchall())
+            def active(span, until='+0 days'):
+                q = ("SELECT user_id FROM account_devices WHERE {c} >= datetime('now', ?) AND {c} < datetime('now', ?) "
+                     "UNION SELECT user_id FROM ep_events WHERE {e} >= datetime('now', ?) AND {e} < datetime('now', ?)").format(
+                    c=_dt('last_seen'), e=_dt('created_at'))
+                return one(f"SELECT COUNT(*) FROM users u WHERE {role} = 'student' AND u.id IN ({q})", (span, until, span, until))
+            linked = one("SELECT COUNT(DISTINCT parent_id) FROM parent_links WHERE status = 'active'")
+            pro = one(f"SELECT COUNT(*) FROM users u WHERE {role} = 'student' AND COALESCE(plan, 'free') != 'free' "
+                      f"AND (plan_expires_at IS NULL OR {_dt('plan_expires_at')} > datetime('now'))")
+            admins = [{'name': f"{r[0] or ''} {r[1] or ''}".strip() or 'Admin', 'last': r[2]} for r in conn.execute(
+                f"""SELECT u.firstname, u.lastname, (SELECT MAX({_dt('d.last_seen')}) FROM account_devices d WHERE d.user_id = u.id)
+                    FROM users u WHERE u.role = 'admin' ORDER BY 3 DESC""")]
+            return {'learners': roles.get('student', 0), 'teachers': roles.get('teacher', 0), 'parents': roles.get('parent', 0),
+                    'admins': roles.get('admin', 0), 'new': new_now, 'new_before': new_before,
+                    'active_today': active('-1 days', '+1 days'), 'active_week': active('-7 days', '+1 days'),
+                    'active_before': active('-14 days', '-7 days'),
+                    'parents_linked': linked, 'pro': pro, 'admin_list': admins}
+        _dash_section(out, 'people', people)
+
+        # ---------- sign-ups per day ----------
+        def signups():
+            today = _utc_now().date()
+            daylist = [(today - timedelta(days=k)).isoformat() for k in range(days - 1, -1, -1)]
+            series = {}
+            for r in ('student', 'teacher', 'parent'):
+                got = dict(conn.execute(f"SELECT substr({_dt('u.joined_at')}, 1, 10), COUNT(*) FROM users u WHERE {role} = ? "
+                                        f"AND {_dt('u.joined_at')} >= date('now', ?) GROUP BY 1", (r, f'-{days - 1} days')).fetchall())
+                series[r] = [int(got.get(d, 0)) for d in daylist]
+            return {'days': daylist, 'series': series}
+        _dash_section(out, 'signups', signups)
+
+        # ---------- countries ----------
+        def countries():
+            rows = conn.execute(f"SELECT UPPER(COALESCE(NULLIF(TRIM(u.country), ''), '?')), {role}, COUNT(*) FROM users u "
+                                f"WHERE {role} IN ('student', 'teacher', 'parent') GROUP BY 1, 2").fetchall()
+            by = {}
+            for cc, r, n in rows:
+                d = by.setdefault(cc, {'code': cc, 'learners': 0, 'teachers': 0, 'parents': 0})
+                d[{'student': 'learners', 'teacher': 'teachers', 'parent': 'parents'}[r]] += n
+            for cc, d in by.items():
+                d['name'] = PROFILE_COUNTRIES.get(cc, 'Not set' if cc == '?' else cc)
+                if cc in COURSES_READY:
+                    d['courses'], d['n_courses'] = 'ready', len(COURSE_FILES.get(cc, []))
+                elif cc in COURSES_COMING:
+                    d['courses'], d['n_courses'] = 'coming', 0
+                else:
+                    d['courses'], d['n_courses'] = 'none', 0
+            lst = sorted(by.values(), key=lambda d: (-d['learners'], -(d['teachers'] + d['parents']), d['name']))
+            return {'list': lst, 'count': len([d for d in lst if d['code'] != '?']),
+                    'ready': list(COURSES_READY), 'coming': list(COURSES_COMING),
+                    'without_courses': sum(d['learners'] for d in lst if d['courses'] == 'none')}
+        _dash_section(out, 'countries', countries)
+
+        # ---------- courses ----------
+        def courses():
+            stats = {}
+            for (blob,) in conn.execute(f"SELECT s.courses FROM student_progress_summary s JOIN users u ON u.id = s.student_id WHERE {role} = 'student'"):
+                try:
+                    lst = json.loads(blob or '[]')
+                except ValueError:
+                    continue
+                for c in lst if isinstance(lst, list) else []:
+                    cid = str((c or {}).get('id') or '')
+                    if not cid:
+                        continue
+                    p = max(0, min(100, int(float(c.get('progress') or 0))))
+                    st = stats.setdefault(cid, {'started': 0, 'sum': 0, 'done': 0})
+                    st['started'] += 1; st['sum'] += p; st['done'] += p >= 100
+            out_l = []
+            for cc in COURSES_READY:
+                for f in COURSE_FILES.get(cc, []):
+                    cid = f.rsplit('.', 1)[0]
+                    st = stats.get(cid, {'started': 0, 'sum': 0, 'done': 0})
+                    out_l.append({'id': cid, 'country': cc, 'name': COURSE_SUBJECT.get(cid, cid.title()),
+                                  'modules': EP_COURSE_MODULES.get(cid, 0), 'pro': cid in PRO_ONLY_COURSES,
+                                  'started': st['started'], 'avg': round(st['sum'] / st['started']) if st['started'] else 0,
+                                  'done': st['done']})
+            learners_ready = one(f"SELECT COUNT(*) FROM users u WHERE {role} = 'student' AND UPPER(COALESCE(u.country, '')) IN ({','.join('?' * len(COURSES_READY))})",
+                                 tuple(COURSES_READY)) if COURSES_READY else 0
+            not_started = one(f"""SELECT COUNT(*) FROM users u WHERE {role} = 'student' AND UPPER(COALESCE(u.country, '')) IN ({','.join('?' * len(COURSES_READY))})
+                                  AND u.id NOT IN (SELECT student_id FROM student_progress_summary WHERE COALESCE(modules_completed, 0) > 0)""",
+                              tuple(COURSES_READY)) if COURSES_READY else 0
+            modules_win = one(f"SELECT COUNT(*) FROM ep_events WHERE kind = 'module' AND {_dt('created_at')} >= datetime('now', ?)", (win,))
+            return {'list': out_l, 'total_modules': sum(c['modules'] for c in out_l), 'learners_with_courses': learners_ready,
+                    'not_started': not_started, 'modules_done': modules_win}
+        _dash_section(out, 'courses', courses)
+
+        # ---------- careers ----------
+        def careers():
+            counts, chosen = {}, 0
+            for txt, area in conn.execute(f"SELECT d.dream_career, d.career_area FROM user_details d JOIN users u ON u.id = d.user_id "
+                                          f"WHERE {role} = 'student' AND (COALESCE(TRIM(d.dream_career), '') != '' OR COALESCE(d.career_area, '') != '')"):
+                k = _career_match(txt, area)
+                chosen += 1
+                key = k or 'other'
+                counts[key] = counts.get(key, 0) + 1
+            top = sorted(((k, n) for k, n in counts.items() if k != 'other'), key=lambda x: -x[1])[:6]
+            changed = one(f"SELECT COUNT(*) FROM user_details WHERE {_dt('career_changed_at')} >= datetime('now', ?)", (win,))
+            return {'available': len(CAREER_ORDER), 'chosen': chosen, 'other': counts.get('other', 0),
+                    'top': [{'key': k, 'name': CAREER_PATHS[k]['name'], 'emoji': CAREER_PATHS[k]['emoji'], 'count': n} for k, n in top],
+                    'unpicked': len([k for k in CAREER_ORDER if k not in counts]), 'changed': changed}
+        _dash_section(out, 'careers', careers)
+
+        # ---------- strategies ----------
+        def strategies():
+            _strat_tables(conn)
+            since = (_utc_now().date() - timedelta(days=days - 1)).isoformat()
+            users = one('SELECT COUNT(DISTINCT user_id) FROM strategy_days WHERE day >= ?', (since,))
+            focus = one('SELECT COALESCE(SUM(minutes), 0) FROM focus_blocks WHERE day >= ?', (since,))
+            reviews = one(f"SELECT COUNT(*) FROM ep_events WHERE kind = 'review' AND {_dt('created_at')} >= datetime('now', ?)", (win,))
+            spins = one('SELECT COALESCE(SUM(spins), 0) FROM strategy_spins WHERE day >= ?', (since,))
+            used = dict(conn.execute('SELECT sid, COUNT(DISTINCT user_id) FROM strategy_days WHERE day >= ? GROUP BY sid', (since,)).fetchall())
+            added = dict(conn.execute('SELECT sid, COUNT(*) FROM strategy_use GROUP BY sid').fetchall())
+            likes = dict(conn.execute('SELECT strategy_id, COUNT(*) FROM strategy_likes GROUP BY strategy_id').fetchall())
+            lst = [{'id': i, 'name': t, 'used': int(used.get(i, 0)), 'added': int(added.get(i, 0)), 'likes': int(likes.get(i, 0))}
+                   for i, t in STRATEGY_TITLES.items()]
+            lst.sort(key=lambda x: (-x['used'], -x['added'], -x['likes']))
+            return {'count': STRATEGY_COUNT, 'users': users, 'focus_minutes': focus, 'reviews': reviews, 'spins': spins, 'list': lst}
+        _dash_section(out, 'strategies', strategies)
+
+        # ---------- engagement ----------
+        def engagement():
+            return {'ep': one(f"SELECT COALESCE(SUM(ep), 0) FROM ep_events WHERE {_dt('created_at')} >= datetime('now', ?)", (win,)),
+                    'streaks': one("SELECT COUNT(DISTINCT user_id) FROM ep_streaks WHERE COALESCE(run, 0) >= 2"),
+                    'badges': one(f"SELECT COUNT(*) FROM achievements_unlocked WHERE {_dt('unlocked_at')} >= datetime('now', ?)", (win,)),
+                    'messages': one(f"SELECT COUNT(*) FROM messages WHERE COALESCE(is_broadcast, 0) = 0 AND {_dt('timestamp')} >= datetime('now', ?)", (win,)),
+                    'quizzes': one(f"SELECT COUNT(*) FROM ep_events WHERE kind = 'quiz' AND {_dt('created_at')} >= datetime('now', ?)", (win,))}
+        _dash_section(out, 'engagement', engagement)
+
+        # ---------- live & tutoring ----------
+        def live():
+            held = one(f"SELECT COUNT(*) FROM live_classes WHERE state = 'ended' AND {_dt('COALESCE(ended_at, start_time)')} >= datetime('now', ?)", (win,))
+            peak = one(f"SELECT AVG(peak_viewers) FROM live_classes WHERE state = 'ended' AND {_dt('COALESCE(ended_at, start_time)')} >= datetime('now', ?)", (win,))
+            stars = one(f"SELECT AVG(stars) FROM live_ratings WHERE {_dt('created_at')} >= datetime('now', ?)", (win,))
+            upcoming = one(f"SELECT COUNT(*) FROM live_classes WHERE state = 'scheduled' AND {_dt('start_time')} >= datetime('now')")
+            now_live = one("SELECT COUNT(*) FROM live_classes WHERE state = 'live'")
+            sessions = one(f"SELECT COUNT(*) FROM tutoring_sessions WHERE status = 'completed' AND {_dt('starts_at')} >= datetime('now', ?)", (win,))
+            active = one("SELECT COUNT(*) FROM tutoring WHERE status = 'active'")
+            return {'held': held, 'avg_viewers': round(peak or 0), 'rating': round(stars, 1) if stars else None, 'upcoming': upcoming,
+                    'live_now': now_live, 'sessions': sessions, 'tutoring_active': active}
+        _dash_section(out, 'live', live)
+
+        # ---------- payments ----------
+        def payments():
+            conf = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM plan_payments WHERE status = 'confirmed' "
+                                f"AND {_dt('COALESCE(decided_at, created_at)')} >= datetime('now', ?)", (win,)).fetchone()
+            conf_before = one(f"SELECT COALESCE(SUM(amount), 0) FROM plan_payments WHERE status = 'confirmed' AND "
+                              f"{_dt('COALESCE(decided_at, created_at)')} >= datetime('now', ?) AND {_dt('COALESCE(decided_at, created_at)')} < datetime('now', ?)", (win2, win))
+            pend = conn.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM plan_payments WHERE status = 'pending'").fetchone()
+            tut = conn.execute(f"SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM tutoring_payments WHERE status = 'confirmed' "
+                               f"AND {_dt('COALESCE(decided_at, created_at)')} >= datetime('now', ?)", (win,)).fetchone()
+            ending = one(f"SELECT COUNT(*) FROM users WHERE COALESCE(plan, 'free') != 'free' AND {_dt('plan_expires_at')} BETWEEN datetime('now') AND datetime('now', '+7 days')")
+            by_plan = dict(conn.execute(f"SELECT plan, COUNT(*) FROM plan_payments WHERE status = 'confirmed' AND {_dt('COALESCE(decided_at, created_at)')} >= datetime('now', ?) GROUP BY plan", (win,)).fetchall())
+            return {'currency': SITE_CURRENCY, 'confirmed': conf[1], 'confirmed_n': conf[0], 'confirmed_before': conf_before,
+                    'pending_n': pend[0], 'pending': pend[1], 'tutoring': tut[1], 'tutoring_n': tut[0],
+                    'ending_7d': ending, 'by_plan': by_plan}
+        _dash_section(out, 'payments', payments)
+
+        # ---------- resources ----------
+        def resources():
+            r = conn.execute("SELECT COUNT(*), COALESCE(SUM(file_size), 0), COALESCE(SUM(views), 0) FROM resources").fetchone()
+            viewers = one(f"SELECT COUNT(*) FROM resource_views WHERE {_dt('created_at')} >= datetime('now', ?)", (win,))
+            top = conn.execute("SELECT title, COALESCE(views, 0) FROM resources ORDER BY views DESC, id DESC LIMIT 1").fetchone()
+            att = sum(one(f'SELECT COUNT(*) FROM resources r WHERE {w}') for k, w in _RES_ATTENTION.items() if k != 'private')
+            missing = len(_res_missing_ids(conn))
+            new = one(f"SELECT COUNT(*) FROM resources WHERE {_dt('upload_date')} >= datetime('now', ?)", (win,))
+            return {'count': r[0], 'storage': r[1], 'views': r[2], 'new_viewers': viewers, 'new': new,
+                    'top': {'title': top[0], 'views': top[1]} if top else None, 'attention': att + missing, 'missing': missing}
+        _dash_section(out, 'resources', resources)
+
+        # ---------- support & safety ----------
+        def support():
+            open_ = one("SELECT COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') != 'resolved'")
+            urgent = one("SELECT COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') != 'resolved' AND priority IN ('high', 'urgent')")
+            unanswered = one("SELECT COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') = 'pending' AND COALESCE(response, '') = ''")
+            reply = one(f"""SELECT AVG((julianday({_dt('response_date')}) - julianday({_dt('created_at')})) * 24)
+                            FROM complaints WHERE response_date IS NOT NULL AND {_dt('created_at')} >= datetime('now', ?)""", (win,))
+            oldest = one("SELECT MIN(" + _dt('created_at') + ") FROM complaints WHERE COALESCE(status, 'pending') = 'pending' AND COALESCE(response, '') = ''")
+            return {'open': open_, 'urgent': urgent, 'unanswered': unanswered, 'oldest_unanswered': oldest,
+                    'reply_hours': round(reply, 1) if reply is not None else None,
+                    'resolved': one(f"SELECT COUNT(*) FROM complaints WHERE status = 'resolved' AND {_dt('COALESCE(response_date, created_at)')} >= datetime('now', ?)", (win,)),
+                    'links': one("SELECT COUNT(*) FROM parent_links WHERE status = 'active'"),
+                    'links_waiting': one("SELECT COUNT(*) FROM parent_links WHERE status = 'pending'"),
+                    'paused': one(f"SELECT COUNT(*) FROM child_pause WHERE until IS NULL OR {_dt('until')} > datetime('now')"),
+                    'deactivated': one('SELECT COUNT(*) FROM account_state WHERE deactivated = 1'),
+                    'suspended': one('SELECT COUNT(*) FROM account_state WHERE suspended = 1')}
+        _dash_section(out, 'support', support)
+
+        # ---------- needs your action ----------
+        def action():
+            pay = conn.execute("SELECT COUNT(*), MIN(" + _dt('created_at') + ") FROM plan_payments WHERE status = 'pending'").fetchone()
+            tpay = one("SELECT COUNT(*) FROM tutoring_payments WHERE status = 'pending'")
+            urgent = one("SELECT COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') != 'resolved' AND priority IN ('high', 'urgent')")
+            open_ = one("SELECT COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') != 'resolved'")
+            reports = one("SELECT COUNT(*) FROM message_reports WHERE COALESCE(status, 'open') = 'open'")
+            hidden = one('SELECT COUNT(*) FROM (SELECT opinion_id FROM opinion_reports GROUP BY opinion_id HAVING COUNT(DISTINCT user_id) >= ?)', (OPINION_HIDE_AT,))
+            review = one("SELECT COUNT(*) FROM tutoring_sessions WHERE status = 'review'")
+            failed = one(f"SELECT COUNT(*) FROM account_events WHERE kind = 'failed' AND {_dt('created_at')} >= datetime('now', '-1 days')")
+            return [
+                {'key': 'payments', 'n': pay[0] + tpay, 'since': pay[1], 'level': 'red', 'href': '/admin-payments',
+                 'text': 'payment waiting to be confirmed' if pay[0] + tpay == 1 else 'payments waiting to be confirmed',
+                 'zero': 'No payments waiting'},
+                {'key': 'tickets', 'n': urgent, 'extra': open_, 'level': 'red', 'href': '/admin_support',
+                 'text': 'urgent support ticket' if urgent == 1 else 'urgent support tickets', 'zero': 'No urgent tickets'},
+                {'key': 'reports', 'n': reports + hidden, 'level': 'amber', 'href': '/admin-reviews',
+                 'text': 'reported message or tip to review' if reports + hidden == 1 else 'reported messages and tips to review',
+                 'zero': 'No reports waiting'},
+                {'key': 'sessions', 'n': review, 'level': 'amber', 'href': '/admin-payments?tab=missed',
+                 'text': 'tutoring session to check' if review == 1 else 'tutoring sessions to check', 'zero': 'No sessions to check'},
+                {'key': 'files', 'n': len(_res_missing_ids(conn)), 'level': 'amber', 'href': '/admin_resources#all',
+                 'text': 'resource file missing' if len(_res_missing_ids(conn)) == 1 else 'resource files missing', 'zero': 'All resource files present'},
+                {'key': 'signins', 'n': failed, 'level': 'blue', 'href': '/admin-activity',
+                 'text': 'failed sign-in in 24 hours' if failed == 1 else 'failed sign-ins in 24 hours', 'zero': 'No failed sign-ins today'},
+            ]
+        _dash_section(out, 'action', action)
+
+        # ---------- recent activity ----------
+        def activity():
+            items = []
+            for at, act, tt, tid, detail, fn, ln in conn.execute(
+                    """SELECT l.created_at, l.action, l.target_type, l.target_id, l.detail, u.firstname, u.lastname
+                       FROM admin_log l LEFT JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 8"""):
+                items.append({'at': at, 'who': f"{fn or ''} {ln or ''}".strip() or 'An admin',
+                              'what': ADMIN_LOG_LABELS.get(act, (act or '').replace('_', ' ')), 'kind': (act or '').split('_')[0],
+                              'detail': str(detail or '')[:120]})
+            today = one(f"SELECT COUNT(*) FROM users u WHERE {_dt('u.joined_at')} >= date('now')")
+            return {'log': items, 'joined_today': today}
+        _dash_section(out, 'activity', activity)
+
+        # ---------- system ----------
+        def system():
+            try:
+                db = sqlite3.database_size()
+            except OSError:
+                db = None
+            ok = one(f"SELECT COUNT(*) FROM account_events WHERE kind IN ('signin', 'signin_new') AND {_dt('created_at')} >= datetime('now', '-1 days')")
+            failed = one(f"SELECT COUNT(*) FROM account_events WHERE kind = 'failed' AND {_dt('created_at')} >= datetime('now', '-1 days')")
+            return {'db': db, 'uploads': one('SELECT COALESCE(SUM(file_size), 0) FROM resources'),
+                    'signins_ok': ok, 'signins_failed': failed, 'payments_ready': bool(_payments_ready())}
+        _dash_section(out, 'system', system)
+        return jsonify(out)
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/dashboard/users')
+def admin_dashboard_users():
+    """For the overview: the counts, plus 10 newest accounts (or up to 20 search results). Never the whole list."""
+    if session.get('role') != 'admin' or 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    conn = sqlite3.connect('users.db')
+    try:
+        q = request.args.get('q', '')
+        return jsonify({'success': True, 'users': _admin_recent_users(conn, q, 20 if q.strip() else 10), **_admin_dash_stats(conn)})
+    finally:
+        conn.close()
 
 
 @app.route('/career')
@@ -11175,6 +11847,21 @@ def _rec_path(name):
     return os.path.join(RECORDINGS_DIR, name)
 
 
+def _rec_cleanup(conn):
+    '''Deletes recordings older than RECORDING_KEEP_DAYS (file and row).'''
+    cut = _iso(_live_now() - timedelta(days=RECORDING_KEEP_DAYS))
+    for rid, name in conn.execute('SELECT id, file_name FROM session_recordings WHERE COALESCE(started_at, ?) < ?', (cut, cut)).fetchall():
+        try:
+            if name and '/' not in name and os.path.isfile(_rec_path(name)):
+                os.remove(_rec_path(name))
+        except OSError as e:
+            print(f'recording cleanup: {e}')
+        conn.execute('DELETE FROM session_recordings WHERE id = ?', (rid,))
+    # a recording whose teacher vanished mid-class is finished after 2 minutes of silence
+    conn.execute("UPDATE session_recordings SET status = 'done' WHERE status = 'recording' AND COALESCE(ended_at, started_at) < ?",
+                 (_iso(_live_now() - timedelta(minutes=2)),))
+
+
 def _rec_tidy(path):
     # Browser recordings don't store their length, so some players can't seek. If ffmpeg
     # is installed on the server, copy the file once (no re-encoding) to add it.
@@ -11632,6 +12319,108 @@ def api_live_settings(cid):
         conn.close()
 
 
+@app.route('/api/live/<int:cid>/audience', methods=['GET', 'POST'])
+def api_live_audience(cid):
+    """Teacher: who can enter this class.
+    GET  -> {audience, invited: [...], my_learners: [...]}
+    POST {"audience": "everyone" | "my_learners" | "picked", "invite": [user ids]} (invite replaces the list)"""
+    conn = _live_db()
+    try:
+        lc, err = _live_guard(conn, cid, teacher=True)
+        if err:
+            return err
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            aud = d.get('audience') if d.get('audience') in LIVE_AUDIENCES else (lc['audience'] or 'everyone')
+            conn.execute('UPDATE live_classes SET audience = ? WHERE id = ?', (aud, cid))
+            if isinstance(d.get('invite'), list):
+                ids = set()
+                for x in d['invite'][:300]:
+                    try:
+                        ids.add(int(x))
+                    except (TypeError, ValueError):
+                        pass
+                ok = {r[0] for r in conn.execute(f"SELECT id FROM users WHERE COALESCE(role, 'student') = 'student' AND id IN ({','.join('?' * len(ids)) or 'NULL'})", list(ids)).fetchall()}
+                new = ok - {r[0] for r in conn.execute('SELECT user_id FROM live_invites WHERE class_id = ?', (cid,)).fetchall()}
+                conn.execute('DELETE FROM live_invites WHERE class_id = ?', (cid,))
+                now = _iso(_live_now())
+                conn.executemany('INSERT INTO live_invites (class_id, user_id, created_at) VALUES (?, ?, ?)', [(cid, u, now) for u in ok])
+                name = _full_name(lc['firstname'], lc['lastname'], 'A teacher')
+                for u in new:
+                    create_notification(conn, u, 'You are invited to a live class',
+                                        f'{name} invited you to “{lc["title"]}”. Open Live Classes to join.',
+                                        icon='fa-tower-broadcast', color='#ef4444', category='announcements')
+            conn.commit()
+        invited = [{'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'Learner'), 'avatar_url': get_avatar_url(r['id'], r['avatar_filename'])}
+                   for r in conn.execute('''SELECT u.id, u.firstname, u.lastname, u.avatar_filename FROM live_invites i JOIN users u ON u.id = i.user_id
+                                            WHERE i.class_id = ? ORDER BY u.firstname''', (cid,)).fetchall()]
+        try:
+            mine = [{'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'Learner'), 'avatar_url': get_avatar_url(r['id'], r['avatar_filename'])}
+                    for r in conn.execute('''SELECT DISTINCT u.id, u.firstname, u.lastname, u.avatar_filename FROM tutoring t JOIN users u ON u.id = t.student_id
+                                             WHERE t.teacher_id = ? AND t.status IN ('active', 'accepted', 'ended') ORDER BY u.firstname''', (lc['teacher_id'],)).fetchall()]
+        except sqlite3.Error:
+            mine = []
+        removed = [r[0] for r in conn.execute('SELECT user_id FROM live_removed WHERE class_id = ?', (cid,)).fetchall()]
+        lc = _live_class(conn, cid)
+        return jsonify({'success': True, 'audience': lc['audience'] or 'everyone', 'audiences': LIVE_AUDIENCES,
+                        'invited': invited, 'my_learners': mine, 'removed': removed})
+    finally:
+        conn.close()
+
+
+@app.route('/api/live/<int:cid>/people')
+def api_live_people(cid):
+    """Teacher: find learners by name to invite. ?q=..."""
+    conn = _live_db()
+    try:
+        lc, err = _live_guard(conn, cid, teacher=True)
+        if err:
+            return err
+        q = ' '.join(str(request.args.get('q') or '').split())[:60]
+        if len(q) < 2:
+            return jsonify({'success': True, 'people': []})
+        like = f'%{q}%'
+        rows = conn.execute('''SELECT id, firstname, lastname, avatar_filename FROM users
+                               WHERE COALESCE(role, 'student') = 'student' AND COALESCE(status, 'active') != 'deactivated'
+                               AND (firstname || ' ' || COALESCE(lastname, '') LIKE ? OR email LIKE ?) ORDER BY firstname LIMIT 20''',
+                            (like, like)).fetchall() if 'status' in {c[1] for c in conn.execute('PRAGMA table_info(users)').fetchall()} else \
+               conn.execute('''SELECT id, firstname, lastname, avatar_filename FROM users
+                               WHERE COALESCE(role, 'student') = 'student'
+                               AND (firstname || ' ' || COALESCE(lastname, '') LIKE ? OR email LIKE ?) ORDER BY firstname LIMIT 20''',
+                            (like, like)).fetchall()
+        return jsonify({'success': True, 'people': [{'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'Learner'),
+                                                     'avatar_url': get_avatar_url(r['id'], r['avatar_filename'])} for r in rows]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/live/<int:cid>/remove', methods=['POST', 'DELETE'])
+def api_live_remove(cid):
+    """Teacher: POST {"user_id": n} removes someone from the class (they can't come back); DELETE lets them back in."""
+    conn = _live_db()
+    try:
+        lc, err = _live_guard(conn, cid, teacher=True)
+        if err:
+            return err
+        try:
+            uid = int((request.get_json(silent=True) or {}).get('user_id') or request.args.get('user_id'))
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'message': 'Who?'}), 400
+        if request.method == 'DELETE':
+            conn.execute('DELETE FROM live_removed WHERE class_id = ? AND user_id = ?', (cid, uid))
+            _live_event(conn, cid, lc['teacher_id'], 'let_back', str(uid))
+        else:
+            conn.execute('INSERT OR IGNORE INTO live_removed (class_id, user_id, created_at) VALUES (?, ?, ?)', (cid, uid, _iso(_live_now())))
+            _att_close(conn, cid, uid, 'removed by the teacher')
+            _live_event(conn, cid, lc['teacher_id'], 'removed', str(uid))
+            conn.execute("UPDATE live_viewers SET last_seen = '2000-01-01T00:00:00Z', hand = 0 WHERE class_id = ? AND user_id = ?", (cid, uid))
+            conn.execute('DELETE FROM live_signals WHERE class_id = ? AND (from_id = ? OR to_id = ?)', (cid, uid, uid))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
 @app.route('/api/live/<int:cid>/rate', methods=['POST'])
 def api_live_rate(cid):
     """A learner who was in the class rates it once it is over: {"stars": 1-5, "comment": "..."}.
@@ -11971,6 +12760,293 @@ def admin_resources_announce():
         return jsonify({'success': True, 'notified': n or 0})
     finally:
         conn.close()
+
+
+def _res_day_series(conn, sql, args, days):
+    got = dict(conn.execute(sql, args).fetchall())
+    today = _utc_now().date()
+    out = []
+    for k in range(days - 1, -1, -1):
+        day = (today - timedelta(days=k)).isoformat()
+        out.append(int(got.get(day, 0) or 0))
+    return out
+
+
+def _res_period(days):
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 30
+    return days if days in (7, 30, 90) else 30
+
+
+_RES_ATTENTION = {
+    'unseen': "r.privacy = 'public' AND COALESCE(r.views, 0) = 0 AND r.upload_date < datetime('now', '-14 days')",
+    'nocover': "r.file_category = 'video' AND COALESCE(r.thumbnail_url, '') NOT LIKE '/uploads/%'",
+    'nodesc': "LENGTH(TRIM(COALESCE(r.description, ''))) = 0",
+    'private': "r.privacy = 'private'",
+}
+
+
+def _res_missing_ids(conn):
+    out = []
+    for rid, owner, fname in conn.execute('SELECT id, user_id, file_name FROM resources'):
+        if not fname or not os.path.isfile(os.path.join(UPLOAD_FOLDER, str(owner), fname)):
+            out.append(rid)
+    return out
+
+
+@app.route('/api/admin/resources/overview')
+def admin_resources_overview():
+    bad = _admin_guard()
+    if bad:
+        return bad
+    days = _res_period(request.args.get('days'))
+    conn = sqlite3.connect('users.db')
+    try:
+        _res_admin_tables(conn)
+        c = conn.cursor()
+        tot = c.execute("""SELECT COUNT(*), COALESCE(SUM(views),0), COALESCE(SUM(downloads),0), COALESCE(SUM(likes),0),
+                                  COALESCE(SUM(file_size),0), COALESCE(SUM(CASE WHEN file_category='video' THEN file_size END),0),
+                                  COALESCE(SUM(privacy='public'),0)
+                           FROM resources""").fetchone()
+        saves = c.execute('SELECT COUNT(*) FROM resource_saves s JOIN resources r ON r.id = s.resource_id').fetchone()[0]
+        win = f'-{days} days'
+        win2 = f'-{days * 2} days'
+
+        def pair(table, col):
+            now_ = c.execute(f"SELECT COUNT(*) FROM {table} t JOIN resources r ON r.id = t.resource_id WHERE t.{col} >= datetime('now', ?)", (win,)).fetchone()[0]
+            before = c.execute(f"SELECT COUNT(*) FROM {table} t JOIN resources r ON r.id = t.resource_id WHERE t.{col} >= datetime('now', ?) AND t.{col} < datetime('now', ?)", (win2, win)).fetchone()[0]
+            return now_, before
+        v_now, v_before = pair('resource_views', 'created_at')
+        l_now, l_before = pair('resource_likes', 'created_at')
+        s_now, s_before = pair('resource_saves', 'saved_at')
+        d_now, d_before = pair('resource_downloads', 'created_at')
+        new_now = c.execute("SELECT COUNT(*) FROM resources WHERE upload_date >= datetime('now', ?)", (win,)).fetchone()[0]
+        reached = c.execute("SELECT COUNT(DISTINCT t.user_id) FROM resource_views t JOIN resources r ON r.id = t.resource_id WHERE t.created_at >= datetime('now', ?)", (win,)).fetchone()[0]
+        learners = c.execute("SELECT COUNT(*) FROM users WHERE COALESCE(role, 'student') = 'student'").fetchone()[0]
+
+        def series(table, col):
+            return _res_day_series(conn, f"SELECT date(t.{col}), COUNT(*) FROM {table} t JOIN resources r ON r.id = t.resource_id "
+                                         f"WHERE t.{col} >= date('now', ?) GROUP BY 1", (f'-{days - 1} days',), days)
+        today = _utc_now().date()
+        chart = {
+            'days': [(today - timedelta(days=k)).isoformat() for k in range(days - 1, -1, -1)],
+            'views': series('resource_views', 'created_at'),
+            'likes': series('resource_likes', 'created_at'),
+            'saves': series('resource_saves', 'saved_at'),
+            'downloads': series('resource_downloads', 'created_at'),
+            'uploads': _res_day_series(conn, "SELECT date(upload_date), COUNT(*) FROM resources WHERE upload_date >= date('now', ?) GROUP BY 1",
+                                       (f'-{days - 1} days',), days),
+        }
+
+        def top(order, extra=''):
+            return [{'id': r[0], 'title': r[1], 'file_category': r[2], 'value': int(r[3] or 0)} for r in c.execute(
+                f"SELECT id, title, file_category, {order} FROM resources r {extra} ORDER BY 4 DESC, id DESC LIMIT 5")]
+        top_views = top('COALESCE(views,0)')
+        top_recent = [{'id': r[0], 'title': r[1], 'file_category': r[2], 'value': r[3]} for r in c.execute(
+            "SELECT r.id, r.title, r.file_category, COUNT(t.id) n FROM resources r JOIN resource_views t ON t.resource_id = r.id "
+            "WHERE t.created_at >= datetime('now', ?) GROUP BY r.id ORDER BY n DESC, r.id DESC LIMIT 5", (win,))]
+        by_subject = [{'key': r[0] or 'general', 'name': RES_SUBJECT_NAMES.get(r[0] or 'general', (r[0] or 'General').title()), 'count': r[1], 'views': int(r[2] or 0)}
+                      for r in c.execute('SELECT category, COUNT(*), SUM(views) FROM resources GROUP BY category ORDER BY 2 DESC')]
+        by_type = [{'key': r[0] or 'other', 'count': r[1], 'views': int(r[2] or 0), 'size': int(r[3] or 0)}
+                   for r in c.execute('SELECT file_category, COUNT(*), SUM(views), SUM(file_size) FROM resources GROUP BY file_category ORDER BY 2 DESC')]
+        by_grade = [{'key': r[0] or '', 'count': r[1], 'views': int(r[2] or 0)}
+                    for r in c.execute("SELECT difficulty, COUNT(*), SUM(views) FROM resources GROUP BY difficulty ORDER BY 2 DESC")]
+        attention = {k: c.execute(f'SELECT COUNT(*) FROM resources r WHERE {w}').fetchone()[0] for k, w in _RES_ATTENTION.items()}
+        attention['missing'] = len(_res_missing_ids(conn))
+        return jsonify({'success': True, 'days': days, 'totals': {
+            'resources': tot[0], 'public': tot[6], 'private': tot[0] - tot[6], 'views': tot[1], 'downloads': tot[2],
+            'likes': tot[3], 'saves': saves, 'storage': tot[4], 'video_storage': tot[5], 'learners': learners,
+        }, 'period': {
+            'new': new_now, 'reached': reached,
+            'views': [v_now, v_before], 'likes': [l_now, l_before], 'saves': [s_now, s_before], 'downloads': [d_now, d_before],
+        }, 'chart': chart, 'top_views': top_views, 'top_recent': top_recent,
+            'by_subject': by_subject, 'by_type': by_type, 'by_grade': by_grade, 'attention': attention})
+    finally:
+        conn.close()
+
+
+_RES_SORTS = {
+    'newest': 'r.upload_date DESC, r.id DESC', 'oldest': 'r.upload_date ASC, r.id ASC',
+    'views': 'COALESCE(r.views,0) DESC, r.id DESC', 'downloads': 'COALESCE(r.downloads,0) DESC, r.id DESC',
+    'likes': 'COALESCE(r.likes,0) DESC, r.id DESC', 'title': 'LOWER(r.title) ASC', 'size': 'COALESCE(r.file_size,0) DESC',
+}
+
+
+_RES_PREVIEW_EXT = {'mp4', 'webm', 'ogg', 'm4v', 'mov', 'mp3', 'wav', 'm4a', 'aac', 'flac',
+                    'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'}
+
+
+@app.route('/api/admin/resources/list')
+def admin_resources_list():
+    bad = _admin_guard()
+    if bad:
+        return bad
+    a = request.args
+    try:
+        page = max(1, int(a.get('page') or 1))
+    except ValueError:
+        page = 1
+    per = 25
+    where, args = [], []
+    q = ' '.join((a.get('q') or '').split())[:100]
+    if q:
+        like = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+        where.append("(r.title LIKE ? ESCAPE '\\' OR r.description LIKE ? ESCAPE '\\' OR r.file_name LIKE ? ESCAPE '\\')")
+        args += [like, like, like]
+    if a.get('category') in RES_SUBJECT_NAMES:
+        where.append('r.category = ?'); args.append(a['category'])
+    if a.get('type') in ('video', 'audio', 'image', 'pdf', 'doc', 'presentation', 'spreadsheet', 'code', 'zip', 'other'):
+        where.append('r.file_category = ?'); args.append(a['type'])
+    if re.fullmatch(r'grade-(?:[1-9]|1[01])', a.get('grade') or ''):
+        where.append('r.difficulty = ?'); args.append(a['grade'])
+    if a.get('privacy') in ('public', 'private'):
+        where.append('r.privacy = ?'); args.append(a['privacy'])
+    conn = sqlite3.connect('users.db')
+    try:
+        _res_admin_tables(conn)
+        att = a.get('attention')
+        if att in _RES_ATTENTION:
+            where.append(_RES_ATTENTION[att])
+        elif att == 'missing':
+            ids = _res_missing_ids(conn) or [0]
+            where.append(f"r.id IN ({','.join('?' * len(ids))})"); args += ids
+        w = ('WHERE ' + ' AND '.join(where)) if where else ''
+        total = conn.execute(f'SELECT COUNT(*) FROM resources r {w}', args).fetchone()[0]
+        order = _RES_SORTS.get(a.get('sort'), _RES_SORTS['newest'])
+        rows = conn.execute(f"""
+            SELECT r.id, r.title, r.description, r.category, r.difficulty, r.file_category, r.file_extension,
+                   r.file_size, r.duration, r.pages, r.privacy, COALESCE(r.views,0), COALESCE(r.downloads,0),
+                   COALESCE(r.likes,0), r.thumbnail_url, r.upload_date, r.user_id, r.file_name,
+                   u.firstname, u.lastname, COALESCE(r.announced,0),
+                   (SELECT COUNT(*) FROM resource_saves s WHERE s.resource_id = r.id)
+            FROM resources r LEFT JOIN users u ON u.id = r.user_id {w}
+            ORDER BY {order} LIMIT ? OFFSET ?""", args + [per, (page - 1) * per]).fetchall()
+        items = []
+        for r in rows:
+            ext = (r[6] or '').lower()
+            thumb = r[14] or ''
+            if not (thumb.startswith('/') or thumb.startswith('https://')):
+                thumb = ''
+            items.append({
+                'id': r[0], 'title': r[1], 'description': r[2] or '', 'category': r[3] or 'general',
+                'subject': RES_SUBJECT_NAMES.get(r[3] or 'general', 'General'), 'grade': r[4] or '',
+                'file_category': r[5] or 'other', 'ext': ext, 'size': int(r[7] or 0), 'duration': r[8] or '',
+                'pages': int(r[9] or 0), 'privacy': 'private' if r[10] == 'private' else 'public',
+                'views': r[11], 'downloads': r[12], 'likes': r[13], 'saves': r[21], 'thumb': thumb,
+                'uploaded': r[15], 'by': f"{r[18] or ''} {r[19] or ''}".strip() or 'Eschool',
+                'announced': bool(r[20]),
+                'url': f'/uploads/{int(r[16])}/{r[17]}' if r[17] else '',
+                'preview': ext in _RES_PREVIEW_EXT,
+            })
+        return jsonify({'success': True, 'items': items, 'total': total, 'page': page, 'pages': max(1, -(-total // per))})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/resources/<int:rid>/stats')
+def admin_resource_stats(rid):
+    bad = _admin_guard()
+    if bad:
+        return bad
+    days = _res_period(request.args.get('days'))
+    conn = sqlite3.connect('users.db')
+    try:
+        _res_admin_tables(conn)
+        r = conn.execute('SELECT title, COALESCE(views,0), COALESCE(downloads,0), COALESCE(likes,0), upload_date FROM resources WHERE id = ?', (rid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'That resource no longer exists.'}), 404
+        start = (f'-{days - 1} days',)
+
+        def ser(table, col):
+            return _res_day_series(conn, f'SELECT date({col}), COUNT(*) FROM {table} WHERE resource_id = ? AND {col} >= date(\'now\', ?) GROUP BY 1',
+                                   (rid,) + start, days)
+        saves = conn.execute('SELECT COUNT(*) FROM resource_saves WHERE resource_id = ?', (rid,)).fetchone()[0]
+        learners = max(1, conn.execute("SELECT COUNT(*) FROM users WHERE COALESCE(role, 'student') = 'student'").fetchone()[0])
+        reached = conn.execute('SELECT COUNT(DISTINCT user_id) FROM resource_views WHERE resource_id = ?', (rid,)).fetchone()[0]
+        today = _utc_now().date()
+        return jsonify({'success': True, 'title': r[0], 'days': days, 'totals': {
+            'views': r[1], 'downloads': r[2], 'likes': r[3], 'saves': saves, 'reached': reached,
+            'reach_pct': round(reached * 100 / learners, 1)},
+            'uploaded': r[4],
+            'chart': {'days': [(today - timedelta(days=k)).isoformat() for k in range(days - 1, -1, -1)],
+                      'views': ser('resource_views', 'created_at'), 'likes': ser('resource_likes', 'created_at'),
+                      'saves': ser('resource_saves', 'saved_at'), 'downloads': ser('resource_downloads', 'created_at')}})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/resources/bulk', methods=['POST'])
+def admin_resources_bulk():
+    """{"ids": [..], "action": "public"|"private"|"delete", "announce": true}"""
+    bad = _admin_guard()
+    if bad:
+        return bad
+    d = request.get_json(silent=True) or {}
+    ids = sorted({int(i) for i in (d.get('ids') or []) if str(i).isdigit()})[:100]
+    act = d.get('action')
+    if not ids or act not in ('public', 'private', 'delete'):
+        return jsonify({'success': False, 'message': 'Pick some resources and an action.'}), 400
+    conn = sqlite3.connect('users.db')
+    try:
+        _res_admin_tables(conn)
+        q = ','.join('?' * len(ids))
+        rows_found = conn.execute(f'SELECT id, title FROM resources WHERE id IN ({q})', ids).fetchall()
+        found = [r[0] for r in rows_found]
+        names = ', '.join(f'“{r[1]}”' for r in rows_found[:3]) + (f' and {len(rows_found) - 3} more' if len(rows_found) > 3 else '')
+        notified = None
+        if act == 'delete':
+            for rid in found:
+                _delete_resource_row(conn, rid)
+        else:
+            conn.execute(f'UPDATE resources SET privacy = ? WHERE id IN ({q})', [act] + ids)
+            if act == 'public':
+                notified = _announce_resources(conn, found, notify=d.get('announce', True) is not False)
+        admin_log(conn, 'resource_bulk_' + act, 'resource', None, names[:400])
+        conn.commit()
+        return jsonify({'success': True, 'done': len(found), 'notified': notified})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/users', methods=['GET'])
+def admin_get_users():
+    """Get all users for admin panel."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Authentication required'}), 401
+    
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admin access required'}), 403
+    
+    conn = sqlite3.connect('users.db')
+    cursor = conn.cursor()
+    
+    cursor.execute('''
+        SELECT id, firstname, lastname, email, role
+        FROM users
+        ORDER BY id DESC
+    ''')
+    
+    users = cursor.fetchall()
+    conn.close()
+    
+    result = [{
+        'id': u[0],
+        'firstname': u[1],
+        'lastname': u[2],
+        'email': u[3],
+        'role': u[4] or 'student'
+    } for u in users]
+    
+    return jsonify({'success': True, 'users': result})
+
+
+@app.route('/api/admin/users/<int:user_id>', methods=['DELETE'])
+def admin_delete_user(user_id):
+    """Old address, kept so nothing breaks: it now uses the safe delete (type their email to confirm,
+    admins can't be deleted, everything they own is removed, and it is written to the admin log)."""
+    return admin_person_delete(user_id)
 
 
 def _profile_db():
@@ -15202,6 +16278,54 @@ def _person(conn, user_id):
             'avatar_url': get_avatar_url(row['id'], row['avatar_filename'])}
 
 
+@app.route('/api/calls/start', methods=['POST'])
+def api_call_start():
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    data = request.get_json(silent=True) or {}
+    try:
+        callee = int(data.get('callee_id'))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Choose who to call.'}), 400
+    kind = 'video' if data.get('kind') == 'video' else 'audio'
+    offer = data.get('offer')
+    if callee == me:
+        return jsonify({'success': False, 'message': "You can't call yourself."}), 400
+    if not isinstance(offer, str) or not offer or len(offer) > 100000:
+        return jsonify({'success': False, 'message': 'Could not start the call.'}), 400
+
+    conn = _call_conn()
+    try:
+        if not conn.execute('SELECT 1 FROM users WHERE id = ?', (callee,)).fetchone():
+            return jsonify({'success': False, 'message': 'That person was not found.'}), 404
+        allowed, reason = can_message(conn, me, session.get('role'), callee, kind='call')
+        if not allowed:
+            return jsonify({'success': False, 'message': reason or "You can't call this person."}), 403
+        busy = conn.execute("""SELECT 1 FROM calls WHERE status IN ('ringing', 'accepted')
+                               AND (caller_id = ? OR callee_id = ?) LIMIT 1""", (callee, callee)).fetchone()
+        if not busy:   # or in a group call
+            _gc_tables(conn)
+            busy = conn.execute("""SELECT 1 FROM group_call_members m JOIN group_calls g ON g.id = m.call_id
+                                   WHERE m.user_id = ? AND m.status = 'joined' AND g.status = 'active' LIMIT 1""",
+                                (callee,)).fetchone()
+        if busy:
+            return jsonify({'success': False, 'message': 'They are on another call. Try again in a moment.'}), 409
+        # anything I left open (e.g. a closed tab) is finished first
+        for old in conn.execute("""SELECT * FROM calls WHERE status IN ('ringing', 'accepted')
+                                   AND (caller_id = ? OR callee_id = ?)""", (me, me)).fetchall():
+            status = 'ended' if old['status'] == 'accepted' else 'cancelled'
+            conn.execute('UPDATE calls SET status = ?, ended_at = ? WHERE id = ?', (status, _now_iso(), old['id']))
+            c = dict(old); c.update(status=status, ended_at=_now_iso())
+            _call_log_message(conn, c)
+        cur = conn.execute('INSERT INTO calls (caller_id, callee_id, kind, status, offer, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                           (me, callee, kind, 'ringing', offer, _now_iso()))
+        conn.commit()
+        return jsonify({'success': True, 'call_id': cur.lastrowid, 'ring_seconds': CALL_RING_SECONDS})
+    finally:
+        conn.close()
+
+
 @app.route('/api/calls/incoming', methods=['GET'])
 def api_call_incoming():
     if 'user_id' not in session:
@@ -15242,6 +16366,74 @@ def api_call_get(call_id):
         conn.close()
 
 
+@app.route('/api/calls/<int:call_id>/answer', methods=['POST'])
+def api_call_answer(call_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    answer = (request.get_json(silent=True) or {}).get('answer')
+    if not isinstance(answer, str) or not answer or len(answer) > 100000:
+        return jsonify({'success': False, 'message': 'Could not answer the call.'}), 400
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call or call['callee_id'] != session['user_id']:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        if call['status'] != 'ringing':
+            return jsonify({'success': False, 'message': 'This call has already ended.'}), 409
+        conn.execute("UPDATE calls SET status = 'accepted', answer = ?, answered_at = ? WHERE id = ?",
+                     (answer, _now_iso(), call_id))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/calls/<int:call_id>/restart', methods=['POST'])
+def api_call_restart(call_id):
+    """Caller sends a fresh offer to repair a dropped connection (ICE restart)."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    offer = (request.get_json(silent=True) or {}).get('offer')
+    if not isinstance(offer, str) or not offer or len(offer) > 100000:
+        return jsonify({'success': False, 'message': 'Bad offer.'}), 400
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call or call['caller_id'] != session['user_id']:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        if call['status'] != 'accepted':
+            return jsonify({'success': False, 'message': 'This call has already ended.'}), 409
+        seq = (call['restart_seq'] or 0) + 1
+        conn.execute('UPDATE calls SET offer = ?, restart_seq = ? WHERE id = ?', (offer, seq, call_id))
+        conn.commit()
+        return jsonify({'success': True, 'seq': seq})
+    finally:
+        conn.close()
+
+
+@app.route('/api/calls/<int:call_id>/reanswer', methods=['POST'])
+def api_call_reanswer(call_id):
+    """Callee answers the caller's repair offer."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    data = request.get_json(silent=True) or {}
+    answer, seq = data.get('answer'), data.get('seq')
+    if not isinstance(answer, str) or not answer or len(answer) > 100000 or not isinstance(seq, int):
+        return jsonify({'success': False, 'message': 'Bad answer.'}), 400
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call or call['callee_id'] != session['user_id']:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        if call['status'] != 'accepted' or seq != call['restart_seq']:
+            return jsonify({'success': False, 'message': 'Out of date.'}), 409
+        conn.execute('UPDATE calls SET answer = ?, answer_seq = ? WHERE id = ?', (answer, seq, call_id))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
 @app.route('/api/calls/config', methods=['GET'])
 def api_call_config():
     """Connection servers for calls. Google STUN always; a TURN relay if set.
@@ -15262,6 +16454,70 @@ def api_call_config():
                         'username': os.environ.get('TURN_USERNAME', ''),
                         'credential': os.environ.get('TURN_PASSWORD', '')})
     return jsonify({'success': True, 'iceServers': servers, 'relay': bool(turn_urls)})
+
+
+@app.route('/api/calls/<int:call_id>/decline', methods=['POST'])
+def api_call_decline(call_id):
+    return _finish_call(call_id, decline=True)
+
+
+@app.route('/api/calls/<int:call_id>/end', methods=['POST'])
+def api_call_end(call_id):
+    return _finish_call(call_id, decline=False)
+
+
+def _finish_call(call_id, decline):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        if call['status'] in ('ringing', 'accepted'):
+            me = session['user_id']
+            if call['status'] == 'accepted':
+                status = 'ended'
+            elif decline and me == call['callee_id']:
+                status = 'declined'
+            else:
+                status = 'cancelled' if me == call['caller_id'] else 'declined'
+            conn.execute('UPDATE calls SET status = ?, ended_at = ? WHERE id = ?', (status, _now_iso(), call_id))
+            c = dict(call); c.update(status=status, ended_at=_now_iso())
+            _call_log_message(conn, c)
+            conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/calls/<int:call_id>/ice', methods=['GET', 'POST'])
+def api_call_ice(call_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    conn = _call_conn()
+    try:
+        call = _call_for_me(conn, call_id)
+        if not call:
+            return jsonify({'success': False, 'message': 'Call not found.'}), 404
+        me = session['user_id']
+        if request.method == 'POST':
+            cand = (request.get_json(silent=True) or {}).get('candidate')
+            if not isinstance(cand, str) or not cand or len(cand) > 5000:
+                return jsonify({'success': False, 'message': 'Bad candidate.'}), 400
+            if call['status'] in ('ringing', 'accepted'):
+                conn.execute('INSERT INTO call_ice (call_id, from_id, candidate) VALUES (?, ?, ?)', (call_id, me, cand))
+                conn.commit()
+            return jsonify({'success': True})
+        try:
+            after = int(request.args.get('after', 0))
+        except ValueError:
+            after = 0
+        rows = conn.execute('SELECT id, candidate FROM call_ice WHERE call_id = ? AND from_id != ? AND id > ? ORDER BY id',
+                            (call_id, me, after)).fetchall()
+        return jsonify({'success': True, 'candidates': [{'id': r['id'], 'candidate': r['candidate']} for r in rows]})
+    finally:
+        conn.close()
 
 
 def _td_day(ts):
@@ -16305,6 +17561,51 @@ def _gc_tidy(conn):
         conn.commit()
 
 
+def _gc_busy(conn, uid, except_call=None):
+    """True if this person is already on a 1-to-1 call or in another group call."""
+    if conn.execute("""SELECT 1 FROM calls WHERE status IN ('ringing', 'accepted') AND (caller_id = ? OR callee_id = ?) LIMIT 1""",
+                    (uid, uid)).fetchone():
+        return True
+    return conn.execute("""SELECT 1 FROM group_call_members m JOIN group_calls c ON c.id = m.call_id
+                           WHERE m.user_id = ? AND m.status = 'joined' AND c.status = 'active' AND c.id != ? LIMIT 1""",
+                        (uid, except_call or 0)).fetchone() is not None
+
+
+def _gc_member(conn, call_id, uid):
+    return conn.execute('SELECT * FROM group_call_members WHERE call_id = ? AND user_id = ?', (call_id, uid)).fetchone()
+
+
+def _gc_invite(conn, call_id, inviter, ids):
+    """Adds people to a call. Returns (invited_people, problems)."""
+    invited, problems = [], []
+    count = conn.execute("SELECT COUNT(*) FROM group_call_members WHERE call_id = ? AND status IN ('invited', 'joined')",
+                         (call_id,)).fetchone()[0]
+    now = _now_iso()
+    for uid in ids:
+        p = _person(conn, uid)
+        if not p or uid == inviter:
+            continue
+        if count >= GROUP_CALL_MAX:
+            problems.append(f'{p["name"]}: the call is full ({GROUP_CALL_MAX} people).')
+            continue
+        allowed, reason = can_message(conn, inviter, session.get('role'), uid, kind='call')
+        if not allowed:
+            problems.append(f'{p["name"]}: {reason or "you can’t call this person."}')
+            continue
+        row = _gc_member(conn, call_id, uid)
+        if row and row['status'] in ('invited', 'joined'):
+            continue
+        if row:
+            conn.execute("""UPDATE group_call_members SET status = 'invited', invited_by = ?, invited_at = ?, left_at = NULL
+                            WHERE call_id = ? AND user_id = ?""", (inviter, now, call_id, uid))
+        else:
+            conn.execute("""INSERT INTO group_call_members (call_id, user_id, status, invited_by, invited_at)
+                            VALUES (?, ?, 'invited', ?, ?)""", (call_id, uid, inviter, now))
+        invited.append(p)
+        count += 1
+    return invited, problems
+
+
 def _gc_state(conn, call_id, me):
     c = conn.execute('SELECT * FROM group_calls WHERE id = ?', (call_id,)).fetchone()
     members = []
@@ -16318,6 +17619,54 @@ def _gc_state(conn, call_id, me):
     return {'id': c['id'], 'kind': c['kind'], 'title': c['title'] or '', 'status': c['status'],
             'host': _person(conn, c['host_id']), 'created_at': to_iso_utc(c['created_at']), 'members': members,
             'max': GROUP_CALL_MAX}
+
+
+def _gc_ids(data):
+    raw = data.get('member_ids') if isinstance(data.get('member_ids'), list) else []
+    out = []
+    for v in raw[:20]:
+        try:
+            v = int(v)
+        except (TypeError, ValueError):
+            continue
+        if v not in out:
+            out.append(v)
+    return out
+
+
+@app.route('/api/group-calls/start', methods=['POST'])
+def api_group_call_start():
+    """{"member_ids": [..], "kind": "audio"|"video", "title": "optional"} -> you join, the others ring."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    data = request.get_json(silent=True) or {}
+    ids = [i for i in _gc_ids(data) if i != me]
+    kind = 'video' if data.get('kind') == 'video' else 'audio'
+    title = ' '.join(str(data.get('title') or '').split())[:60]
+    if len(ids) < 1:
+        return jsonify({'success': False, 'message': 'Choose at least one person to call.'}), 400
+    if len(ids) > GROUP_CALL_MAX - 1:
+        return jsonify({'success': False, 'message': f'A group call can have up to {GROUP_CALL_MAX} people, including you.'}), 400
+    conn = _gc_conn()
+    try:
+        if _gc_busy(conn, me):
+            return jsonify({'success': False, 'message': 'You are already on a call. End it first.'}), 409
+        now = _now_iso()
+        cur = conn.execute("INSERT INTO group_calls (host_id, kind, title, status, created_at) VALUES (?, ?, ?, 'active', ?)",
+                           (me, kind, title, now))
+        call_id = cur.lastrowid
+        conn.execute("""INSERT INTO group_call_members (call_id, user_id, status, invited_at, joined_at, last_seen)
+                        VALUES (?, ?, 'joined', ?, ?, ?)""", (call_id, me, now, now, now))
+        invited, problems = _gc_invite(conn, call_id, me, ids)
+        if not invited:
+            conn.rollback()
+            return jsonify({'success': False, 'message': problems[0] if problems else 'Nobody could be invited.',
+                            'problems': problems}), 403
+        conn.commit()
+        return jsonify({'success': True, 'call': _gc_state(conn, call_id, me), 'problems': problems})
+    finally:
+        conn.close()
 
 
 @app.route('/api/group-calls/incoming', methods=['GET'])
@@ -16337,6 +17686,160 @@ def api_group_call_incoming():
         inviter = conn.execute('SELECT invited_by FROM group_call_members WHERE call_id = ? AND user_id = ?', (r['id'], me)).fetchone()
         st['invited_by'] = _person(conn, inviter['invited_by']) if inviter and inviter['invited_by'] else st['host']
         return jsonify({'success': True, 'call': st})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/join', methods=['POST'])
+def api_group_call_join(call_id):
+    """Join a call you were invited to. Answers with who is already in it:
+    your browser then sends each of them an offer."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    conn = _gc_conn()
+    try:
+        c = conn.execute('SELECT * FROM group_calls WHERE id = ?', (call_id,)).fetchone()
+        m = _gc_member(conn, call_id, me)
+        if not c or not m:
+            return jsonify({'success': False, 'message': 'That call was not found.'}), 404
+        if c['status'] != 'active':
+            return jsonify({'success': False, 'message': 'That group call has already ended.'}), 410
+        if _gc_busy(conn, me, call_id):
+            return jsonify({'success': False, 'message': 'You are already on another call.'}), 409
+        joined = conn.execute("SELECT COUNT(*) FROM group_call_members WHERE call_id = ? AND status = 'joined' AND user_id != ?",
+                              (call_id, me)).fetchone()[0]
+        if joined >= GROUP_CALL_MAX:
+            return jsonify({'success': False, 'message': 'This call is full.'}), 409
+        now = _now_iso()
+        # a fresh start: old connection details addressed to or from me are dropped
+        conn.execute('DELETE FROM group_call_signals WHERE call_id = ? AND (to_id = ? OR from_id = ?)', (call_id, me, me))
+        conn.execute("""UPDATE group_call_members SET status = 'joined', joined_at = COALESCE(joined_at, ?), last_seen = ?,
+                        left_at = NULL, muted = 0, cam_off = 0 WHERE call_id = ? AND user_id = ?""", (now, now, call_id, me))
+        conn.commit()
+        last = conn.execute('SELECT COALESCE(MAX(id), 0) FROM group_call_signals').fetchone()[0]
+        st = _gc_state(conn, call_id, me)
+        st['peers'] = [p['id'] for p in st['members'] if p['status'] == 'joined' and not p['is_me']]
+        return jsonify({'success': True, 'call': st, 'signal_after': last})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/decline', methods=['POST'])
+def api_group_call_decline(call_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    conn = _gc_conn()
+    try:
+        conn.execute("UPDATE group_call_members SET status = 'declined' WHERE call_id = ? AND user_id = ? AND status = 'invited'",
+                     (call_id, session['user_id']))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/leave', methods=['POST'])
+def api_group_call_leave(call_id):
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    conn = _gc_conn()
+    try:
+        conn.execute("""UPDATE group_call_members SET status = 'left', left_at = ? WHERE call_id = ? AND user_id = ?
+                        AND status = 'joined'""", (_now_iso(), call_id, me))
+        conn.execute('DELETE FROM group_call_signals WHERE call_id = ? AND (to_id = ? OR from_id = ?)', (call_id, me, me))
+        if not conn.execute("SELECT 1 FROM group_call_members WHERE call_id = ? AND status = 'joined'", (call_id,)).fetchone():
+            conn.execute("UPDATE group_calls SET status = 'ended', ended_at = ? WHERE id = ? AND status = 'active'", (_now_iso(), call_id))
+            conn.execute('DELETE FROM group_call_signals WHERE call_id = ?', (call_id,))
+        conn.commit()
+        _gc_tidy(conn)
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/invite', methods=['POST'])
+def api_group_call_invite(call_id):
+    """Anyone in the call can add more people: {"member_ids": [..]}."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    conn = _gc_conn()
+    try:
+        c = conn.execute('SELECT * FROM group_calls WHERE id = ?', (call_id,)).fetchone()
+        m = _gc_member(conn, call_id, me)
+        if not c or not m or m['status'] != 'joined' or c['status'] != 'active':
+            return jsonify({'success': False, 'message': 'Join the call first.'}), 403
+        invited, problems = _gc_invite(conn, call_id, me, _gc_ids(request.get_json(silent=True) or {}))
+        conn.commit()
+        if not invited and problems:
+            return jsonify({'success': False, 'message': problems[0], 'problems': problems}), 403
+        return jsonify({'success': True, 'invited': invited, 'problems': problems, 'call': _gc_state(conn, call_id, me)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/state', methods=['GET', 'POST'])
+def api_group_call_state(call_id):
+    """Polled every ~1.5 s by everyone in the call. Keeps you counted as present,
+    and hands you the people in the call plus the connection details sent to you.
+    POST {"muted": bool, "cam_off": bool} also shares your mic/camera state."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    try:
+        after = max(0, int(request.args.get('after') or 0))
+    except ValueError:
+        after = 0
+    conn = _gc_conn()
+    try:
+        c = conn.execute('SELECT * FROM group_calls WHERE id = ?', (call_id,)).fetchone()
+        m = _gc_member(conn, call_id, me)
+        if not c or not m:
+            return jsonify({'success': False, 'message': 'That call was not found.'}), 404
+        if m['status'] == 'joined':
+            sets, vals = ['last_seen = ?'], [_now_iso()]
+            if request.method == 'POST':
+                d = request.get_json(silent=True) or {}
+                for k in ('muted', 'cam_off'):
+                    if isinstance(d.get(k), bool):
+                        sets.append(f'{k} = ?'); vals.append(int(d[k]))
+            conn.execute(f"UPDATE group_call_members SET {', '.join(sets)} WHERE call_id = ? AND user_id = ?", vals + [call_id, me])
+            conn.commit()
+        signals = [dict(id=r['id'], from_id=r['from_id'], type=r['type'], data=r['data']) for r in conn.execute(
+            'SELECT * FROM group_call_signals WHERE call_id = ? AND to_id = ? AND id > ? ORDER BY id LIMIT 200',
+            (call_id, me, after)).fetchall()]
+        st = _gc_state(conn, call_id, me)
+        st['my_status'] = m['status']
+        return jsonify({'success': True, 'call': st, 'signals': signals})
+    finally:
+        conn.close()
+
+
+@app.route('/api/group-calls/<int:call_id>/signal', methods=['POST'])
+def api_group_call_signal(call_id):
+    """{"to": user_id, "type": "offer"|"answer"|"ice", "data": "..."} to someone else in the call."""
+    if 'user_id' not in session:
+        return jsonify({'success': False, 'message': 'Please sign in again.'}), 401
+    me = session['user_id']
+    d = request.get_json(silent=True) or {}
+    kind, data = d.get('type'), d.get('data')
+    try:
+        to = int(d.get('to'))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Bad signal.'}), 400
+    if kind not in ('offer', 'answer', 'ice') or not isinstance(data, str) or not data or len(data) > 100000:
+        return jsonify({'success': False, 'message': 'Bad signal.'}), 400
+    conn = _gc_conn()
+    try:
+        a, b = _gc_member(conn, call_id, me), _gc_member(conn, call_id, to)
+        if not a or not b or a['status'] != 'joined' or b['status'] != 'joined':
+            return jsonify({'success': False, 'message': 'That person is not in the call.'}), 409
+        conn.execute('INSERT INTO group_call_signals (call_id, from_id, to_id, type, data) VALUES (?, ?, ?, ?, ?)',
+                     (call_id, me, to, kind, data))
+        conn.commit()
+        return jsonify({'success': True})
     finally:
         conn.close()
 
@@ -17859,6 +19362,112 @@ def teacher_analytics():
         conn.close()
 
 
+ADMIN_NAV = [
+    ('Overview',  [('/admin-dashboard', 'admin_dashboard', 'fa-gauge', 'Overview', 'Admin/admin_dashboard.html', None)]),
+    ('People',    [('/admin-users', 'admin_users_page', 'fa-users', 'Users', 'Admin/admin_users.html', None)]),
+    ('Money',     [('/admin-payments', 'admin_payments_page', 'fa-receipt', 'Payments', 'Admin/admin_payments.html', 'payments')]),
+    ('Content',   [('/admin_resources', 'admin_resources', 'fa-folder-open', 'Resources', 'Admin/admin_resources.html', None),
+                   ('/admin-live', 'admin_live_page', 'fa-tower-broadcast', 'Live classes', 'Admin/admin_live.html', 'live'),
+                   ('/admin-planner', 'admin_planner_page', 'fa-calendar-days', 'Learning planner', 'Admin/admin_planner.html', None),
+                   ('/admin-reviews', 'admin_reviews_page', 'fa-star', 'Reviews & community', 'Admin/admin_reviews.html', 'reviews')]),
+    ('Help desk', [('/admin_messages', 'admin_messages', 'fa-envelope', 'Messages', 'Admin/admin_messages.html', 'messages'),
+                   ('/admin_support', 'admin_support', 'fa-headset', 'Support', 'Admin/admin_support.html', 'support'),
+                   ('/admin-announcements', 'admin_announcements_page', 'fa-bullhorn', 'Announcements', 'Admin/admin_announcements.html', None)]),
+    ('Account',   [('/admin-activity', 'admin_activity_page', 'fa-clock-rotate-left', 'Activity log', 'Admin/admin_activity.html', None),
+                   ('/admin-settings', 'admin_settings_page', 'fa-gear', 'Settings', 'Admin/admin_settings.html', None)]),
+]
+
+
+def _admin_template_exists(name):
+    folder = app.template_folder or 'templates'
+    if not os.path.isabs(folder):
+        folder = os.path.join(app.root_path, folder)
+    return os.path.isfile(os.path.join(folder, name))
+
+
+@app.context_processor
+def inject_admin_nav():
+    if session.get('role') != 'admin':
+        return {}
+    groups = []
+    for title, items in ADMIN_NAV:
+        shown = [{'href': h, 'endpoint': ep, 'icon': ic, 'label': lb, 'badge': bd}
+                 for h, ep, ic, lb, tpl, bd in items if _admin_template_exists(tpl)]
+        if shown:
+            groups.append({'title': title, 'items': shown})
+    return {'admin_nav': groups}
+
+
+@app.route('/api/admin/badges')
+def admin_badges():
+    """Numbers for the admin sidebar and header: work waiting for an admin."""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'message': 'Admins only'}), 403
+    me = session['user_id']
+    conn = _links_db()
+
+    def one(sql, args=()):
+        try:
+            r = conn.execute(sql, args).fetchone()
+            return r[0] or 0 if r else 0
+        except sqlite3.Error:
+            return 0
+    try:
+        out = {
+            'support': one("SELECT COUNT(*) FROM complaints WHERE status != 'resolved'"),
+            'support_new': one('SELECT COUNT(*) FROM complaints WHERE COALESCE(is_read, 0) = 0'),
+            'support_urgent': one("SELECT COUNT(*) FROM complaints WHERE status != 'resolved' AND priority = 'urgent'"),
+            'plan_payments': one("SELECT COUNT(*) FROM plan_payments WHERE status = 'pending'"),
+            'teaching_payments': one("SELECT COUNT(*) FROM tutoring_payments WHERE status = 'pending'"),
+            'messages': one('SELECT COUNT(*) FROM messages WHERE receiver_id = ? AND COALESCE(is_read, 0) = 0 '
+                            'AND COALESCE(is_broadcast, 0) = 0', (me,)),
+            'notifications': one('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND COALESCE(is_read, 0) = 0', (me,)),
+        }
+        out['live'] = one("SELECT COUNT(*) FROM live_classes WHERE state = 'live'")
+        out['reviews'] = _mod_needs_count(conn)
+        out['payments'] = out['plan_payments'] + out['teaching_payments']
+        out['success'] = True
+        return jsonify(out)
+    finally:
+        conn.close()
+
+
+ADMIN_PAGE_ROUTES = {
+    '/admin-users': ('admin_users_page', 'Admin/admin_users.html'),
+    '/admin-payments': ('admin_payments_page', 'Admin/admin_payments.html'),
+    '/admin-live': ('admin_live_page', 'Admin/admin_live.html'),
+    '/admin-reviews': ('admin_reviews_page', 'Admin/admin_reviews.html'),
+    '/admin-announcements': ('admin_announcements_page', 'Admin/admin_announcements.html'),
+    '/admin-activity': ('admin_activity_page', 'Admin/admin_activity.html'),
+    '/admin-settings': ('admin_settings_page', 'Admin/admin_settings.html'),
+}
+
+
+def _make_admin_page(template):
+    def view():
+        if 'user_id' not in session:
+            return redirect(url_for('login'))
+        if session.get('role') != 'admin':
+            return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+        return render_template(template)
+    return view
+
+
+for _path, (_ep, _tpl) in ADMIN_PAGE_ROUTES.items():
+    app.add_url_rule(_path, _ep, _make_admin_page(_tpl))
+
+
+@app.route('/admin-planner')
+def admin_planner_page():
+    """The Learning planner. The course files are loaded so admins can pick questions from every course."""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    if session.get('role') != 'admin':
+        return redirect(url_for(home_endpoint_for_role(session.get('role'))))
+    scripts = [u for code in COURSES_READY for u in _course_scripts(code)]
+    return render_template('Admin/admin_planner.html', course_scripts=scripts)
+
+
 def _admin_tables(conn):
     conn.execute('''CREATE TABLE IF NOT EXISTS admin_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER, action TEXT NOT NULL,
@@ -17891,6 +19500,881 @@ def _admin_guard():
     if session.get('role') != 'admin':
         return jsonify({'success': False, 'message': 'Admins only'}), 403
     return None
+
+
+def _suspension(conn, uid):
+    """None, or {'reason', 'until'} if the account is suspended right now."""
+    try:
+        _admin_tables(conn)
+        r = conn.execute('SELECT suspended, suspended_reason, suspended_until FROM account_state WHERE user_id = ?', (uid,)).fetchone()
+    except sqlite3.Error:
+        return None
+    if not r or not r[0]:
+        return None
+    until = _parse_any(r[2])
+    if until and until <= _utc_now():
+        conn.execute('UPDATE account_state SET suspended = 0, suspended_reason = NULL, suspended_until = NULL WHERE user_id = ?', (uid,))
+        conn.commit()
+        return None
+    return {'reason': r[1] or '', 'until': _iso(until) if until else None}
+
+
+def _people_row(conn, r, susp, deact):
+    return {
+        'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'No name'), 'firstname': r['firstname'] or '',
+        'lastname': r['lastname'] or '', 'email': r['email'] or '', 'role': r['role'] or 'student',
+        'country': r['country'] or '', 'plan': (r['plan'] if 'plan' in r.keys() else None) or 'free',
+        'plan_expires_at': r['plan_expires_at'] if 'plan_expires_at' in r.keys() else None,
+        'avatar_url': get_avatar_url(r['id'], r['avatar_filename']) if r['avatar_filename'] else None,
+        'status': 'suspended' if r['id'] in susp else 'deactivated' if r['id'] in deact else 'active',
+        'google': r['password'] is None,
+    }
+
+
+def _people_aggregates(conn):
+    """Per-person numbers for the Users list, worked out in a few grouped queries."""
+    def grouped(sql, args=()):
+        try:
+            return {r[0]: r[1] for r in conn.execute(sql, args).fetchall()}
+        except sqlite3.Error:
+            return {}
+    agg = {
+        'seen': grouped(f"SELECT user_id, MAX({_dt('last_seen')}) FROM account_devices GROUP BY user_id"),
+        'ep_seen': grouped(f"SELECT user_id, MAX({_dt('created_at')}) FROM ep_events GROUP BY user_id"),
+        'reports_open': grouped("SELECT reported_id, COUNT(*) FROM message_reports WHERE COALESCE(status, 'open') = 'open' GROUP BY reported_id"),
+        'reports_all': grouped('SELECT reported_id, COUNT(*) FROM message_reports GROUP BY reported_id'),
+        'tips_reported': grouped('''SELECT o.user_id, COUNT(DISTINCT r.user_id) FROM opinion_reports r JOIN opinions o ON o.id = r.opinion_id
+                                    GROUP BY o.user_id'''),
+        'blocked_by': grouped('SELECT blocked_id, COUNT(*) FROM message_blocks GROUP BY blocked_id'),
+        'tickets_open': grouped("SELECT user_id, COUNT(*) FROM complaints WHERE COALESCE(status, 'pending') != 'resolved' GROUP BY user_id"),
+        'lessons_flagged': grouped('''SELECT t.teacher_id, COUNT(*) FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                      WHERE s.outcome IN ('review', 'not_taught') GROUP BY t.teacher_id'''),
+        'warned': grouped('''SELECT l.teacher_id, COUNT(*) FROM live_reviews r JOIN live_classes l ON l.id = r.class_id
+                             WHERE r.status = 'warned' GROUP BY l.teacher_id'''),
+        'mod_warned': grouped('SELECT user_id, COUNT(*) FROM mod_warnings GROUP BY user_id'),
+        'pays_for': grouped("SELECT parent_id, COUNT(DISTINCT student_id) FROM plan_payments WHERE status = 'confirmed' GROUP BY parent_id"),
+        'phone': grouped("SELECT user_id, phone FROM user_details WHERE COALESCE(phone, '') != ''"),
+    }
+    try:
+        agg['device'] = {r[0]: r[1] for r in conn.execute(
+            f'''SELECT d.user_id, d.label FROM account_devices d JOIN (SELECT user_id, MAX({_dt('last_seen')}) m FROM account_devices GROUP BY user_id) x
+                ON x.user_id = d.user_id AND {_dt('d.last_seen')} = x.m''').fetchall()}
+    except sqlite3.Error:
+        agg['device'] = {}
+    return agg
+
+
+def _people_flags(p, agg):
+    uid, f = p['id'], []
+    if agg['reports_open'].get(uid):
+        f.append(['reports', f"{agg['reports_open'][uid]} open report{'s' if agg['reports_open'][uid] != 1 else ''}", 'bad'])
+    elif agg['reports_all'].get(uid):
+        f.append(['reports_old', f"{agg['reports_all'][uid]} past report{'s' if agg['reports_all'][uid] != 1 else ''}", 'grey'])
+    if agg['tips_reported'].get(uid):
+        f.append(['tips', 'Tips reported', 'warn'])
+    if agg['blocked_by'].get(uid):
+        f.append(['blocked', f"Blocked by {agg['blocked_by'][uid]}", 'warn'])
+    if p['role'] == 'teacher' and agg['lessons_flagged'].get(uid):
+        f.append(['lessons', f"{agg['lessons_flagged'][uid]} lesson{'s' if agg['lessons_flagged'][uid] != 1 else ''} flagged", 'bad'])
+    if p['role'] == 'teacher' and agg['warned'].get(uid):
+        f.append(['warned', 'Warned', 'warn'])
+    if agg.get('mod_warned', {}).get(uid):
+        n = agg['mod_warned'][uid]
+        f.append(['mod_warned', f"{n} community warning{'s' if n != 1 else ''}", 'bad' if n >= 3 else 'warn'])
+    if agg['tickets_open'].get(uid):
+        f.append(['tickets', f"{agg['tickets_open'][uid]} open ticket{'s' if agg['tickets_open'][uid] != 1 else ''}", 'grey'])
+    return f
+
+
+def _people_list(conn, args):
+    """Everyone with the filters from the query string. Returns (people, counts)."""
+    _admin_tables(conn)
+    try:
+        _ensure_plan_columns(conn)
+    except Exception:
+        pass
+    susp_rows = {r[0]: r[1] for r in conn.execute('SELECT user_id, suspended_until FROM account_state WHERE suspended = 1').fetchall()}
+    deact = deactivated_user_ids(conn)
+    agg = _people_aggregates(conn)
+    now = _utc_now()
+    people = []
+    for r in conn.execute('SELECT * FROM users').fetchall():
+        p = _people_row(conn, r, set(susp_rows), deact)
+        uid = p['id']
+        seen = max([x for x in (agg['seen'].get(uid), agg['ep_seen'].get(uid)) if x] or [''])
+        p['last_active'] = _an_iso(seen) if seen else None
+        p['device'] = agg['device'].get(uid) or ''
+        p['joined'] = _an_iso(r['joined_at']) if 'joined_at' in r.keys() and r['joined_at'] else None
+        p['phone'] = agg['phone'].get(uid) or ''
+        exp = _parse_any(p.get('plan_expires_at'))
+        p['plan_active'] = p['plan'] in ('basic', 'pro') and (not exp or exp > now)
+        p['plan_days_left'] = max(0, (exp - now).days) if exp and p['plan_active'] else None
+        p['pays_for'] = agg['pays_for'].get(uid, 0)
+        p['suspended_until'] = _an_iso(susp_rows.get(uid)) if susp_rows.get(uid) else None
+        p['flags'] = _people_flags(p, agg)
+        p['reported'] = bool(agg['reports_open'].get(uid) or agg['tips_reported'].get(uid))
+        last = _parse_any(p['last_active'])
+        p['inactive'] = not last or (now - last).days >= 30
+        p['active7'] = bool(last and (now - last).days < 7)
+        people.append(p)
+    counts = {'all': len(people)}
+    for p in people:
+        counts[p['role']] = counts.get(p['role'], 0) + 1
+        counts[p['status']] = counts.get(p['status'], 0) + 1
+        if p['role'] == 'student' and p['plan_active']:
+            counts['paid'] = counts.get('paid', 0) + 1
+        for k in ('reported', 'inactive', 'active7'):
+            if p[k]:
+                counts[k] = counts.get(k, 0) + 1
+        j = _parse_any(p['joined'])
+        if j and (now - j).days < 7:
+            counts['new7'] = counts.get('new7', 0) + 1
+        if p['role'] == 'teacher' and any(f[0] in ('lessons', 'warned') for f in p['flags']):
+            counts['teachers_flagged'] = counts.get('teachers_flagged', 0) + 1
+        su = _parse_any(p['suspended_until'])
+        if p['status'] == 'suspended' and su and (su - now).days < 7:
+            counts['suspended_ending'] = counts.get('suspended_ending', 0) + 1
+    try:
+        counts['parents_linked'] = conn.execute("SELECT COUNT(DISTINCT parent_id) FROM parent_links WHERE status = 'active'").fetchone()[0]
+        counts['reports_open'] = conn.execute("SELECT COUNT(*) FROM message_reports WHERE COALESCE(status, 'open') = 'open'").fetchone()[0]
+    except sqlite3.Error:
+        pass
+    # filters
+    q = ' '.join((args.get('q') or '').lower().split())[:80]
+    if q:
+        qd = re.sub(r'\D', '', q)
+        people = [p for p in people if q in (p['name'] + ' ' + p['email'] + ' #' + str(p['id'])).lower() or q == str(p['id'])
+                  or (len(qd) >= 4 and qd in re.sub(r'\D', '', p['phone']))]
+    role = args.get('role') or ''
+    if role in ('student', 'teacher', 'parent', 'admin'):
+        people = [p for p in people if p['role'] == role]
+    status = args.get('status') or ''
+    if status in ('active', 'suspended', 'deactivated'):
+        people = [p for p in people if p['status'] == status]
+    elif status in ('reported', 'inactive'):
+        people = [p for p in people if p[status]]
+    country = (args.get('country') or '').upper()
+    if country:
+        people = [p for p in people if (p['country'] or '').upper() == ('' if country == 'NONE' else country)]
+    plan = args.get('plan') or ''
+    if plan == 'paid':
+        people = [p for p in people if p['plan_active']]
+    elif plan in ('free', 'basic', 'pro'):
+        people = [p for p in people if (p['plan'] if p['plan_active'] or p['plan'] == 'free' else 'free') == plan and p['role'] == 'student']
+    joined = args.get('joined') or ''
+    if joined.isdigit():
+        cut = now - timedelta(days=int(joined))
+        people = [p for p in people if _parse_any(p['joined']) and _parse_any(p['joined']) >= cut]
+    sort = args.get('sort') or 'newest'
+    key = {'newest': lambda p: -p['id'], 'oldest': lambda p: p['id'], 'name': lambda p: p['name'].lower(),
+           'role': lambda p: (p['role'], p['name'].lower()),
+           'active': lambda p: -(_parse_any(p['last_active']).timestamp() if p['last_active'] else 0),
+           'reports': lambda p: (-sum(1 for f in p['flags'] if f[2] == 'bad'), -len(p['flags']), -p['id'])}.get(sort, lambda p: -p['id'])
+    people.sort(key=key)
+    return people, counts
+
+
+@app.route('/api/admin/people')
+def admin_people():
+    g = _admin_guard()
+    if g:
+        return g
+    page = int(request.args.get('page')) if str(request.args.get('page') or '').isdigit() else 1
+    page = max(1, page)
+    per = 25
+    conn = _links_db()
+    try:
+        people, counts = _people_list(conn, request.args)
+        countries = sorted({(p['country'] or '').upper() for p in people if p['country']})
+        total = len(people)
+        return jsonify({'success': True, 'people': people[(page - 1) * per: page * per], 'total': total,
+                        'page': page, 'pages': max(1, (total + per - 1) // per), 'counts': counts, 'me': session['user_id'],
+                        'countries': [{'code': c, 'name': PROFILE_COUNTRIES.get(c, c)} for c in countries]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/people/export')
+def admin_people_export():
+    """The filtered list as a CSV file (same filters as the page)."""
+    g = _admin_guard()
+    if g:
+        return g
+    import csv, io
+    conn = _links_db()
+    try:
+        people, _ = _people_list(conn, request.args)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(['ID', 'Name', 'Email', 'Phone', 'Type', 'Country', 'Plan', 'Plan ends', 'Status', 'Joined', 'Last active', 'Flags'])
+        safe = lambda v: ("'" + v) if isinstance(v, str) and v[:1] in ('=', '+', '-', '@') else v
+        for p in people:
+            w.writerow([p['id'], safe(p['name']), safe(p['email']), safe(p['phone']), ROLE_LABELS.get(p['role'], p['role']), p['country'],
+                        p['plan'] if p['role'] == 'student' else '', p.get('plan_expires_at') or '', p['status'],
+                        p['joined'] or '', p['last_active'] or '', '; '.join(f[1] for f in p['flags'])])
+        admin_log(conn, 'Exported users', 'user', None, f'{len(people)} people')
+        conn.commit()
+        return Response('﻿' + buf.getvalue(), mimetype='text/csv',
+                        headers={'Content-Disposition': f'attachment; filename="eschool-users-{_utc_now().strftime("%Y-%m-%d")}.csv"',
+                                 'Cache-Control': 'no-store'})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/reports/message/<int:rid>', methods=['POST'])
+def admin_message_report_decide(rid):
+    """{"status": "closed" | "actioned" | "open", "note": "..."}: an admin reviewed a reported chat."""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    st = d.get('status')
+    if st not in ('closed', 'actioned', 'open'):
+        return jsonify({'success': False, 'message': 'Choose closed, action taken or open.'}), 400
+    conn = _links_db()
+    try:
+        r = conn.execute('SELECT reported_id, reporter_id FROM message_reports WHERE id = ?', (rid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'Report not found.'}), 404
+        conn.execute('UPDATE message_reports SET status = ? WHERE id = ?', (st, rid))
+        note = str(d.get('note') or '').strip()[:300]
+        admin_log(conn, {'closed': 'Closed a report', 'actioned': 'Acted on a report', 'open': 'Reopened a report'}[st], 'user', r[0],
+                  f'report #{rid}' + (f': {note}' if note else ''))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/people/<int:uid>/file')
+def admin_person_file(uid):
+    """Everything Eschool knows about one person, for the admin person file."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        r = conn.execute('SELECT * FROM users WHERE id = ?', (uid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+        role = r['role'] or 'student'
+        now = _utc_now()
+        names = {}
+
+        def who(i):
+            if i is None:
+                return 'Someone'
+            if i not in names:
+                u = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (i,)).fetchone()
+                names[i] = _full_name(u[0], u[1], 'Deleted account') if u else 'Deleted account'
+            return names[i]
+
+        def rows(sql, args=(uid,)):
+            try:
+                return [dict(x) for x in conn.execute(sql, args).fetchall()]
+            except sqlite3.Error:
+                return []
+
+        def one(sql, args=(uid,)):
+            try:
+                x = conn.execute(sql, args).fetchone()
+                return (x[0] if x and x[0] is not None else 0)
+            except sqlite3.Error:
+                return 0
+        out = {'success': True, 'me': session['user_id']}
+        timeline = []
+
+        def tl(at, cat, text, level=''):
+            if at:
+                timeline.append({'at': _an_iso(at), 'cat': cat, 'text': text, 'level': level})
+
+        # ---- who they are ----
+        det = (rows('''SELECT phone, city, school, grade_level, bio, gender, guardian_name, guardian_phone, guardian_relation,
+                              dream_career, career_changed_at, timezone FROM user_details WHERE user_id = ?''') or [{}])[0]
+        agg = _people_aggregates(conn)
+        susp = _suspension(conn, uid)
+        p = _people_row(conn, r, {uid} if susp else set(), deactivated_user_ids(conn))
+        seen = max([x for x in (agg['seen'].get(uid), agg['ep_seen'].get(uid)) if x] or [''])
+        p.update({'details': det, 'suspension': susp, 'joined': _an_iso(r['joined_at']) if 'joined_at' in r.keys() and r['joined_at'] else None,
+                  'last_active': _an_iso(seen) if seen else None, 'device': agg['device'].get(uid) or '',
+                  'flags': _people_flags(p, agg), 'country_name': PROFILE_COUNTRIES.get((r['country'] or '').upper(), r['country'] or '')})
+        exp = _parse_any(p.get('plan_expires_at'))
+        p['plan_active'] = p['plan'] in ('basic', 'pro') and (not exp or exp > now)
+        out['person'] = p
+
+        # ---- reports and safety ----
+        about = []
+        for x in rows('SELECT id, reporter_id, reason, messages, status, created_at FROM message_reports WHERE reported_id = ? ORDER BY created_at DESC, id DESC'):
+            try:
+                msgs = json.loads(x['messages'] or '[]')
+            except ValueError:
+                msgs = []
+            about.append({'id': x['id'], 'by': who(x['reporter_id']), 'by_id': x['reporter_id'], 'reason': x['reason'] or '',
+                          'status': x['status'] or 'open', 'at': _an_iso(x['created_at']),
+                          'messages': [{'from': 'them' if m.get('from') == uid else who(m.get('from')), 'text': str(m.get('text') or '')[:500],
+                                        'at': m.get('at')} for m in msgs[-20:] if isinstance(m, dict)]})
+            tl(x['created_at'], 'reports', f"Reported by {who(x['reporter_id'])}" + (f": “{x['reason']}”" if x['reason'] else ''), 'bad')
+        made = [{'id': x['id'], 'about': who(x['reported_id']), 'about_id': x['reported_id'], 'reason': x['reason'] or '',
+                 'status': x['status'] or 'open', 'at': _an_iso(x['created_at'])}
+                for x in rows('SELECT id, reported_id, reason, status, created_at FROM message_reports WHERE reporter_id = ? ORDER BY id DESC')]
+        for x in made:
+            tl(x['at'], 'reports', f"Reported {x['about']}" + (f": “{x['reason']}”" if x['reason'] else ''))
+        tips = []
+        for x in rows('''SELECT o.id, o.text, o.created_at, COUNT(DISTINCT r.user_id) AS n, GROUP_CONCAT(DISTINCT r.reason) AS reasons, MAX(r.created_at) AS last
+                         FROM opinions o JOIN opinion_reports r ON r.opinion_id = o.id WHERE o.user_id = ? GROUP BY o.id ORDER BY last DESC'''):
+            tips.append({'id': x['id'], 'text': (x['text'] or '')[:300], 'reports': x['n'], 'reasons': (x['reasons'] or '')[:300],
+                         'hidden': x['n'] >= OPINION_HIDE_AT, 'at': _an_iso(x['last'])})
+            tl(x['last'], 'reports', f"Their tip was reported by {x['n']} {'person' if x['n'] == 1 else 'people'}" + (' and is hidden' if x['n'] >= OPINION_HIDE_AT else ''), 'warn')
+        blocked_by = [{'id': x['blocker_id'], 'name': who(x['blocker_id']), 'at': _an_iso(x['created_at'])}
+                      for x in rows('SELECT blocker_id, created_at FROM message_blocks WHERE blocked_id = ? ORDER BY created_at DESC')]
+        for x in blocked_by:
+            tl(x['at'], 'reports', f"Blocked by {x['name']}", 'warn')
+        blocked = [{'id': x['blocked_id'], 'name': who(x['blocked_id']), 'at': _an_iso(x['created_at'])}
+                   for x in rows('SELECT blocked_id, created_at FROM message_blocks WHERE blocker_id = ? ORDER BY created_at DESC')]
+        removed = [{'class': x['title'] or 'A live class', 'teacher': who(x['teacher_id']), 'at': _an_iso(x['created_at'])}
+                   for x in rows('''SELECT r.created_at, l.title, l.teacher_id FROM live_removed r LEFT JOIN live_classes l ON l.id = r.class_id
+                                    WHERE r.user_id = ? ORDER BY r.created_at DESC''')]
+        for x in removed:
+            tl(x['at'], 'reports', f"Removed from the live class “{x['class']}” by {x['teacher']}", 'warn')
+        log = rows('''SELECT l.action, l.detail, l.created_at, a.firstname AS af, a.lastname AS al FROM admin_log l LEFT JOIN users a ON a.id = l.admin_id
+                      WHERE l.target_type = 'user' AND l.target_id = ? ORDER BY l.id DESC LIMIT 200''')
+        for x in log:
+            x['by'] = _full_name(x.pop('af'), x.pop('al'), 'An admin')
+            x['created_at'] = _an_iso(x['created_at'])
+            if x['action'] == 'Viewed person file':
+                continue
+            tl(x['created_at'], 'admin', f"{x['by']}: {x['action']}" + (f" ({x['detail']})" if x['detail'] else ''),
+               'bad' if x['action'] in ('Suspended account', 'Deleted account') else '')
+        suspensions = [x for x in log if x['action'] in ('Suspended account', 'Lifted suspension')]
+        warnings = []
+        if role == 'teacher':
+            warnings = [{'class': x['title'], 'note': x['note'] or '', 'at': _an_iso(x['decided_at']), 'status': x['status']}
+                        for x in rows('''SELECT l.title, r.note, r.decided_at, r.status FROM live_reviews r JOIN live_classes l ON l.id = r.class_id
+                                         WHERE l.teacher_id = ? AND r.status IN ('warned') ORDER BY r.decided_at DESC''')]
+            for x in warnings:
+                tl(x['at'], 'admin', f"Warned about the live class “{x['class']}”" + (f": {x['note']}" if x['note'] else ''), 'bad')
+        out['safety'] = {'about': about, 'made': made, 'tips': tips, 'blocked_by': blocked_by, 'blocked': blocked,
+                         'removed': removed, 'suspensions': suspensions, 'warnings': warnings,
+                         'muted_by': one('SELECT COUNT(*) FROM message_mutes WHERE muted_id = ?')}
+
+        # ---- sign-ins and devices ----
+        devices = [{'label': x['label'] or 'Device', 'kind': x['kind'], 'google': x['method'] == 'google', 'first': _an_iso(x['created_at']),
+                    'last': _an_iso(x['last_seen']), 'ended': bool(x['ended'])}
+                   for x in rows('SELECT label, kind, method, created_at, last_seen, ended FROM account_devices WHERE user_id = ? ORDER BY last_seen DESC LIMIT 30')]
+        EV = {'signin': 'Signed in', 'signin_new': 'Signed in on a new device', 'failed': 'Failed sign-in', 'password': 'Changed their password',
+              'email': 'Changed their email', 'backup_email': 'Set a backup email', 'backup_on': 'Turned on backup email', 'backup_off': 'Removed backup email',
+              'device_out': 'Signed a device out', 'others_out': 'Signed out other devices', 'deactivated': 'Deactivated their account', 'signup': 'Created the account'}
+        events = []
+        for x in rows('SELECT kind, detail, n, created_at FROM account_events WHERE user_id = ? ORDER BY id DESC LIMIT 200'):
+            text = EV.get(x['kind'], (x['kind'] or '').replace('_', ' ').capitalize()) + (f" ({x['detail']})" if x['detail'] else '') + (f" ×{x['n']}" if (x['n'] or 0) > 1 else '')
+            events.append({'at': _an_iso(x['created_at']), 'kind': x['kind'], 'text': text})
+            if x['kind'] != 'signin':
+                tl(x['created_at'], 'account', text, 'warn' if x['kind'] in ('failed', 'signin_new', 'deactivated') else '')
+        sec = (rows('SELECT pw_set_at, backup_email, backup_verified FROM account_security WHERE user_id = ?') or [{}])[0]
+        out['account'] = {'devices': devices, 'events': events,
+                          'failed_30': one(f"SELECT COALESCE(SUM(COALESCE(n, 1)), 0) FROM account_events WHERE user_id = ? AND kind = 'failed' AND {_dt('created_at')} >= datetime('now', '-30 days')"),
+                          'signins_30': one(f"SELECT COUNT(*) FROM account_events WHERE user_id = ? AND kind IN ('signin', 'signin_new') AND {_dt('created_at')} >= datetime('now', '-30 days')"),
+                          'password_set': _an_iso(sec.get('pw_set_at')) if sec.get('pw_set_at') else None,
+                          'backup_email': bool(sec.get('backup_email')), 'backup_verified': bool(sec.get('backup_verified')),
+                          'google': r['password'] is None}
+
+        # ---- learning / teaching ----
+        learn = {}
+        if role == 'student':
+            ep = conn.execute(f"SELECT COALESCE(SUM(ep), 0), COALESCE(SUM(CASE WHEN {_dt('created_at')} >= datetime('now', '-7 days') THEN ep ELSE 0 END), 0) FROM ep_events WHERE user_id = ?", (uid,)).fetchone()
+            prog = (rows('SELECT avg_progress, modules_completed, courses_completed, quizzes_passed, active_days, courses FROM student_progress_summary WHERE student_id = ?') or [{}])[0]
+            try:
+                courses = [{'name': c.get('name') or c.get('id'), 'progress': int(float(c.get('progress') or 0))} for c in json.loads(prog.get('courses') or '[]')]
+            except (ValueError, TypeError, AttributeError):
+                courses = []
+            att = rows('''SELECT a.class_id, l.title, MIN(a.joined_at) AS joined, SUM((julianday(COALESCE(a.left_at, a.last_seen)) - julianday(a.joined_at)) * 1440) AS mins
+                          FROM live_attendance a LEFT JOIN live_classes l ON l.id = a.class_id WHERE a.user_id = ? GROUP BY a.class_id ORDER BY joined DESC LIMIT 50''')
+            for x in att:
+                tl(x['joined'], 'learning', f"Attended the live class “{x['title'] or 'Live class'}” for {round(x['mins'] or 0)} min")
+            learn = {'ep': ep[0], 'ep_week': ep[1], 'streak': one('SELECT MAX(COALESCE(run, 0)) FROM ep_streaks WHERE user_id = ?'),
+                     'best_streak': one('SELECT MAX(COALESCE(best, 0)) FROM ep_streaks WHERE user_id = ?'),
+                     'avg_progress': prog.get('avg_progress') or 0, 'modules': prog.get('modules_completed') or 0,
+                     'courses_done': prog.get('courses_completed') or 0, 'quizzes': prog.get('quizzes_passed') or 0,
+                     'active_days': prog.get('active_days') or 0, 'courses': courses,
+                     'badges': one('SELECT COUNT(*) FROM achievements_unlocked WHERE user_id = ?'),
+                     'career': det.get('dream_career') or '', 'career_since': _an_iso(det.get('career_changed_at')) if det.get('career_changed_at') else None,
+                     'strategies': one('SELECT COUNT(DISTINCT sid) FROM strategy_days WHERE user_id = ?'),
+                     'focus_minutes': one('SELECT COALESCE(SUM(minutes), 0) FROM focus_blocks WHERE user_id = ?'),
+                     'live_attended': len(att), 'live_minutes': round(sum(x['mins'] or 0 for x in att)),
+                     'live': [{'title': x['title'] or 'Live class', 'at': _an_iso(x['joined']), 'minutes': round(x['mins'] or 0)} for x in att[:10]],
+                     'resources_viewed': one('SELECT COUNT(*) FROM resource_views WHERE user_id = ?'),
+                     'friends': one("SELECT COUNT(*) FROM friend_requests WHERE (from_id = ? OR to_id = ?) AND status = 'accepted'", (uid, uid))}
+            KIND = {'module': 'Finished a module', 'quiz': 'Passed a quiz', 'review': 'Did a review', 'focus': 'Did a focus session',
+                    'surprise': 'Did the Surprise task', 'career_mission': 'Finished a career mission', 'career_story': 'Read a career story',
+                    'activity': 'Did an activity', 'starter': 'Getting-started step'}
+            for x in rows('SELECT kind, ref, ep, created_at FROM ep_events WHERE user_id = ? ORDER BY id DESC LIMIT 80'):
+                tl(x['created_at'], 'learning', f"{KIND.get(x['kind'], (x['kind'] or '').replace('_', ' ').capitalize())}" + (f" · {x['ref']}" if x['ref'] else '') + f" (+{x['ep']} EP)")
+            for x in rows('SELECT key, unlocked_at FROM achievements_unlocked WHERE user_id = ? ORDER BY unlocked_at DESC LIMIT 30'):
+                tl(x['unlocked_at'], 'learning', f"Unlocked the badge “{str(x['key']).replace('_', ' ')}”")
+        elif role == 'teacher':
+            lc = rows('''SELECT id, title, state, start_time, went_live_at, ended_at, duration_min, peak_viewers FROM live_classes WHERE teacher_id = ?
+                         ORDER BY COALESCE(went_live_at, start_time) DESC LIMIT 60''')
+            for x in lc:
+                if x['went_live_at']:
+                    tl(x['went_live_at'], 'learning', f"Taught the live class “{x['title']}”" + (f" for {_span_minutes(x['went_live_at'], x['ended_at'])} min" if x['ended_at'] else ''))
+            lessons = rows('''SELECT s.outcome, s.status, s.starts_at FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id WHERE t.teacher_id = ?''')
+            learn = {'live_classes': len([x for x in lc if x['went_live_at']]),
+                     'live_minutes': sum(_span_minutes(x['went_live_at'], x['ended_at']) for x in lc if x['went_live_at'] and x['ended_at']),
+                     'live_rating': round(one('SELECT AVG(stars) FROM live_ratings WHERE teacher_id = ?') or 0, 1) or None,
+                     'rating': _rating_summary(conn, [uid])[uid]['avg'],
+                     'ratings': _rating_summary(conn, [uid])[uid]['count'],
+                     'reviews': one('SELECT COUNT(*) FROM teacher_ratings WHERE teacher_id = ?'),
+                     'lessons': len(lessons), 'lessons_taught': sum(1 for x in lessons if x['outcome'] == 'taught'),
+                     'lessons_flagged': sum(1 for x in lessons if x['outcome'] in ('review', 'not_taught')),
+                     'learners': one("SELECT COUNT(DISTINCT student_id) FROM tutoring WHERE teacher_id = ? AND status IN ('active', 'accepted', 'ended')"),
+                     'followers': one('SELECT COUNT(*) FROM follows WHERE following_id = ?'),
+                     'classes': [{'id': x['id'], 'title': x['title'], 'state': x['state'], 'at': _an_iso(x['went_live_at'] or x['start_time']),
+                                  'minutes': _span_minutes(x['went_live_at'], x['ended_at']) if x['went_live_at'] and x['ended_at'] else None,
+                                  'planned': x['duration_min']} for x in lc[:10]]}
+        elif role == 'parent':
+            learn = {'children': []}
+        if role == 'admin':
+            learn['admin_actions'] = one('SELECT COUNT(*) FROM admin_log WHERE admin_id = ?')
+            learn['resources'] = one('SELECT COUNT(*) FROM resources WHERE user_id = ?')
+        out['learning'] = learn
+
+        # ---- money ----
+        pays = rows('''SELECT id, parent_id, student_id, plan, days, amount, method, reference, status, created_at, decided_at FROM plan_payments
+                       WHERE parent_id = ? OR student_id = ? ORDER BY id DESC LIMIT 50''', (uid, uid))
+        for x in pays:
+            x['payer'], x['for'] = who(x['parent_id']), who(x['student_id'])
+            x['created_at'] = _an_iso(x['created_at'])
+            tl(x['created_at'], 'money', f"{x['plan'].title()} plan for {x['for']}, {x['days']} days: {_money(x['amount'])} ({x['status']})" + (f" · paid by {x['payer']}" if x['parent_id'] != uid else ''),
+               'bad' if x['status'] == 'rejected' else '')
+        tpays = rows('''SELECT p.id, p.amount, p.sessions, p.status, p.created_at, t.teacher_id, t.student_id, t.parent_id, t.subject FROM tutoring_payments p
+                        JOIN tutoring t ON t.id = p.tutoring_id WHERE t.parent_id = ? OR t.teacher_id = ? OR t.student_id = ? ORDER BY p.id DESC LIMIT 50''', (uid, uid, uid))
+        for x in tpays:
+            x['teacher'], x['learner'], x['payer'] = who(x['teacher_id']), who(x['student_id']), who(x['parent_id'])
+            x['created_at'] = _an_iso(x['created_at'])
+            tl(x['created_at'], 'money', f"Tutoring: {x['sessions']} {x['subject']} lessons, {_money(x['amount'])} ({x['status']}) · {x['payer']} → {x['teacher']}")
+        conf = lambda lst, f: sum(x['amount'] or 0 for x in lst if x['status'] == 'confirmed' and f(x))
+        out['money'] = {'plan_payments': pays, 'tutoring_payments': tpays, 'currency': SITE_CURRENCY,
+                        'plans_paid': conf(pays, lambda x: x['parent_id'] == uid), 'plans_for_them': conf(pays, lambda x: x['student_id'] == uid),
+                        'tutoring_paid': conf(tpays, lambda x: x['parent_id'] == uid), 'tutoring_earned': conf(tpays, lambda x: x['teacher_id'] == uid),
+                        'tutoring_for_them': conf(tpays, lambda x: x['student_id'] == uid),
+                        'pending': sum(1 for x in pays + tpays if x['status'] == 'pending'),
+                        'plan': p['plan'], 'plan_expires_at': p.get('plan_expires_at'), 'plan_active': p['plan_active']}
+
+        # ---- support ----
+        tickets = rows('SELECT id, subject, description, category, priority, status, response, response_date, created_at FROM complaints WHERE user_id = ? ORDER BY id DESC')
+        for x in tickets:
+            x['created_at'] = _an_iso(x['created_at'])
+            x['description'] = (x['description'] or '')[:600]
+            x['response'] = (x['response'] or '')[:400]
+            tl(x['created_at'], 'support', f"Opened ticket #{x['id']} “{x['subject']}” ({x['status']})")
+        out['support'] = tickets
+
+        # ---- family ----
+        links = rows('''SELECT pl.id, pl.parent_id, pl.student_id, pl.status, pl.relationship, pl.permissions, pl.linked_at, pl.requested_at
+                        FROM parent_links pl WHERE pl.parent_id = ? OR pl.student_id = ? ORDER BY pl.id DESC''', (uid, uid))
+        fam = []
+        for x in links:
+            other = x['student_id'] if x['parent_id'] == uid else x['parent_id']
+            o = conn.execute("SELECT COALESCE(role, 'student'), plan, plan_expires_at FROM users WHERE id = ?", (other,)).fetchone()
+            try:
+                perms = json.loads(x['permissions'] or '{}')
+            except (ValueError, TypeError):
+                perms = {}
+            fam.append({'id': other, 'name': who(other), 'role': o[0] if o else '', 'status': x['status'], 'relationship': x['relationship'] or '',
+                        'since': _an_iso(x['linked_at'] or x['requested_at']), 'plan': (o[1] if o else '') or 'free',
+                        'sees': sorted(k for k, v in (perms.items() if isinstance(perms, dict) else []) if v)})
+            tl(x['linked_at'] or x['requested_at'], 'family', f"Linked with {who(other)} ({x['status']})")
+        if role == 'parent':
+            out['learning']['children'] = [f for f in fam if f['status'] == 'active']
+        access = [{'at': _an_iso(x['created_at']), 'text': x['text'], 'by': x['by_role'], 'parent': who(x['parent_id']), 'learner': who(x['student_id'])}
+                  for x in rows('SELECT parent_id, student_id, text, by_role, created_at FROM access_log WHERE parent_id = ? OR student_id = ? ORDER BY id DESC LIMIT 40', (uid, uid))]
+        controls = [{'at': _an_iso(x['created_at']), 'text': x['text'], 'parent': who(x['parent_id']), 'learner': who(x['student_id'])}
+                    for x in rows('SELECT parent_id, student_id, text, created_at FROM controls_log WHERE parent_id = ? OR student_id = ? ORDER BY id DESC LIMIT 40', (uid, uid))]
+        for x in controls:
+            tl(x['at'], 'family', f"Parental controls: {x['text']}")
+        out['family'] = {'links': fam, 'access': access, 'controls': controls}
+
+        # ---- admin history ----
+        out['admin_history'] = log
+        if role == 'admin':
+            out['their_admin_actions'] = [dict(x, created_at=_an_iso(x['created_at'])) for x in rows(
+                'SELECT action, target_type, target_id, detail, created_at FROM admin_log WHERE admin_id = ? ORDER BY id DESC LIMIT 60')]
+
+        # ---- created account / what needs attention ----
+        if p['joined']:
+            tl(p['joined'], 'account', 'Joined Eschool')
+        timeline.sort(key=lambda x: _parse_any(x['at']) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+        out['timeline'] = timeline[:300]
+        att = []
+        open_about = [x for x in about if x['status'] == 'open']
+        if open_about:
+            reasons = ', '.join(sorted({x['reason'] for x in open_about if x['reason']}))[:120]
+            att.append(f"{len(open_about)} open report{'s' if len(open_about) != 1 else ''} about them" + (f" ({reasons})" if reasons else ''))
+        recent = [x for x in about if _parse_any(x['at']) and (now - _parse_any(x['at'])).days < 30]
+        if len(recent) >= 2:
+            att.append(f"reported {len(recent)} times in the last 30 days")
+        hid = len([t for t in tips if t['hidden']])
+        if hid:
+            att.append(f"{hid} tip{'s' if hid != 1 else ''} hidden after reports")
+        if blocked_by:
+            att.append(f"blocked by {len(blocked_by)} {'person' if len(blocked_by) == 1 else 'people'}")
+        n_susp = sum(1 for x in suspensions if x['action'] == 'Suspended account')
+        if n_susp:
+            att.append(f"suspended {n_susp} time{'s' if n_susp != 1 else ''} before")
+        if warnings:
+            att.append(f"warned about {len(warnings)} live class{'es' if len(warnings) != 1 else ''}")
+        if role == 'teacher' and learn.get('lessons_flagged'):
+            att.append(f"{learn['lessons_flagged']} paid lesson{'s' if learn['lessons_flagged'] != 1 else ''} flagged as not proved or not taught")
+        if out['account']['failed_30'] >= 5:
+            att.append(f"{out['account']['failed_30']} failed sign-ins in 30 days")
+        out['attention'] = att
+        admin_log(conn, 'Viewed person file', 'user', uid, p['name'])
+        conn.commit()
+        return jsonify(out)
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/people/<int:uid>')
+def admin_person(uid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        r = conn.execute('SELECT * FROM users WHERE id = ?', (uid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+        susp = {uid} if _suspension(conn, uid) else set()
+        p = _people_row(conn, r, susp, deactivated_user_ids(conn))
+
+        def one(sql, args=(uid,)):
+            try:
+                x = conn.execute(sql, args).fetchone()
+                return x[0] or 0 if x else 0
+            except sqlite3.Error:
+                return 0
+
+        def rows(sql, args=(uid,)):
+            try:
+                return [dict(x) for x in conn.execute(sql, args).fetchall()]
+            except sqlite3.Error:
+                return []
+        det = rows('SELECT phone, city, school, grade_level, bio FROM user_details WHERE user_id = ?')
+        p['details'] = det[0] if det else {}
+        p['suspension'] = _suspension(conn, uid)
+        p['stats'] = {
+            'resources': one('SELECT COUNT(*) FROM resources WHERE user_id = ?'),
+            'followers': one('SELECT COUNT(*) FROM follows WHERE following_id = ?'),
+            'following': one('SELECT COUNT(*) FROM follows WHERE follower_id = ?'),
+            'messages_sent': one('SELECT COUNT(*) FROM messages WHERE sender_id = ? AND COALESCE(is_broadcast, 0) = 0'),
+            'tickets': one('SELECT COUNT(*) FROM complaints WHERE user_id = ?'),
+            'live_classes': one('SELECT COUNT(*) FROM live_classes WHERE teacher_id = ?'),
+            'reviews_received': one('SELECT COUNT(*) FROM teacher_ratings WHERE teacher_id = ?'),
+            'rating': _rating_summary(conn, [uid])[uid]['avg'] or None,
+            'paid_plans': one("SELECT COALESCE(SUM(amount), 0) FROM plan_payments WHERE parent_id = ? AND status = 'confirmed'"),
+            'paid_teaching': one("SELECT COALESCE(SUM(amount), 0) FROM tutoring_payments WHERE parent_id = ? AND status = 'confirmed'"),
+            'earned_teaching': one("SELECT COALESCE(SUM(p.amount), 0) FROM tutoring_payments p JOIN tutoring t ON t.id = p.tutoring_id "
+                                   "WHERE t.teacher_id = ? AND p.status = 'confirmed'"),
+        }
+        p['links'] = rows('''SELECT u.id, u.firstname, u.lastname, u.role, pl.status, pl.relationship FROM parent_links pl
+                             JOIN users u ON u.id = CASE WHEN pl.parent_id = ? THEN pl.student_id ELSE pl.parent_id END
+                             WHERE pl.parent_id = ? OR pl.student_id = ?''', (uid, uid, uid))
+        for l in p['links']:
+            l['name'] = _full_name(l.pop('firstname'), l.pop('lastname'), 'Someone')
+        p['tickets'] = rows('SELECT id, subject, status, priority, created_at FROM complaints WHERE user_id = ? ORDER BY id DESC LIMIT 4')
+        p['log'] = rows('''SELECT l.action, l.detail, l.created_at, a.firstname AS af FROM admin_log l LEFT JOIN users a ON a.id = l.admin_id
+                           WHERE l.target_type = 'user' AND l.target_id = ? ORDER BY l.id DESC LIMIT 6''')
+        return jsonify({'success': True, 'person': p, 'me': session['user_id']})
+    finally:
+        conn.close()
+
+
+VALID_ROLES = ('student', 'teacher', 'parent', 'admin')
+
+
+@app.route('/api/admin/people/<int:uid>/action', methods=['POST'])
+def admin_person_action(uid):
+    """{"action": "role"|"suspend"|"unsuspend"|"reset_password"|"sign_out", ...}"""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    act = d.get('action')
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        u = conn.execute('SELECT id, firstname, lastname, email, role FROM users WHERE id = ?', (uid,)).fetchone()
+        if not u:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+        name = _full_name(u['firstname'], u['lastname'], u['email'] or f'#{uid}')
+        out = {'success': True}
+        if act in ('role', 'suspend', 'reset_password', 'sign_out') and uid == me and act != 'sign_out':
+            return jsonify({'success': False, 'message': 'You can\'t do that to your own account here. Use Settings.'}), 400
+        if act == 'role':
+            role = d.get('role')
+            if role not in VALID_ROLES:
+                return jsonify({'success': False, 'message': 'Choose learner, teacher, parent or admin.'}), 400
+            old = u['role'] or 'student'
+            if old == role:
+                return jsonify({'success': False, 'message': 'That is already their role.'}), 400
+            if old == 'admin' and conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin'").fetchone()[0] <= 1:
+                return jsonify({'success': False, 'message': 'Eschool needs at least one admin.'}), 400
+            conn.execute('UPDATE users SET role = ? WHERE id = ?', (role, uid))
+            acc = _account_row(conn, uid)
+            _account_upsert(conn, uid, session_epoch=acc['epoch'] + 1)      # signs them in again with the new role
+            create_notification(conn, uid, 'Your account type changed',
+                                f"An Eschool admin changed your account to {ROLE_LABELS.get(role, role)}. Sign in again to see your new pages.",
+                                icon='fa-user-gear', color='blue')
+            admin_log(conn, 'Changed role', 'user', uid, f'{name}: {ROLE_LABELS.get(old, old)} to {ROLE_LABELS.get(role, role)}')
+        elif act == 'suspend':
+            reason = str(d.get('reason') or '').strip()[:300]
+            if len(reason) < 5:
+                return jsonify({'success': False, 'message': 'Write a short reason. The person sees it when they try to sign in.'}), 400
+            try:
+                days = int(d.get('days') or 0)
+            except (TypeError, ValueError):
+                days = 0
+            until = _iso(_utc_now() + timedelta(days=days)) if 0 < days <= 3650 else None
+            if (u['role'] or '') == 'admin':
+                return jsonify({'success': False, 'message': 'Change this admin to another role before suspending them.'}), 400
+            acc = _account_row(conn, uid)
+            _account_upsert(conn, uid, suspended=1, suspended_reason=reason, suspended_until=until, suspended_by=me,
+                            session_epoch=acc['epoch'] + 1)
+            admin_log(conn, 'Suspended account', 'user', uid, f"{name} {'for ' + str(days) + ' days' if until else 'until lifted'}: {reason}")
+        elif act == 'unsuspend':
+            _account_upsert(conn, uid, suspended=0, suspended_reason=None, suspended_until=None)
+            create_notification(conn, uid, 'Your account is active again', 'Your Eschool account is no longer suspended. Welcome back.',
+                                icon='fa-circle-check', color='green')
+            admin_log(conn, 'Lifted suspension', 'user', uid, name)
+        elif act == 'reset_password':
+            if u['role'] == 'admin':
+                return jsonify({'success': False, 'message': 'Admins change their own password in Settings.'}), 400
+            import secrets
+            temp = 'es-' + secrets.token_urlsafe(6).replace('-', 'x').replace('_', 'y')
+            conn.execute('UPDATE users SET password = ? WHERE id = ?', (hash_password(temp), uid))
+            acc = _account_row(conn, uid)
+            _account_upsert(conn, uid, session_epoch=acc['epoch'] + 1)
+            create_notification(conn, uid, 'Your password was reset',
+                                'An Eschool admin reset your password at your request. Change it in Settings after you sign in.',
+                                icon='fa-key', color='orange')
+            admin_log(conn, 'Reset password', 'user', uid, name)
+            out['temp_password'] = temp
+        elif act == 'sign_out':
+            acc = _account_row(conn, uid)
+            _account_upsert(conn, uid, session_epoch=acc['epoch'] + 1)
+            admin_log(conn, 'Signed out of all devices', 'user', uid, name)
+        else:
+            return jsonify({'success': False, 'message': 'Unknown action.'}), 400
+        conn.commit()
+        return jsonify(out)
+    finally:
+        conn.close()
+
+
+ROLE_LABELS = {'student': 'Learner', 'teacher': 'Teacher', 'parent': 'Parent', 'admin': 'Admin'}
+
+
+@app.route('/api/admin/people/<int:uid>', methods=['DELETE'])
+def admin_person_delete(uid):
+    """Deletes an account and everything it owns. JSON: {"confirm": "<their email>"}"""
+    g = _admin_guard()
+    if g:
+        return g
+    if uid == session['user_id']:
+        return jsonify({'success': False, 'message': 'You can\'t delete your own account.'}), 400
+    d = request.get_json(silent=True) or {}
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        u = conn.execute('SELECT firstname, lastname, email, role FROM users WHERE id = ?', (uid,)).fetchone()
+        if not u:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+        if (d.get('confirm') or '').strip().lower() != (u['email'] or '').lower():
+            return jsonify({'success': False, 'message': 'Type their email address exactly to confirm.'}), 400
+        if u['role'] == 'admin':
+            return jsonify({'success': False, 'message': 'Change this admin to another role first.'}), 400
+        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()]
+        for t in tables:
+            if t in ('users', 'admin_log'):
+                continue
+            cols = {c[1] for c in conn.execute(f'PRAGMA table_info("{t}")').fetchall()}
+            for c in _OWNER_COLUMNS:
+                if c in cols:
+                    conn.execute(f'DELETE FROM "{t}" WHERE "{c}" = ?', (uid,))
+        conn.execute('DELETE FROM users WHERE id = ?', (uid,))
+        admin_log(conn, 'Deleted account', 'user', uid, f"{_full_name(u['firstname'], u['lastname'], '')} <{u['email']}> ({ROLE_LABELS.get(u['role'] or 'student')})")
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/people/<int:uid>/plan', methods=['POST'])
+def admin_person_plan(uid):
+    """Wraps the plan endpoint so the change is logged. {"plan": "free"|"basic"|"pro", "days": 30}"""
+    g = _admin_guard()
+    if g:
+        return g
+    resp = admin_set_user_plan(uid)
+    status = resp[1] if isinstance(resp, tuple) else 200
+    if status == 200:
+        d = request.get_json(silent=True) or {}
+        conn = _links_db()
+        try:
+            admin_log(conn, 'Changed plan', 'user', uid, f"{d.get('plan')} " + (f"for {d.get('days')} days" if d.get('plan') != 'free' else ''))
+            conn.commit()
+        finally:
+            conn.close()
+    return resp
+
+
+@app.route('/api/admin/money')
+def admin_money():
+    g = _admin_guard()
+    if g:
+        return g
+    status = request.args.get('status', 'pending')
+    kind = request.args.get('kind', '')
+    q = (request.args.get('q') or '').strip().lower()
+    conn = _links_db()
+    try:
+        _payments_table(conn)
+        _tutor_tables(conn)
+        names = {r['id']: (_full_name(r['firstname'], r['lastname'], 'Someone'), r['email'] or '') for r in conn.execute('SELECT id, firstname, lastname, email FROM users')}
+        def nm(i):
+            return names.get(i, ('Deleted account', ''))
+        items = []
+        if kind in ('', 'plan'):
+            _plan_pay_columns(conn)
+            for r in conn.execute("SELECT * FROM plan_payments WHERE status NOT IN ('started', 'failed') ORDER BY id DESC LIMIT 500").fetchall():
+                items.append({'kind': 'plan', 'id': r['id'], 'payer': nm(r['parent_id'])[0], 'payer_email': nm(r['parent_id'])[1], 'payer_id': r['parent_id'],
+                              'for': nm(r['student_id'])[0], 'for_id': r['student_id'],
+                              'what': f"Eschool {PLAN_NAMES.get(r['plan'], r['plan'])} · {r['days']} days", 'amount': r['amount'] or 0,
+                              'reference': (r['receipt'] or r['reference']) if r['method'] == 'stripe' else r['reference'], 'phone': r['phone'] or '',
+                              'method': 'Card' if r['method'] == 'stripe' else 'M-Pesa code',
+                              'status': r['status'], 'note': r['note'] or '',
+                              'created_at': _an_iso(r['created_at']), 'decided_at': _an_iso(r['decided_at']),
+                              'decided_by': nm(r['decided_by'])[0] if r['decided_by'] else None})
+        if kind in ('', 'teaching'):
+            for r in conn.execute('''SELECT p.*, t.subject, t.teacher_id, t.student_id FROM tutoring_payments p
+                                     LEFT JOIN tutoring t ON t.id = p.tutoring_id WHERE p.status NOT IN ('started', 'failed') ORDER BY p.id DESC LIMIT 500''').fetchall():
+                items.append({'kind': 'teaching', 'id': r['id'], 'payer': nm(r['parent_id'])[0], 'payer_email': nm(r['parent_id'])[1], 'payer_id': r['parent_id'],
+                              'for': nm(r['student_id'])[0], 'for_id': r['student_id'],
+                              'what': f"{r['sessions']} session{'s' if r['sessions'] != 1 else ''} of {r['subject'] or 'lessons'} with {nm(r['teacher_id'])[0]}",
+                              'teacher_id': r['teacher_id'], 'amount': r['amount'] or 0, 'reference': r['receipt'] or r['reference'], 'phone': r['phone'] or '',
+                              'method': {'stripe': 'Card', 'mpesa_stk': 'M-Pesa prompt'}.get(r['method'], 'M-Pesa code'),
+                              'status': r['status'], 'note': r['note'] or '', 'created_at': _an_iso(r['created_at']),
+                              'decided_at': _an_iso(r['decided_at']), 'decided_by': nm(r['decided_by'])[0] if r['decided_by'] else None})
+        summary = {'pending': 0, 'pending_amount': 0, 'confirmed_month': 0, 'confirmed_total': 0, 'rejected': 0, 'plan_total': 0, 'teaching_total': 0}
+        month = (_utc_now() + timedelta(hours=3)).strftime('%Y-%m')
+        monthly = {}
+        for it in items:
+            if it['status'] == 'pending':
+                summary['pending'] += 1; summary['pending_amount'] += it['amount']
+            elif it['status'] == 'confirmed':
+                summary['confirmed_total'] += it['amount']
+                summary[it['kind'] + '_total'] += it['amount']
+                m = (it['decided_at'] or it['created_at'] or '')[:7]
+                if m == month:
+                    summary['confirmed_month'] += it['amount']
+                if m:
+                    monthly.setdefault(m, {'plan': 0, 'teaching': 0})[it['kind']] += it['amount']
+            elif it['status'] == 'rejected':
+                summary['rejected'] += 1
+        # duplicate M-Pesa codes across both kinds are a warning sign
+        seen = {}
+        for it in items:
+            seen.setdefault((it['reference'] or '').upper(), []).append(it)
+        for ref, group in seen.items():
+            if ref and len(group) > 1:
+                for it in group:
+                    it['duplicate'] = True
+        shown = [it for it in items if (status in ('', 'all') or it['status'] == status)
+                 and (not q or q in ' '.join(str(it[k]) for k in ('payer', 'payer_email', 'for', 'what', 'reference', 'phone')).lower())]
+        shown.sort(key=lambda it: it['created_at'] or '', reverse=True)
+        months = sorted(monthly)[-6:]
+        return jsonify({'success': True, 'items': shown[:300], 'summary': summary,
+                        'monthly': [{'month': m, **monthly[m]} for m in months]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/live')
+def admin_live_list():
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _live_db()
+    try:
+        rows = conn.execute('''SELECT l.*, u.firstname, u.lastname,
+                                (SELECT COUNT(*) FROM live_viewers v WHERE v.class_id = l.id) AS joined,
+                                (SELECT COUNT(*) FROM live_chat c WHERE c.class_id = l.id AND c.deleted = 0) AS chat
+                               FROM live_classes l LEFT JOIN users u ON u.id = l.teacher_id ORDER BY l.start_time DESC LIMIT 300''').fetchall()
+        now = _utc_now()
+        out = []
+        for r in rows:
+            st = r['state'] or 'scheduled'
+            seen_alive = _parse_any(r['teacher_seen']) if 'teacher_seen' in r.keys() else None
+            stale = st == 'live' and (not seen_alive or (now - seen_alive).total_seconds() > 180)
+            out.append({'id': r['id'], 'title': r['title'], 'subject': r['subject'], 'grade': r['grade'],
+                        'teacher': _full_name(r['firstname'], r['lastname'], 'Deleted teacher'), 'teacher_id': r['teacher_id'],
+                        'start': _an_iso(r['start_time']), 'minutes': r['duration_min'], 'state': st, 'stale': stale,
+                        'went_live_at': _an_iso(r['went_live_at']), 'ended_at': _an_iso(r['ended_at']),
+                        'joined': r['joined'], 'peak': r['peak_viewers'] or 0, 'chat': r['chat']})
+        counts = {s: sum(1 for x in out if x['state'] == s) for s in ('live', 'scheduled', 'ended')}
+        return jsonify({'success': True, 'classes': out, 'counts': counts})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/live/<int:cid>', methods=['POST', 'DELETE'])
+def admin_live_action(cid):
+    """POST {"action": "end", "reason": "..."} ends a class now. DELETE {"reason": "..."} removes it."""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    reason = str(d.get('reason') or '').strip()[:300]
+    conn = _live_db()
+    try:
+        lc = conn.execute('SELECT * FROM live_classes WHERE id = ?', (cid,)).fetchone()
+        if not lc:
+            return jsonify({'success': False, 'message': 'This class no longer exists.'}), 404
+        if len(reason) < 5:
+            return jsonify({'success': False, 'message': 'Write a short reason. The teacher will see it.'}), 400
+        if request.method == 'DELETE':
+            for t in ('live_viewers', 'live_signals', 'live_chat', 'live_attendance', 'live_events', 'live_reviews'):
+                conn.execute(f'DELETE FROM {t} WHERE class_id = ?', (cid,))
+            for (name,) in conn.execute("SELECT file_name FROM session_recordings WHERE kind = 'live' AND ref_id = ?", (cid,)).fetchall():
+                try:
+                    if name and '/' not in name and os.path.isfile(_rec_path(name)):
+                        os.remove(_rec_path(name))
+                except OSError:
+                    pass
+            conn.execute("DELETE FROM session_recordings WHERE kind = 'live' AND ref_id = ?", (cid,))
+            conn.execute('DELETE FROM live_classes WHERE id = ?', (cid,))
+            create_notification(conn, lc['teacher_id'], 'Live class removed',
+                                f"An Eschool admin removed your live class \"{lc['title']}\". Reason: {reason}", icon='fa-video-slash', color='red')
+            admin_log(conn, 'Removed live class', 'live', cid, f"\"{lc['title']}\": {reason}")
+        else:
+            if (lc['state'] or '') == 'ended':
+                return jsonify({'success': False, 'message': 'This class has already ended.'}), 400
+            conn.execute("UPDATE live_classes SET state = 'ended', ended_at = COALESCE(ended_at, ?) WHERE id = ?", (_iso(_utc_now()), cid))
+            conn.execute('DELETE FROM live_signals WHERE class_id = ?', (cid,))
+            _live_event(conn, cid, session['user_id'], 'admin_ended', reason)
+            _att_close(conn, cid)
+            conn.execute("UPDATE session_recordings SET status = 'done' WHERE kind = 'live' AND ref_id = ? AND status = 'recording'", (cid,))
+            create_notification(conn, lc['teacher_id'], 'Live class ended by Eschool',
+                                f"An Eschool admin ended \"{lc['title']}\". Reason: {reason}", icon='fa-circle-stop', color='red')
+            admin_log(conn, 'Ended live class', 'live', cid, f"\"{lc['title']}\": {reason}")
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
 
 
 @app.route('/api/recording/consent', methods=['GET', 'POST'])
@@ -17967,6 +20451,1158 @@ def api_live_recording_chunk(cid):
         conn.close()
 
 
+def _live_flags(c, now):
+    """Problems Eschool spots by itself for one class (list of [key, label, level])."""
+    flags = []
+    start, went, ended = _parse_any(c['start_time']), _parse_any(c['went_live_at']), _parse_any(c['ended_at'])
+    planned = int(c['duration_min'] or 60)
+    st = c['state'] or 'scheduled'
+    if st == 'scheduled' and start and now > start + timedelta(minutes=30):
+        flags.append(['no_show', 'Teacher never went live', 'bad'])
+    if went and start and (went - start).total_seconds() > 10 * 60:
+        flags.append(['late', f'Started {round((went - start).total_seconds() / 60)} min late', 'bad'])
+    if st == 'ended' and went and ended:
+        mins = (ended - went).total_seconds() / 60
+        if mins < planned * 0.7:
+            flags.append(['short', f'Short: {round(mins)} of {planned} min', 'bad'])
+    if c['admin_ended']:
+        flags.append(['admin', 'Ended by an admin', 'warn'])
+    if c['rating_n'] and (c['rating_avg'] or 5) <= 2.5:
+        flags.append(['rating', f"Low rating ★{round(c['rating_avg'], 1)}", 'warn'])
+    if st == 'live' and (not _parse_any(c['teacher_seen']) or (now - _parse_any(c['teacher_seen'])).total_seconds() > 180):
+        flags.append(['gone', 'Teacher not checking in', 'bad'])
+    if st == 'ended' and went and RECORD_LIVE_CLASSES and not c['rec_n'] and went >= _parse_any(c['rec_since'] or '2100-01-01'):
+        flags.append(['norec', 'No recording', 'warn'])
+    return flags
+
+
+def _lesson_flags(x):
+    o = x['outcome']
+    f = []
+    if o == 'review':
+        f.append(['review', 'Being checked: ' + (x.get('evidence') or 'no proof'), 'bad'])
+    elif o == 'not_taught':
+        f.append(['not_taught', 'Not taught (lesson given back)', 'bad'])
+    elif o == 'learner_absent':
+        f.append(['absent', "Learner didn't join", 'warn'])
+    if x.get('parent_report'):
+        f.append(['report', 'Parent reported a problem', 'bad'])
+    if x.get('parent_rating') and x['parent_rating'] <= 2:
+        f.append(['rating', f"Parent rated ★{x['parent_rating']}", 'warn'])
+    return f
+
+
+@app.route('/api/admin/live/overview')
+def admin_live_overview():
+    g = _admin_guard()
+    if g:
+        return g
+    days = _res_period(request.args.get('days'))
+    now = _utc_now()
+    since = now - timedelta(days=days)
+    conn = _live_db()
+    try:
+        _rec_cleanup(conn)
+        conn.commit()
+        first_rec = conn.execute('SELECT MIN(started_at) FROM session_recordings').fetchone()[0]
+        rows = conn.execute('''
+            SELECT l.*, u.firstname, u.lastname,
+              (SELECT COUNT(DISTINCT a.user_id) FROM live_attendance a WHERE a.class_id = l.id AND a.user_id != l.teacher_id) AS att_n,
+              (SELECT COUNT(*) FROM live_viewers v WHERE v.class_id = l.id) AS viewers_n,
+              (SELECT COUNT(*) FROM live_chat c WHERE c.class_id = l.id AND c.deleted = 0) AS chat_n,
+              (SELECT COUNT(*) FROM live_invites i WHERE i.class_id = l.id) AS invited_n,
+              (SELECT COUNT(*) FROM live_ratings r WHERE r.class_id = l.id) AS rating_n,
+              (SELECT AVG(stars) FROM live_ratings r WHERE r.class_id = l.id) AS rating_avg,
+              (SELECT COUNT(*) FROM session_recordings s WHERE s.kind = 'live' AND s.ref_id = l.id) AS rec_n,
+              (SELECT COALESCE(SUM(bytes), 0) FROM session_recordings s WHERE s.kind = 'live' AND s.ref_id = l.id) AS rec_bytes,
+              (SELECT MAX(id) FROM session_recordings s WHERE s.kind = 'live' AND s.ref_id = l.id AND s.status != 'recording') AS rec_id,
+              (SELECT COUNT(*) FROM live_events e WHERE e.class_id = l.id AND e.kind = 'admin_ended') AS admin_ended,
+              rv.status AS review_status, rv.note AS review_note
+            FROM live_classes l LEFT JOIN users u ON u.id = l.teacher_id LEFT JOIN live_reviews rv ON rv.class_id = l.id
+            ORDER BY COALESCE(l.went_live_at, l.start_time) DESC LIMIT 600''').fetchall()
+        classes = []
+        for r in rows:
+            c = dict(r)
+            c['rec_since'] = first_rec
+            st = c['state'] or 'scheduled'
+            start = _parse_any(c['start_time'])
+            when = _parse_any(c['went_live_at']) or start
+            if st == 'ended' and when and when < since:
+                continue
+            went, ended = _parse_any(c['went_live_at']), _parse_any(c['ended_at'])
+            flags = _live_flags(c, now)
+            classes.append({
+                'id': c['id'], 'kind': 'class', 'title': c['title'], 'subject': c['subject'], 'grade': c['grade'],
+                'teacher': _full_name(c['firstname'], c['lastname'], 'Deleted teacher'), 'teacher_id': c['teacher_id'],
+                'start': _an_iso(c['start_time']), 'minutes': int(c['duration_min'] or 60), 'state': st,
+                'went_live_at': _an_iso(c['went_live_at']), 'ended_at': _an_iso(c['ended_at']),
+                'actual': round((ended - went).total_seconds() / 60) if went and ended else (round((now - went).total_seconds() / 60) if went and st == 'live' else None),
+                'joined': max(c['att_n'] or 0, c['viewers_n'] or 0), 'invited': c['invited_n'] or 0, 'peak': c['peak_viewers'] or 0,
+                'chat': c['chat_n'] or 0, 'audience': c['audience'] or 'everyone',
+                'rating': round(c['rating_avg'], 1) if c['rating_avg'] else None, 'rating_n': c['rating_n'] or 0,
+                'recording': {'id': c['rec_id'], 'bytes': c['rec_bytes']} if c['rec_n'] else None,
+                'flags': flags, 'review': c['review_status'] or '', 'review_note': c['review_note'] or ''})
+        # paid lessons in the period (and the ones coming up)
+        lconn = _links_db()
+        try:
+            _tutor_tables(lconn)
+            lrows = _lesson_rows(lconn, 's.starts_at >= ?', (_iso(since),))
+            lessons = []
+            parents = {}
+            for r in lrows:
+                x = _lesson_json(r, 'admin')
+                try:
+                    x['parent_rating'] = r['parent_rating']
+                except (IndexError, KeyError):
+                    x['parent_rating'] = None
+                pid = r['parent_id']
+                if pid not in parents:
+                    p = lconn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (pid,)).fetchone()
+                    parents[pid] = _full_name(p[0], p[1], 'Parent') if p else 'Parent'
+                x['parent'], x['parent_id'], x['kind'] = parents[pid], pid, 'lesson'
+                x['flags'] = _lesson_flags(x)
+                lessons.append(x)
+        finally:
+            lconn.close()
+        ended = [c for c in classes if c['state'] == 'ended' and c['went_live_at']]
+        live_now = [c for c in classes if c['state'] == 'live']
+        taught = sum(c['actual'] or 0 for c in ended)
+        planned = sum(c['minutes'] for c in ended)
+        inv = [c for c in ended if c['invited']]
+        total_rec = conn.execute("SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM session_recordings WHERE kind = 'live'").fetchone()
+        need_c = [c for c in classes if c['flags'] and c['review'] not in ('ok', 'resolved', 'warned')]
+        need_l = [x for x in lessons if x['outcome'] == 'review' or (x.get('parent_report') and not x.get('decision_note'))]
+        viewers_now = sum(len(_live_active_viewers(conn, c['id'])) for c in live_now)
+        upcoming = [c for c in classes if c['state'] == 'scheduled' and _parse_any(c['start']) and _parse_any(c['start']) >= now]
+        return jsonify({'success': True, 'days': days, 'keep_days': RECORDING_KEEP_DAYS, 'recording_on': RECORD_LIVE_CLASSES,
+                        'kpis': {'live_now': len(live_now), 'viewers_now': viewers_now, 'held': len(ended),
+                                 'upcoming': len(upcoming), 'upcoming_today': len([c for c in upcoming if (_parse_any(c['start']) - now).total_seconds() < 86400]),
+                                 'minutes_taught': taught, 'minutes_planned': planned,
+                                 'avg_learners': round(sum(c['joined'] for c in ended) / len(ended), 1) if ended else 0,
+                                 'attendance': round(sum(min(c['joined'], c['invited']) for c in inv) * 100 / max(1, sum(c['invited'] for c in inv))) if inv else None,
+                                 'recorded': len([c for c in ended if c['recording']]), 'rec_files': total_rec[0], 'rec_bytes': total_rec[1],
+                                 'review': len(need_c) + len(need_l),
+                                 'lessons': len(lessons), 'lessons_taught': len([x for x in lessons if x['outcome'] == 'taught'])},
+                        'classes': classes, 'lessons': lessons,
+                        'review_ids': {'class': [c['id'] for c in need_c], 'lesson': [x['id'] for x in need_l]}})
+    finally:
+        conn.close()
+
+
+def _span_minutes(a, b):
+    a, b = _parse_any(a), _parse_any(b)
+    return max(0, round((b - a).total_seconds() / 60)) if a and b else 0
+
+
+@app.route('/api/admin/live/<int:cid>/report')
+def admin_live_report(cid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _live_db()
+    try:
+        lc = _live_class(conn, cid)
+        if not lc:
+            return jsonify({'success': False, 'message': 'This class no longer exists.'}), 404
+        now = _utc_now()
+        names = {}
+
+        def who(uid):
+            if uid not in names:
+                u = conn.execute("SELECT firstname, lastname, COALESCE(role, 'student') FROM users WHERE id = ?", (uid,)).fetchone()
+                names[uid] = (_full_name(u[0], u[1], 'Deleted account'), u[2]) if u else ('Deleted account', 'student')
+            return names[uid]
+        # attendance: every time each person was in the class
+        people = {}
+        for a in conn.execute('SELECT user_id, role, joined_at, last_seen, left_at, device FROM live_attendance WHERE class_id = ? ORDER BY id', (cid,)):
+            uid = a['user_id']
+            end = a['left_at'] or (a['last_seen'] if (lc['state'] or '') == 'ended' or (now - (_parse_any(a['last_seen']) or now)).total_seconds() > ATTEND_GAP_SECS else _iso(now))
+            p = people.setdefault(uid, {'id': uid, 'name': who(uid)[0], 'role': 'teacher' if uid == lc['teacher_id'] else (a['role'] or who(uid)[1]),
+                                        'segments': [], 'minutes': 0, 'device': a['device'] or ''})
+            p['segments'].append({'from': _an_iso(a['joined_at']), 'to': _an_iso(end), 'open': not a['left_at'] and end == _iso(now)})
+            p['minutes'] += _span_minutes(a['joined_at'], end)
+            p['device'] = a['device'] or p['device']
+        # older classes (before the attendance log): first join only
+        for v in conn.execute('SELECT user_id, joined_at, last_seen FROM live_viewers WHERE class_id = ?', (cid,)):
+            if v['user_id'] not in people:
+                people[v['user_id']] = {'id': v['user_id'], 'name': who(v['user_id'])[0], 'role': who(v['user_id'])[1], 'device': '',
+                                        'segments': [{'from': _an_iso(v['joined_at']), 'to': None, 'open': False}], 'minutes': None, 'old': True}
+        invited = [r[0] for r in conn.execute('SELECT user_id FROM live_invites WHERE class_id = ?', (cid,))]
+        absent = [{'id': u, 'name': who(u)[0]} for u in invited if u not in people]
+        removed = [{'id': r[0], 'name': who(r[0])[0], 'at': _an_iso(r[1])} for r in conn.execute('SELECT user_id, created_at FROM live_removed WHERE class_id = ?', (cid,))]
+        LABEL = {'went_live': 'went live', 'back_live': 'went live again', 'ended': 'ended the class', 'admin_ended': 'An admin ended the class',
+                 'joined': 'joined', 'left': 'left', 'hand_up': 'raised their hand', 'cam_on': 'turned the camera on', 'cam_off': 'turned the camera off',
+                 'mic_on': 'turned the mic on', 'mic_off': 'turned the mic off', 'screen_on': 'started sharing the screen',
+                 'screen_off': 'stopped sharing the screen', 'chat_locked_on': 'locked the chat', 'chat_locked_off': 'unlocked the chat',
+                 'removed': 'removed', 'let_back': 'let back in', 'rec_start': 'Recording started',
+                 'teacher_back': 'came back to the class'}
+        events = []
+        for e in conn.execute('SELECT user_id, kind, detail, created_at FROM live_events WHERE class_id = ? ORDER BY id LIMIT 2000', (cid,)):
+            text = LABEL.get(e['kind'], e['kind'].replace('_', ' '))
+            detail = e['detail'] or ''
+            if e['kind'] in ('removed', 'let_back') and detail.isdigit():
+                text, detail = f"{text} {who(int(detail))[0]}", ''
+            actor = '' if e['kind'] in ('admin_ended', 'rec_start') else (who(e['user_id'])[0] if e['user_id'] else '')
+            events.append({'at': _an_iso(e['created_at']), 'who': actor, 'text': text, 'detail': detail, 'kind': e['kind']})
+        chat = [{'at': _an_iso(c['created_at']), 'who': who(c['user_id'])[0], 'teacher': c['user_id'] == lc['teacher_id'],
+                 'text': c['text'], 'deleted': bool(c['deleted'])}
+                for c in conn.execute('SELECT user_id, text, created_at, deleted FROM live_chat WHERE class_id = ? ORDER BY id', (cid,))]
+        ratings = [{'who': who(r['user_id'])[0], 'stars': r['stars'], 'comment': r['comment'] or '', 'at': _an_iso(r['created_at'])}
+                   for r in conn.execute('SELECT user_id, stars, comment, created_at FROM live_ratings WHERE class_id = ? ORDER BY created_at', (cid,))]
+        recs = [{'id': r['id'], 'started': _an_iso(r['started_at']), 'ended': _an_iso(r['ended_at']), 'bytes': r['bytes'],
+                 'seconds': max(0, round(((_parse_any(r['ended_at']) or now) - (_parse_any(r['started_at']) or now)).total_seconds())),
+                 'status': r['status'], 'mime': r['mime'],
+                 'delete_on': _iso((_parse_any(r['started_at']) or now) + timedelta(days=RECORDING_KEEP_DAYS)),
+                 'url': f'/api/admin/recordings/{r["id"]}'}
+                for r in conn.execute("SELECT * FROM session_recordings WHERE kind = 'live' AND ref_id = ? ORDER BY id", (cid,))]
+        hist = conn.execute('''SELECT l.*, NULL AS admin_ended,
+                                 (SELECT COUNT(*) FROM live_ratings r WHERE r.class_id = l.id) AS rating_n,
+                                 (SELECT AVG(stars) FROM live_ratings r WHERE r.class_id = l.id) AS rating_avg,
+                                 1 AS rec_n, NULL AS rec_since
+                               FROM live_classes l WHERE l.teacher_id = ? AND COALESCE(l.went_live_at, l.start_time) >= ?''',
+                            (lc['teacher_id'], _iso(now - timedelta(days=30)))).fetchall()
+        flagged = sum(1 for h in hist if _live_flags(dict(h), now))
+        rv = conn.execute('SELECT r.status, r.note, r.decided_at, u.firstname, u.lastname FROM live_reviews r LEFT JOIN users u ON u.id = r.decided_by WHERE r.class_id = ?', (cid,)).fetchone()
+        c = dict(lc)
+        c.update({'admin_ended': bool(conn.execute("SELECT 1 FROM live_events WHERE class_id = ? AND kind = 'admin_ended'", (cid,)).fetchone()),
+                  'rating_n': len(ratings), 'rating_avg': (sum(r['stars'] for r in ratings) / len(ratings)) if ratings else None,
+                  'rec_n': len(recs), 'rec_since': conn.execute('SELECT MIN(started_at) FROM session_recordings').fetchone()[0]})
+        flags = _live_flags(c, now)
+        went, ended = _parse_any(lc['went_live_at']), _parse_any(lc['ended_at'])
+        planned = int(lc['duration_min'] or 60)
+        learners_in = [p for p in people.values() if p['role'] != 'teacher']
+        # Eschool's finding, in one sentence
+        if not went:
+            finding = ('bad', 'The teacher never went live.' if flags and flags[0][0] == 'no_show' else 'This class has not started yet.')
+        elif (lc['state'] or '') == 'live':
+            finding = ('info', f"Live now for {round((now - went).total_seconds() / 60)} min with {len([p for p in learners_in if any(s['open'] for s in p['segments'])])} learners in the class.")
+        else:
+            mins = round((ended - went).total_seconds() / 60) if ended else 0
+            late = round((went - _parse_any(lc['start_time'])).total_seconds() / 60) if _parse_any(lc['start_time']) else 0
+            bits = [f"The teacher taught for {mins} of {planned} planned minutes"]
+            if late > 10:
+                bits.append(f"starting {late} minutes late")
+            bits.append(f"{len(learners_in)} learner{'s' if len(learners_in) != 1 else ''} attended")
+            good = mins >= planned * 0.7 and late <= 10
+            finding = ('ok' if good else 'bad', ('Taught as planned. ' if good else 'Not taught as planned. ') + ', '.join(bits) + '.')
+        return jsonify({'success': True, 'class': {
+            'id': cid, 'title': lc['title'], 'subject': lc['subject'], 'grade': lc['grade'], 'description': lc['description'] or '',
+            'teacher': _full_name(lc['firstname'], lc['lastname'], 'Deleted teacher'), 'teacher_id': lc['teacher_id'],
+            'start': _an_iso(lc['start_time']), 'minutes': planned, 'state': lc['state'] or 'scheduled',
+            'went_live_at': _an_iso(lc['went_live_at']), 'ended_at': _an_iso(lc['ended_at']), 'peak': lc['peak_viewers'] or 0,
+            'audience': LIVE_AUDIENCES.get(lc['audience'] or 'everyone', ''), 'flags': flags},
+            'finding': {'level': finding[0], 'text': finding[1]},
+            'people': sorted(people.values(), key=lambda p: (p['role'] != 'teacher', p['segments'][0]['from'] or '')),
+            'absent': absent, 'removed': removed, 'events': events, 'chat': chat, 'ratings': ratings, 'recordings': recs,
+            'teacher_month': {'classes': len(hist), 'flagged': flagged},
+            'review': {'status': rv[0], 'note': rv[1] or '', 'at': _an_iso(rv[2]), 'by': _full_name(rv[3], rv[4], 'An admin')} if rv else None,
+            'keep_days': RECORDING_KEEP_DAYS})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/live/<int:cid>/review', methods=['POST'])
+def admin_live_review(cid):
+    """{"status": "ok" | "warned" | "resolved" | "open", "note": "...", "tell_teacher": true}"""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    status = d.get('status')
+    if status not in ('ok', 'warned', 'resolved', 'open'):
+        return jsonify({'success': False, 'message': 'Pick a decision.'}), 400
+    note = str(d.get('note') or '').strip()[:600]
+    if status == 'warned' and len(note) < 5:
+        return jsonify({'success': False, 'message': 'Write what the teacher is being warned about. They will see it.'}), 400
+    conn = _live_db()
+    try:
+        lc = conn.execute('SELECT title, teacher_id FROM live_classes WHERE id = ?', (cid,)).fetchone()
+        if not lc:
+            return jsonify({'success': False, 'message': 'This class no longer exists.'}), 404
+        conn.execute('''INSERT INTO live_reviews (class_id, status, note, decided_by, decided_at) VALUES (?, ?, ?, ?, ?)
+                        ON CONFLICT(class_id) DO UPDATE SET status = excluded.status, note = excluded.note,
+                        decided_by = excluded.decided_by, decided_at = excluded.decided_at''',
+                     (cid, status, note, session['user_id'], _iso(_utc_now())))
+        if status == 'warned' or (d.get('tell_teacher') and note):
+            create_notification(conn, lc['teacher_id'], 'About your live class' if status != 'warned' else 'Warning about your live class',
+                                f"Eschool reviewed \"{lc['title']}\". {note}", icon='fa-scale-balanced', color='red' if status == 'warned' else 'blue')
+        admin_log(conn, 'live_review', 'live', cid, f"\"{lc['title']}\": {status}" + (f" ({note[:120]})" if note else ''))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/recordings/<int:rid>')
+def admin_recording_file(rid):
+    """Plays a recording for an admin (supports seeking). Every first open is written to the admin log."""
+    g = _admin_guard()
+    if g:
+        return g
+    from app.legacy.flaskshim import send_file
+    conn = _live_db()
+    try:
+        r = conn.execute('SELECT * FROM session_recordings WHERE id = ?', (rid,)).fetchone()
+        if not r or not r['file_name'] or '/' in r['file_name'] or not os.path.isfile(_rec_path(r['file_name'])):
+            return jsonify({'success': False, 'message': 'This recording is no longer available.'}), 404
+        if r['kind'] == 'live':   # recordings can only be watched once the class is over, never while it is live
+            st = conn.execute('SELECT state FROM live_classes WHERE id = ?', (r['ref_id'],)).fetchone()
+            if st and (st[0] or 'scheduled') != 'ended':
+                return jsonify({'success': False, 'message': 'The recording can be watched once the class ends.'}), 409
+        rng = request.headers.get('Range', '')
+        if not rng or rng.startswith('bytes=0-'):
+            admin_log(conn, 'recording_watched', 'recording', rid, f"{r['kind']} {r['ref_id']}")
+            conn.commit()
+        resp = send_file(os.path.abspath(_rec_path(r['file_name'])), mimetype=r['mime'] or 'video/webm', conditional=True,
+                         download_name=f"eschool-{r['kind']}-{r['ref_id']}-recording.{r['file_name'].rsplit('.', 1)[-1]}",
+                         as_attachment=bool(request.args.get('download')))
+        resp.headers['Cache-Control'] = 'private, no-store'
+        resp.headers['X-Content-Type-Options'] = 'nosniff'
+        return resp
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/lessons/<int:sid>/report')
+def admin_lesson_report(sid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        _lesson_columns(conn)
+        rows = _lesson_rows(conn, 's.id = ?', (sid,))
+        if not rows:
+            return jsonify({'success': False, 'message': 'Lesson not found'}), 404
+        s = rows[0]
+        x = _lesson_json(s, 'admin')
+        keys = s.keys()
+        x['parent_rating'] = s['parent_rating'] if 'parent_rating' in keys else None
+        x['parent_comment'] = s['parent_comment'] if 'parent_comment' in keys else ''
+        x['child_attended'] = s['child_attended'] if 'child_attended' in keys else None
+        x['decided_at'] = _an_iso(s['decided_at']) if 'decided_at' in keys else None
+        p = conn.execute('SELECT firstname, lastname FROM users WHERE id = ?', (s['parent_id'],)).fetchone()
+        x['parent'] = _full_name(p[0], p[1], 'Parent') if p else 'Parent'
+        x['flags'] = _lesson_flags(x)
+        # the Eschool calls between teacher and learner around the lesson
+        _calls_tables(conn)
+        start = _parse_any(s['starts_at']) or _utc_now()
+        w0, w1 = start - timedelta(hours=2), start + timedelta(minutes=int(s['minutes'] or 60) + LESSON_GRACE_MINUTES + 60)
+        calls = []
+        for c in conn.execute('''SELECT caller_id, callee_id, kind, status, created_at, answered_at, ended_at FROM calls
+                                 WHERE ((caller_id = ? AND callee_id = ?) OR (caller_id = ? AND callee_id = ?)) ORDER BY id DESC LIMIT 300''',
+                              (s['teacher_id'], s['student_id'], s['student_id'], s['teacher_id'])):
+            made = _parse_any(c['created_at'])
+            if not made or made < w0 or made > w1:
+                continue
+            calls.append({'by': 'teacher' if c['caller_id'] == s['teacher_id'] else 'learner', 'kind': c['kind'], 'status': c['status'],
+                          'at': _an_iso(c['created_at']), 'answered': _an_iso(c['answered_at']), 'ended': _an_iso(c['ended_at']),
+                          'minutes': _span_minutes(c['answered_at'], c['ended_at']) if c['answered_at'] else 0})
+        calls.reverse()
+        pay = conn.execute('''SELECT COALESCE(SUM(amount), 0), COALESCE(SUM(sessions), 0) FROM tutoring_payments
+                              WHERE tutoring_id = ? AND status = 'confirmed' ''', (s['tutoring_id'],)).fetchone()
+        t = conn.execute('SELECT rate, session_minutes, status, sessions_paid FROM tutoring WHERE id = ?', (s['tutoring_id'],)).fetchone()
+        recent = conn.execute('''SELECT s.outcome FROM tutoring_sessions s JOIN tutoring t ON t.id = s.tutoring_id
+                                 WHERE t.teacher_id = ? AND s.starts_at >= ? AND s.status != 'scheduled' ''',
+                              (s['teacher_id'], _iso(_utc_now() - timedelta(days=30)))).fetchall()
+        recs = [{'id': r[0], 'bytes': r[1], 'url': f'/api/admin/recordings/{r[0]}'} for r in conn.execute(
+            "SELECT id, bytes FROM session_recordings WHERE kind = 'lesson' AND ref_id = ? ORDER BY id", (sid,))]
+        o = x['outcome']
+        finding = {'taught': ('ok', x.get('evidence') or 'Taught.'), 'learner_absent': ('warn', x.get('evidence') or "The learner didn't join."),
+                   'not_taught': ('bad', 'Decided: not taught. ' + (x.get('evidence') or '')), 'review': ('bad', x.get('evidence') or 'No proof yet.'),
+                   'scheduled': ('info', 'This lesson has not happened yet.'), 'cancelled': ('info', 'This lesson was cancelled.')}.get(o, ('info', x.get('evidence') or ''))
+        return jsonify({'success': True, 'lesson': x, 'calls': calls, 'recordings': recs,
+                        'finding': {'level': finding[0], 'text': finding[1]},
+                        'payment': {'paid': pay[0], 'sessions': pay[1], 'rate': t['rate'] if t else None, 'currency': SITE_CURRENCY,
+                                    'plan_status': t['status'] if t else None},
+                        'teacher_month': {'lessons': len(recent), 'flagged': sum(1 for r in recent if r[0] in ('review', 'not_taught'))}})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/reviews')
+def admin_reviews_list():
+    g = _admin_guard()
+    if g:
+        return g
+    stars = request.args.get('stars') or ''
+    q = (request.args.get('q') or '').strip().lower()
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        rows = conn.execute('''SELECT r.*, t.firstname AS tf, t.lastname AS tl, w.firstname AS wf, w.lastname AS wl, w.role AS wrole
+                               FROM teacher_ratings r LEFT JOIN users t ON t.id = r.teacher_id LEFT JOIN users w ON w.id = r.reviewer_id
+                               ORDER BY r.id DESC LIMIT 500''').fetchall()
+        out = []
+        for r in rows:
+            item = {'id': r['id'], 'stars': r['stars'], 'comment': r['comment'] or '', 'created_at': _an_iso(r['created_at']),
+                    'teacher': _full_name(r['tf'], r['tl'], 'Deleted teacher'), 'teacher_id': r['teacher_id'],
+                    'reviewer': _full_name(r['wf'], r['wl'], 'Deleted account'), 'reviewer_id': r['reviewer_id'], 'reviewer_role': r['wrole'] or 'student',
+                    'reply': r['reply'] if 'reply' in r.keys() else None, 'reply_at': _an_iso(r['reply_at']) if 'reply_at' in r.keys() else None}
+            out.append(item)
+        counts = {'all': len(out), 'low': sum(1 for x in out if x['stars'] <= 2), 'no_reply': sum(1 for x in out if not x['reply'])}
+        avg = round(sum(x['stars'] for x in out) / len(out), 2) if out else None
+        if stars == 'low':
+            out = [x for x in out if x['stars'] <= 2]
+        elif stars.isdigit():
+            out = [x for x in out if x['stars'] == int(stars)]
+        if q:
+            out = [x for x in out if q in (x['comment'] + ' ' + x['teacher'] + ' ' + x['reviewer'] + ' ' + (x['reply'] or '')).lower()]
+        return jsonify({'success': True, 'reviews': out, 'counts': counts, 'avg': avg})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/reviews/<int:rid>', methods=['DELETE', 'POST'])
+def admin_review_action(rid):
+    """DELETE {"reason"} removes a review. POST {"action": "remove_reply", "reason"} removes only the teacher's reply."""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    reason = str(d.get('reason') or '').strip()[:300]
+    if len(reason) < 5:
+        return jsonify({'success': False, 'message': 'Write a short reason. The person affected will see it.'}), 400
+    conn = _links_db()
+    try:
+        _tutor_tables(conn)
+        r = conn.execute('SELECT * FROM teacher_ratings WHERE id = ?', (rid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'This review no longer exists.'}), 404
+        teacher = _name_of(conn, r['teacher_id'], 'the teacher')
+        if request.method == 'DELETE':
+            conn.execute('DELETE FROM teacher_ratings WHERE id = ?', (rid,))
+            create_notification(conn, r['reviewer_id'], 'Your review was removed',
+                                f"An Eschool admin removed your review of {teacher}. Reason: {reason}", icon='fa-star', color='red')
+            create_notification(conn, r['teacher_id'], 'A review was removed',
+                                'An Eschool admin removed a review on your profile after checking it.', icon='fa-star', color='blue')
+            admin_log(conn, 'Removed review', 'review', rid, f"{r['stars']}★ for {teacher}: {reason}")
+        elif d.get('action') == 'remove_reply':
+            conn.execute('UPDATE teacher_ratings SET reply = NULL, reply_at = NULL WHERE id = ?', (rid,))
+            create_notification(conn, r['teacher_id'], 'Your reply was removed',
+                                f"An Eschool admin removed your reply to a review. Reason: {reason}", icon='fa-reply', color='red')
+            admin_log(conn, 'Removed review reply', 'review', rid, f"Reply by {teacher}: {reason}")
+        else:
+            return jsonify({'success': False, 'message': 'Unknown action.'}), 400
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+MOD_DEFAULT_WORDS = [
+    'stupid', 'idiot', 'idiots', 'dumb', 'useless', 'rubbish', 'trash', 'garbage', 'nonsense', 'loser', 'losers',
+    'fool', 'foolish', 'moron', 'pathetic', 'ugly', 'liar', 'fraud', 'scam', 'scammer', 'shut up', 'hate you',
+    'waste of money', 'waste of time', 'worst teacher', 'kill yourself', 'go die', 'nobody likes you',
+    'fuck', 'fucking', 'shit', 'bitch', 'bastard', 'crap', 'damn', 'stfu', 'wtf',
+]
+
+
+MOD_REASONS = {
+    'harsh': 'used harsh or rude words',
+    'bullying': 'was unkind to or about another person',
+    'false': 'made claims that look false or unfair',
+    'spam': 'was off-topic or spam',
+}
+
+
+MOD_LEVELS = ['1st', '2nd', 'Final']
+
+
+_MOD_WORDS_CACHE = {'at': 0, 'words': None, 're': None}
+
+
+def _mod_tables(conn):
+    conn.execute('''CREATE TABLE IF NOT EXISTS mod_flags (
+        kind TEXT NOT NULL, item_id INTEGER NOT NULL, status TEXT NOT NULL,
+        admin_id INTEGER, decided_at TEXT, PRIMARY KEY (kind, item_id))''')
+    conn.execute('''CREATE TABLE IF NOT EXISTS mod_warnings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, kind TEXT, item_id INTEGER,
+        reason TEXT, note TEXT, excerpt TEXT, level INTEGER, removed INTEGER DEFAULT 0,
+        told_parent INTEGER DEFAULT 0, admin_id INTEGER, created_at TEXT)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_mod_warn_user ON mod_warnings (user_id)')
+    conn.execute('CREATE TABLE IF NOT EXISTS mod_settings (key TEXT PRIMARY KEY, value TEXT)')
+    _opinion_tables(conn)
+    _tutor_tables(conn)
+    have = {r[1] for r in conn.execute('PRAGMA table_info(notifications)').fetchall()}
+    if 'action' not in have:
+        conn.execute('ALTER TABLE notifications ADD COLUMN action TEXT')
+    if 'ref_id' not in have:
+        conn.execute('ALTER TABLE notifications ADD COLUMN ref_id INTEGER')
+
+
+def _mod_words(conn):
+    now = _clock.time()
+    if _MOD_WORDS_CACHE['words'] is not None and now - _MOD_WORDS_CACHE['at'] < 30:
+        return _MOD_WORDS_CACHE['words'], _MOD_WORDS_CACHE['re']
+    r = conn.execute("SELECT value FROM mod_settings WHERE key = 'words'").fetchone()
+    try:
+        words = json.loads(r[0]) if r else list(MOD_DEFAULT_WORDS)
+    except (ValueError, TypeError):
+        words = list(MOD_DEFAULT_WORDS)
+    words = [w for w in words if w]
+    rx = None
+    if words:
+        parts = sorted({re.escape(w.lower()).replace(r'\ ', r'\s+') for w in words}, key=len, reverse=True)
+        rx = re.compile(r'(?<![\w])(' + '|'.join(parts) + r')(?![\w])', re.I)
+    _MOD_WORDS_CACHE.update(at=now, words=words, re=rx)
+    return words, rx
+
+
+def _mod_harsh(rx, text):
+    if not rx or not text:
+        return []
+    seen, out = set(), []
+    for m in rx.finditer(text):
+        w = m.group(1).lower()
+        if w not in seen:
+            seen.add(w)
+            out.append(w)
+    return out
+
+
+def _mod_seen_key():
+    return f"seen:{session.get('user_id')}"
+
+
+def _mod_items(conn):
+    """Every review and opinion with the facts the page needs."""
+    _, rx = _mod_words(conn)
+    flags = {(r[0], r[1]): r[2] for r in conn.execute('SELECT kind, item_id, status FROM mod_flags').fetchall()}
+    warned_items = {(r[0], r[1]) for r in conn.execute('SELECT kind, item_id FROM mod_warnings').fetchall()}
+    seen_r = conn.execute('SELECT value FROM mod_settings WHERE key = ?', (_mod_seen_key(),)).fetchone()
+    seen = seen_r[0] if seen_r else ''
+    items = []
+    for r in conn.execute('''SELECT r.*, t.firstname AS tf, t.lastname AS tl, w.firstname AS wf, w.lastname AS wl, w.role AS wrole
+                             FROM teacher_ratings r LEFT JOIN users t ON t.id = r.teacher_id LEFT JOIN users w ON w.id = r.reviewer_id
+                             ORDER BY r.id DESC LIMIT 1000''').fetchall():
+        keys = r.keys()
+        at = _an_iso(r['created_at']) or ''
+        reply = r['reply'] if 'reply' in keys else None
+        items.append({'kind': 'review', 'id': r['id'], 'text': r['comment'] or '', 'stars': r['stars'], 'created_at': at,
+                      'author': _full_name(r['wf'], r['wl'], 'Deleted account'), 'author_id': r['reviewer_id'],
+                      'author_role': r['wrole'] or 'student', 'target': _full_name(r['tf'], r['tl'], 'Deleted teacher'),
+                      'target_id': r['teacher_id'], 'reply': reply, 'reply_at': _an_iso(r['reply_at']) if 'reply_at' in keys else None,
+                      'reply_harsh': _mod_harsh(rx, reply or ''),
+                      'harsh': _mod_harsh(rx, r['comment'] or ''), 'reports': 0, 'hidden': False,
+                      'status': flags.get(('review', r['id'])) or ('warned' if ('review', r['id']) in warned_items else ''),
+                      'new': bool(at and at > seen)})
+    reports = {r[0]: r[1] for r in conn.execute('SELECT opinion_id, COUNT(DISTINCT user_id) FROM opinion_reports GROUP BY opinion_id').fetchall()}
+    reasons = {}
+    for r in conn.execute('SELECT opinion_id, reason FROM opinion_reports WHERE COALESCE(reason, "") != "" ORDER BY created_at DESC').fetchall():
+        reasons.setdefault(r[0], [])
+        if len(reasons[r[0]]) < 3:
+            reasons[r[0]].append(r[1])
+    for r in conn.execute('''SELECT o.id, o.user_id, o.text, o.tag, o.created_at, COALESCE(o.anonymous, 0) AS anon,
+                                    u.firstname, u.lastname, u.role,
+                                    (SELECT COUNT(*) FROM opinion_likes l WHERE l.opinion_id = o.id) AS likes
+                             FROM opinions o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.id DESC LIMIT 1000''').fetchall():
+        at = _an_iso(r['created_at']) or ''
+        n = reports.get(r['id'], 0)
+        items.append({'kind': 'opinion', 'id': r['id'], 'text': r['text'] or '', 'tag': r['tag'] or 'general', 'created_at': at,
+                      'author': _full_name(r['firstname'], r['lastname'], 'Deleted account'), 'author_id': r['user_id'],
+                      'author_role': r['role'] or 'student', 'anonymous': bool(r['anon']), 'likes': r['likes'],
+                      'harsh': _mod_harsh(rx, r['text'] or ''), 'reports': n, 'report_reasons': reasons.get(r['id'], []),
+                      'hidden': n >= OPINION_HIDE_AT,
+                      'status': flags.get(('opinion', r['id'])) or ('warned' if ('opinion', r['id']) in warned_items else ''),
+                      'new': bool(at and at > seen)})
+    for x in items:
+        x['flagged'] = bool(x['harsh'] or x.get('reply_harsh') or x['reports'] or (x['kind'] == 'review' and x['stars'] <= 2))
+        x['needs'] = x['flagged'] and x['status'] not in ('fine', 'warned')
+    items.sort(key=lambda x: x['created_at'] or '', reverse=True)
+    return items
+
+
+def _mod_needs_count(conn):
+    try:
+        _mod_tables(conn)
+        return sum(1 for x in _mod_items(conn) if x['needs'])
+    except sqlite3.Error:
+        return 0
+
+
+@app.route('/api/admin/moderation')
+def admin_moderation_list():
+    """GET ?view=needs|reviews|opinions &filter=all|new|harsh|reported|low|hidden|fine &q= &sort=new|old|harsh"""
+    g = _admin_guard()
+    if g:
+        return g
+    view = request.args.get('view') or 'needs'
+    flt = request.args.get('filter') or 'all'
+    q = (request.args.get('q') or '').strip().lower()
+    sort = request.args.get('sort') or 'new'
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        conn.commit()
+        items = _mod_items(conn)
+        week = _iso(_utc_now() - timedelta(days=7))
+        month = _iso(_utc_now() - timedelta(days=30))
+        reviews = [x for x in items if x['kind'] == 'review']
+        opinions = [x for x in items if x['kind'] == 'opinion']
+        warns_30 = conn.execute('SELECT COUNT(*) FROM mod_warnings WHERE created_at >= ?', (month,)).fetchone()[0]
+        repeat = conn.execute('SELECT COUNT(*) FROM (SELECT user_id FROM mod_warnings GROUP BY user_id HAVING COUNT(*) >= 2)').fetchone()[0]
+        kpis = {
+            'new': sum(1 for x in items if x['new']), 'new_reviews': sum(1 for x in reviews if x['new']),
+            'new_opinions': sum(1 for x in opinions if x['new']),
+            'harsh_7': sum(1 for x in items if (x['harsh'] or x.get('reply_harsh')) and x['created_at'] >= week),
+            'reported': sum(1 for x in opinions if x['reports']), 'hidden': sum(1 for x in opinions if x['hidden']),
+            'low': sum(1 for x in reviews if x['stars'] <= 2),
+            'avg': round(sum(x['stars'] for x in reviews) / len(reviews), 2) if reviews else None,
+            'reviews': len(reviews), 'opinions': len(opinions),
+            'warnings_30': warns_30, 'repeat': repeat, 'needs': sum(1 for x in items if x['needs']),
+        }
+        if view == 'needs':
+            pool = [x for x in items if x['needs']]
+        elif view == 'reviews':
+            pool = reviews
+        elif view == 'opinions':
+            pool = opinions
+        else:
+            pool = items
+        if q:
+            pool = [x for x in pool if q in ' '.join([x['text'], x['author'], x.get('target') or '', x.get('reply') or '', x.get('tag') or '']).lower()]
+        tests = {
+            'all': lambda x: True, 'new': lambda x: x['new'], 'harsh': lambda x: bool(x['harsh'] or x.get('reply_harsh')),
+            'reported': lambda x: x['reports'] > 0, 'low': lambda x: x['kind'] == 'review' and x['stars'] <= 2,
+            'hidden': lambda x: x['hidden'], 'fine': lambda x: x['status'] == 'fine', 'warned': lambda x: x['status'] == 'warned',
+        }
+        counts = {k: sum(1 for x in pool if t(x)) for k, t in tests.items()}
+        pool = [x for x in pool if tests.get(flt, tests['all'])(x)]
+        if sort == 'old':
+            pool.sort(key=lambda x: x['created_at'] or '')
+        elif sort == 'harsh':
+            pool.sort(key=lambda x: (len(x['harsh']) + len(x.get('reply_harsh') or []), x['reports'], x['created_at'] or ''), reverse=True)
+        return jsonify({'success': True, 'items': pool[:300], 'total': len(pool), 'counts': counts, 'kpis': kpis,
+                        'reasons': MOD_REASONS})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/moderation/seen', methods=['POST'])
+def admin_moderation_seen():
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        conn.execute('INSERT OR REPLACE INTO mod_settings (key, value) VALUES (?, ?)', (_mod_seen_key(), _iso(_utc_now())))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/moderation/words', methods=['GET', 'PUT'])
+def admin_moderation_words():
+    """GET the harsh word list. PUT {"words": [...]} saves it; {"reset": true} goes back to the default list."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        if request.method == 'PUT':
+            d = request.get_json(silent=True) or {}
+            if d.get('reset'):
+                conn.execute("DELETE FROM mod_settings WHERE key = 'words'")
+                admin_log(conn, 'Reset harsh word list', 'moderation', None, '')
+            else:
+                raw = d.get('words') or []
+                if isinstance(raw, str):
+                    raw = re.split(r'[\n,]+', raw)
+                words, seen = [], set()
+                for w in raw:
+                    w = re.sub(r'\s+', ' ', str(w or '').strip().lower())[:40]
+                    if len(w) >= 2 and w not in seen:
+                        seen.add(w)
+                        words.append(w)
+                if len(words) > 400:
+                    return jsonify({'success': False, 'message': 'Keep the list under 400 words.'}), 400
+                conn.execute("INSERT OR REPLACE INTO mod_settings (key, value) VALUES ('words', ?)", (json.dumps(words),))
+                admin_log(conn, 'Changed harsh word list', 'moderation', None, f'{len(words)} words')
+            conn.commit()
+            _MOD_WORDS_CACHE['words'] = None
+        words, _ = _mod_words(conn)
+        return jsonify({'success': True, 'words': words, 'default': MOD_DEFAULT_WORDS})
+    finally:
+        conn.close()
+
+
+def _mod_person(conn, uid):
+    u = conn.execute('SELECT id, firstname, lastname, role FROM users WHERE id = ?', (uid,)).fetchone()
+    if not u:
+        return None
+    warns = conn.execute('''SELECT w.*, n.is_read FROM mod_warnings w
+                            LEFT JOIN notifications n ON n.action = 'mod_warning' AND n.ref_id = w.id AND n.user_id = w.user_id
+                            WHERE w.user_id = ? ORDER BY w.id DESC''', (uid,)).fetchall()
+    suspended = bool(_suspension(conn, uid))
+    return {'id': u['id'], 'name': _full_name(u['firstname'], u['lastname'], 'Deleted account'), 'role': u['role'] or 'student',
+            'joined': _iso(_user_joined(conn, uid)) if _user_joined(conn, uid) else None, 'suspended': suspended,
+            'opinions': conn.execute('SELECT COUNT(*) FROM opinions WHERE user_id = ?', (uid,)).fetchone()[0],
+            'reviews': conn.execute('SELECT COUNT(*) FROM teacher_ratings WHERE reviewer_id = ?', (uid,)).fetchone()[0],
+            'warnings': [{'id': w['id'], 'kind': w['kind'], 'reason': w['reason'], 'reason_label': MOD_REASONS.get(w['reason'], w['reason']),
+                          'note': w['note'] or '', 'excerpt': w['excerpt'] or '', 'level': w['level'], 'removed': bool(w['removed']),
+                          'told_parent': bool(w['told_parent']), 'read': bool(w['is_read']), 'created_at': _an_iso(w['created_at'])}
+                         for w in warns],
+            'next_level': min(len(warns) + 1, 4),
+            'parents': conn.execute("SELECT COUNT(*) FROM parent_links WHERE student_id = ? AND status = 'active'", (uid,)).fetchone()[0]
+            if (u['role'] or 'student') == 'student' else 0}
+
+
+@app.route('/api/admin/moderation/person/<int:uid>')
+def admin_moderation_person(uid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        p = _mod_person(conn, uid)
+        if not p:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+        return jsonify({'success': True, 'person': p, 'levels': MOD_LEVELS, 'reasons': MOD_REASONS})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/moderation/warnings')
+def admin_moderation_warnings():
+    g = _admin_guard()
+    if g:
+        return g
+    q = (request.args.get('q') or '').strip().lower()
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        rows = conn.execute('''SELECT w.*, u.firstname, u.lastname, u.role, a.firstname AS af, a.lastname AS al, n.is_read,
+                                      (SELECT COUNT(*) FROM mod_warnings x WHERE x.user_id = w.user_id) AS total
+                               FROM mod_warnings w LEFT JOIN users u ON u.id = w.user_id LEFT JOIN users a ON a.id = w.admin_id
+                               LEFT JOIN notifications n ON n.action = 'mod_warning' AND n.ref_id = w.id AND n.user_id = w.user_id
+                               ORDER BY w.id DESC LIMIT 500''').fetchall()
+        out = [{'id': r['id'], 'user_id': r['user_id'], 'name': _full_name(r['firstname'], r['lastname'], 'Deleted account'),
+                'role': r['role'] or 'student', 'kind': r['kind'], 'reason': r['reason'], 'reason_label': MOD_REASONS.get(r['reason'], r['reason']),
+                'note': r['note'] or '', 'excerpt': r['excerpt'] or '', 'level': r['level'], 'removed': bool(r['removed']),
+                'told_parent': bool(r['told_parent']), 'read': bool(r['is_read']), 'total': r['total'],
+                'by': _full_name(r['af'], r['al'], 'An admin'), 'created_at': _an_iso(r['created_at'])} for r in rows]
+        if q:
+            out = [x for x in out if q in (x['name'] + ' ' + x['excerpt'] + ' ' + x['note'] + ' ' + x['reason_label']).lower()]
+        people = {}
+        for x in out:
+            people.setdefault(x['user_id'], x)
+        repeat = sorted([p for p in people.values() if p['total'] >= 2], key=lambda p: -p['total'])
+        return jsonify({'success': True, 'warnings': out, 'repeat': repeat[:20],
+                        'unread': sum(1 for x in out if not x['read'])})
+    finally:
+        conn.close()
+
+
+def _mod_remove(conn, kind, row, reason):
+    """Delete a review or an opinion and tell the people involved."""
+    if kind == 'review':
+        teacher = _name_of(conn, row['teacher_id'], 'the teacher')
+        conn.execute('DELETE FROM teacher_ratings WHERE id = ?', (row['id'],))
+        create_notification(conn, row['reviewer_id'], 'Your review was removed',
+                            f"An Eschool admin removed your review of {teacher}. Reason: {reason}", icon='fa-star', color='red')
+        create_notification(conn, row['teacher_id'], 'A review was removed',
+                            'An Eschool admin removed a review on your profile after checking it.', icon='fa-star', color='blue')
+        admin_log(conn, 'Removed review', 'review', row['id'], f"{row['stars']}★ for {teacher}: {reason}")
+    else:
+        conn.execute('DELETE FROM opinion_likes WHERE opinion_id = ?', (row['id'],))
+        conn.execute('DELETE FROM opinion_reports WHERE opinion_id = ?', (row['id'],))
+        conn.execute('DELETE FROM opinions WHERE id = ?', (row['id'],))
+        create_notification(conn, row['user_id'], 'Your community opinion was removed',
+                            f"An Eschool admin removed your opinion: “{(row['text'] or '')[:80]}”. Reason: {reason}",
+                            icon='fa-comments', color='red')
+        admin_log(conn, 'Removed community opinion', 'opinion', row['id'], f"{(row['text'] or '')[:120]}: {reason}")
+    conn.execute('DELETE FROM mod_flags WHERE kind = ? AND item_id = ?', (kind, row['id']))
+
+
+@app.route('/api/admin/moderation/<kind>/<int:item_id>', methods=['POST'])
+def admin_moderation_action(kind, item_id):
+    """{"action": "fine" | "unfine" | "remove" | "show" | "remove_reply" | "warn", ...}
+       remove / remove_reply / show: {"reason"}
+       warn: {"reason": harsh|bullying|false|spam, "note", "remove": bool, "tell_parent": bool}"""
+    g = _admin_guard()
+    if g:
+        return g
+    if kind not in ('review', 'opinion'):
+        return jsonify({'success': False, 'message': 'Unknown item.'}), 404
+    d = request.get_json(silent=True) or {}
+    action = d.get('action') or ''
+    reason = str(d.get('reason') or '').strip()[:300]
+    conn = _links_db()
+    try:
+        _mod_tables(conn)
+        if kind == 'review':
+            row = conn.execute('SELECT * FROM teacher_ratings WHERE id = ?', (item_id,)).fetchone()
+        else:
+            row = conn.execute('SELECT * FROM opinions WHERE id = ?', (item_id,)).fetchone()
+        if not row:
+            return jsonify({'success': False, 'message': 'This was already removed.'}), 404
+        author = row['reviewer_id'] if kind == 'review' else row['user_id']
+        text = (row['comment'] if kind == 'review' else row['text']) or ''
+        now = _iso(_utc_now())
+        out = {'success': True}
+        if action in ('fine', 'unfine'):
+            if action == 'fine':
+                conn.execute('INSERT OR REPLACE INTO mod_flags (kind, item_id, status, admin_id, decided_at) VALUES (?, ?, ?, ?, ?)',
+                             (kind, item_id, 'fine', session.get('user_id'), now))
+                admin_log(conn, 'Marked post as fine', kind, item_id, text[:120])
+            else:
+                conn.execute('DELETE FROM mod_flags WHERE kind = ? AND item_id = ?', (kind, item_id))
+                admin_log(conn, 'Put post back to check', kind, item_id, text[:120])
+        elif action == 'show':
+            if kind != 'opinion':
+                return jsonify({'success': False, 'message': 'Only community opinions can be hidden.'}), 400
+            conn.execute('DELETE FROM opinion_reports WHERE opinion_id = ?', (item_id,))
+            conn.execute('INSERT OR REPLACE INTO mod_flags (kind, item_id, status, admin_id, decided_at) VALUES (?, ?, ?, ?, ?)',
+                         (kind, item_id, 'fine', session.get('user_id'), now))
+            admin_log(conn, 'Showed community opinion again', 'opinion', item_id, text[:120] + (f': {reason}' if reason else ''))
+        elif action == 'remove':
+            if len(reason) < 5:
+                return jsonify({'success': False, 'message': 'Write a short reason. The person will see it.'}), 400
+            _mod_remove(conn, kind, row, reason)
+        elif action == 'remove_reply':
+            if kind != 'review':
+                return jsonify({'success': False, 'message': 'Only reviews have replies.'}), 400
+            if len(reason) < 5:
+                return jsonify({'success': False, 'message': 'Write a short reason. The teacher will see it.'}), 400
+            conn.execute('UPDATE teacher_ratings SET reply = NULL, reply_at = NULL WHERE id = ?', (item_id,))
+            create_notification(conn, row['teacher_id'], 'Your reply was removed',
+                                f"An Eschool admin removed your reply to a review. Reason: {reason}", icon='fa-reply', color='red')
+            admin_log(conn, 'Removed review reply', 'review', item_id, f"Reply by {_name_of(conn, row['teacher_id'], 'the teacher')}: {reason}")
+        elif action == 'warn':
+            who = 'author'
+            if d.get('who') == 'teacher' and kind == 'review':
+                author, who, text = row['teacher_id'], 'teacher', (row['reply'] if 'reply' in row.keys() else '') or ''
+            code = d.get('reason') if d.get('reason') in MOD_REASONS else 'harsh'
+            note = str(d.get('note') or '').strip()[:300]
+            if note and note[-1] not in '.!?':
+                note += '.'
+            if not author or not conn.execute('SELECT 1 FROM users WHERE id = ?', (author,)).fetchone():
+                return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+            level = conn.execute('SELECT COUNT(*) FROM mod_warnings WHERE user_id = ?', (author,)).fetchone()[0] + 1
+            label = MOD_LEVELS[min(level, 3) - 1]
+            excerpt = text[:140]
+            when = (_parse_any(row['created_at']) or _utc_now()).strftime('%-d %b')
+            what = ('reply to a review' if who == 'teacher' else 'review') if kind == 'review' else 'community opinion'
+            msg = (f"Your {what} on {when} {MOD_REASONS[code]}"
+                   + (f": “{excerpt[:80] + '…' if len(excerpt) > 80 else excerpt.rstrip('.!? ')}”." if excerpt else '.')
+                   + ' Eschool is a kind place to learn. Please share your views politely.'
+                   + (f' Note from Eschool: {note}' if note else '')
+                   + (' This is your final warning. Next time your account can be paused.' if level >= 3
+                      else ' More warnings can lead to your account being paused.'))
+            remove = bool(d.get('remove')) and who == 'author'
+            reason = f"It {MOD_REASONS[code]}." + (f' {note}' if note else '')
+            cur = conn.execute('''INSERT INTO mod_warnings (user_id, kind, item_id, reason, note, excerpt, level, removed, told_parent, admin_id, created_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)''',
+                               (author, kind, item_id, code, note, excerpt, level, 1 if remove else 0, session.get('user_id'), now))
+            wid = cur.lastrowid
+            conn.execute('INSERT INTO notifications (user_id, title, message, icon, color, action, ref_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                         (author, f'⚠️ Warning from Eschool ({label})', msg, 'fa-triangle-exclamation', 'orange', 'mod_warning', wid))
+            told = 0
+            if d.get('tell_parent'):
+                name = _name_of(conn, author, 'Your child')
+                for (pid,) in conn.execute("SELECT parent_id FROM parent_links WHERE student_id = ? AND status = 'active'", (author,)).fetchall():
+                    create_notification(conn, pid, f'About {name} on Eschool',
+                                        f"{name} got a {label.lower()} warning because their {what} {MOD_REASONS[code]}. "
+                                        'Please talk with them about being kind online.' + (f' Note: {note}' if note else ''),
+                                        icon='fa-triangle-exclamation', color='orange')
+                    told += 1
+                if told:
+                    conn.execute('UPDATE mod_warnings SET told_parent = 1 WHERE id = ?', (wid,))
+            if who == 'author':
+                conn.execute('INSERT OR REPLACE INTO mod_flags (kind, item_id, status, admin_id, decided_at) VALUES (?, ?, ?, ?, ?)',
+                             (kind, item_id, 'warned', session.get('user_id'), now))
+            admin_log(conn, f'Warned ({label})', 'user', author,
+                      f"{what.capitalize()}: {MOD_REASONS[code]}" + (f' · {note}' if note else '') + (' · post removed' if remove else '')
+                      + (f' · told {told} parent' + ('s' if told != 1 else '') if told else ''))
+            if remove:
+                _mod_remove(conn, kind, row, reason)
+            out.update(level=level, label=label, suggest_suspend=level >= 3, parents_told=told)
+        else:
+            return jsonify({'success': False, 'message': 'Unknown action.'}), 400
+        conn.commit()
+        return jsonify(out)
+    finally:
+        conn.close()
+
+
+INBOX_DEFAULT_REPLIES = [
+    'Thanks for your message. I am looking into it now.',
+    'Your payment is being checked. You will get a notification once it is confirmed.',
+    'Thanks, it is fixed now. Please refresh the page and try again.',
+    'Could you send a screenshot of what you see? It helps us fix it faster.',
+    'Glad we could help. Have a great day of learning!',
+]
+
+
+INBOX_ONLINE_SECONDS = 300
+
+
+def _inbox_tables(conn):
+    _messages_tables(conn)
+    conn.execute('''CREATE TABLE IF NOT EXISTS admin_saved_replies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, text TEXT NOT NULL, created_at TEXT)''')
+
+
+def _inbox_last_seen(conn, ids):
+    if not ids:
+        return {}
+    marks = ','.join('?' * len(ids))
+    out = {}
+    try:
+        for uid, seen in conn.execute(f'SELECT user_id, MAX({_dt("last_seen")}) FROM account_devices WHERE user_id IN ({marks}) '
+                                      'AND COALESCE(ended, 0) = 0 GROUP BY user_id', list(ids)).fetchall():
+            out[uid] = _an_iso(seen)
+    except sqlite3.Error:
+        pass
+    return out
+
+
+def _inbox_online(iso):
+    d = _parse_any(iso)
+    return bool(d and (_utc_now() - d).total_seconds() < INBOX_ONLINE_SECONDS)
+
+
+@app.route('/api/admin/inbox')
+def admin_inbox():
+    """GET ?q= &filter=all|unread|waiting|student|parent|teacher"""
+    g = _admin_guard()
+    if g:
+        return g
+    me = session['user_id']
+    q = (request.args.get('q') or '').strip().lower()[:80]
+    flt = request.args.get('filter') or 'all'
+    conn = _links_db()
+    try:
+        _inbox_tables(conn)
+        conn.commit()
+        rows = conn.execute('''SELECT id, sender_id, receiver_id, text, timestamp, is_read, COALESCE(kind, 'text') AS kind
+                               FROM messages WHERE COALESCE(is_broadcast, 0) = 0 AND (sender_id = ? OR receiver_id = ?)
+                               ORDER BY id ASC''', (me, me)).fetchall()
+        threads = {}
+        for r in rows:
+            other = r['receiver_id'] if r['sender_id'] == me else r['sender_id']
+            if other == me:
+                continue
+            threads.setdefault(other, []).append(r)
+        ids = list(threads)
+        users = {}
+        if ids:
+            marks = ','.join('?' * len(ids))
+            for u in conn.execute(f"SELECT id, firstname, lastname, avatar_filename, COALESCE(role, 'student') AS role FROM users WHERE id IN ({marks})", ids):
+                users[u['id']] = u
+        seen = _inbox_last_seen(conn, ids)
+        now = _utc_now()
+        week = now - timedelta(days=7)
+        month = now - timedelta(days=30)
+        convs, reply_secs, replied_7, replied_people = [], [], 0, set()
+        for other, msgs in threads.items():
+            u = users.get(other)
+            name = _full_name(u['firstname'], u['lastname'], 'Deleted account') if u else 'Deleted account'
+            last = msgs[-1]
+            unread = sum(1 for m in msgs if m['sender_id'] == other and not m['is_read'])
+            waiting_since = None
+            # reply-time numbers: first admin reply after a run of their messages
+            pending = None
+            for m in msgs:
+                t = _parse_any(m['timestamp'])
+                if m['sender_id'] == other:
+                    if pending is None:
+                        pending = t
+                else:
+                    if t and t >= week:
+                        replied_7 += 1
+                        replied_people.add(other)
+                    if pending and t and t >= month:
+                        reply_secs.append((t - pending).total_seconds())
+                    pending = None
+            if last['sender_id'] == other and last['kind'] == 'text':
+                waiting_since = _an_iso(pending.isoformat() if pending else last['timestamp'])
+            text = last['text'] or ''
+            c = {'id': other, 'name': name, 'role': u['role'] if u else 'student',
+                 'avatar_url': get_avatar_url(other, u['avatar_filename']) if u else None,
+                 'last': text[:140], 'last_from_me': last['sender_id'] == me, 'last_kind': last['kind'],
+                 'last_at': _an_iso(last['timestamp']), 'unread': unread, 'waiting_since': waiting_since,
+                 'count': len(msgs), 'last_seen': seen.get(other), 'online': _inbox_online(seen.get(other))}
+            if q and q not in name.lower() and not any(q in (m['text'] or '').lower() for m in msgs):
+                continue
+            if q:
+                hit = next((m['text'] for m in reversed(msgs) if q in (m['text'] or '').lower()), None)
+                if hit and q not in name.lower():
+                    c['match'] = hit[:140]
+            convs.append(c)
+        all_convs = convs
+        counts = {'all': len(all_convs), 'unread': sum(1 for c in all_convs if c['unread']),
+                  'waiting': sum(1 for c in all_convs if c['waiting_since']),
+                  'student': sum(1 for c in all_convs if c['role'] == 'student'),
+                  'parent': sum(1 for c in all_convs if c['role'] == 'parent'),
+                  'teacher': sum(1 for c in all_convs if c['role'] == 'teacher')}
+        if flt == 'unread':
+            convs = [c for c in convs if c['unread']]
+        elif flt == 'waiting':
+            convs = [c for c in convs if c['waiting_since']]
+        elif flt in ('student', 'parent', 'teacher'):
+            convs = [c for c in convs if c['role'] == flt]
+        convs.sort(key=lambda c: c['last_at'] or '', reverse=True)
+        waits = sorted(c['waiting_since'] for c in all_convs if c['waiting_since'])
+        reply_secs.sort()
+        median = reply_secs[len(reply_secs) // 2] if reply_secs else None
+        kpis = {'unread': sum(c['unread'] for c in all_convs), 'unread_convs': counts['unread'],
+                'waiting': counts['waiting'], 'oldest_wait': waits[0] if waits else None,
+                'replied_7': replied_7, 'replied_people_7': len(replied_people),
+                'median_reply_min': round(median / 60) if median is not None else None, 'reply_samples': len(reply_secs)}
+        return jsonify({'success': True, 'conversations': convs[:300], 'counts': counts, 'kpis': kpis, 'me': me})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/inbox/person/<int:uid>')
+def admin_inbox_person(uid):
+    """Facts about the other person, for the panel beside the chat."""
+    g = _admin_guard()
+    if g:
+        return g
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _inbox_tables(conn)
+        _mod_tables(conn)
+        u = conn.execute("SELECT id, firstname, lastname, avatar_filename, COALESCE(role, 'student') AS role, plan, plan_expires_at "
+                         'FROM users WHERE id = ?', (uid,)).fetchone()
+        if not u:
+            return jsonify({'success': False, 'message': 'This account no longer exists.'}), 404
+
+        def one(sql, args):
+            try:
+                r = conn.execute(sql, args).fetchone()
+                return (r[0] or 0) if r else 0
+            except sqlite3.Error:
+                return 0
+
+        def rows(sql, args):
+            try:
+                return conn.execute(sql, args).fetchall()
+            except sqlite3.Error:
+                return []
+        role = u['role']
+        joined = _user_joined(conn, uid)
+        seen = _inbox_last_seen(conn, [uid]).get(uid)
+        p = {'id': uid, 'name': _full_name(u['firstname'], u['lastname'], 'Deleted account'), 'role': role,
+             'avatar_url': get_avatar_url(uid, u['avatar_filename']), 'joined': _iso(joined) if joined else None,
+             'last_seen': seen, 'online': _inbox_online(seen),
+             'plan': (u['plan'] or None) if role == 'student' else None, 'plan_expires': _an_iso(u['plan_expires_at']) if role == 'student' else None,
+             'messages': one('SELECT COUNT(*) FROM messages WHERE COALESCE(is_broadcast, 0) = 0 AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))',
+                             (uid, me, me, uid))}
+        if role == 'parent':
+            p['children'] = [{'id': r[0], 'name': _full_name(r[1], r[2], 'Learner'), 'plan': r[3] or None}
+                             for r in rows('''SELECT u.id, u.firstname, u.lastname, u.plan FROM parent_links pl JOIN users u ON u.id = pl.student_id
+                                              WHERE pl.parent_id = ? AND pl.status = 'active' ORDER BY u.firstname''', (uid,))]
+        elif role == 'student':
+            p['parents'] = [{'id': r[0], 'name': _full_name(r[1], r[2], 'Parent')}
+                            for r in rows('''SELECT u.id, u.firstname, u.lastname FROM parent_links pl JOIN users u ON u.id = pl.parent_id
+                                             WHERE pl.student_id = ? AND pl.status = 'active' ORDER BY u.firstname''', (uid,))]
+        alerts = []
+        susp = _suspension(conn, uid)
+        if susp:
+            alerts.append({'level': 'bad', 'icon': 'fa-user-lock', 'text': 'Account suspended' + (f": {susp['reason']}" if susp['reason'] else ''), 'href': f'/admin-users?id={uid}'})
+        n = one("SELECT COUNT(*) FROM plan_payments WHERE status = 'pending' AND (parent_id = ? OR student_id = ?)", (uid, uid))
+        n += one("SELECT COUNT(*) FROM tutoring_payments WHERE status = 'pending' AND parent_id = ?", (uid,))
+        if n:
+            alerts.append({'level': 'warn', 'icon': 'fa-receipt', 'text': f"{n} payment{'s' if n != 1 else ''} waiting to be checked", 'href': '/admin-payments'})
+        for t in rows("SELECT id, subject FROM complaints WHERE user_id = ? AND COALESCE(status, 'pending') != 'resolved' ORDER BY id DESC LIMIT 3", (uid,)):
+            alerts.append({'level': 'info', 'icon': 'fa-headset', 'text': f"Open support ticket: “{(t[1] or 'No subject')[:60]}”", 'href': '/admin_support'})
+        n = one("SELECT COUNT(*) FROM message_reports WHERE reported_id = ? AND COALESCE(status, 'open') = 'open'", (uid,))
+        if n:
+            alerts.append({'level': 'bad', 'icon': 'fa-flag', 'text': f"Reported by others {n} time{'s' if n != 1 else ''} (open)", 'href': f'/admin-users?id={uid}'})
+        n = one('SELECT COUNT(*) FROM mod_warnings WHERE user_id = ?', (uid,))
+        if n:
+            alerts.append({'level': 'warn', 'icon': 'fa-triangle-exclamation', 'text': f"{n} community warning{'s' if n != 1 else ''}", 'href': '/admin-reviews'})
+        if one('SELECT 1 FROM message_blocks WHERE blocker_id = ? AND blocked_id = ?', (uid, me)):
+            alerts.append({'level': 'bad', 'icon': 'fa-ban', 'text': 'They blocked you, so they won’t get new messages from you', 'href': None})
+        p['alerts'] = alerts
+        return jsonify({'success': True, 'person': p})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/inbox/replies', methods=['GET', 'POST'])
+def admin_inbox_replies():
+    """Your saved replies. GET lists them (the starter set if you have none yet). POST {"text"} adds one."""
+    g = _admin_guard()
+    if g:
+        return g
+    me = session['user_id']
+    conn = _links_db()
+    try:
+        _inbox_tables(conn)
+        mine = conn.execute('SELECT id, text FROM admin_saved_replies WHERE admin_id = ? ORDER BY id', (me,)).fetchall()
+        _mod_tables(conn)
+        if not mine and not conn.execute('SELECT 1 FROM mod_settings WHERE key = ?', (f'replies_seeded:{me}',)).fetchone():
+            for t in INBOX_DEFAULT_REPLIES:
+                conn.execute('INSERT INTO admin_saved_replies (admin_id, text, created_at) VALUES (?, ?, ?)', (me, t, _iso(_utc_now())))
+            conn.execute('INSERT OR REPLACE INTO mod_settings (key, value) VALUES (?, ?)', (f'replies_seeded:{me}', '1'))
+            conn.commit()
+            mine = conn.execute('SELECT id, text FROM admin_saved_replies WHERE admin_id = ? ORDER BY id', (me,)).fetchall()
+        if request.method == 'POST':
+            text = re.sub(r'\s+', ' ', str((request.get_json(silent=True) or {}).get('text') or '')).strip()
+            if len(text) < 3:
+                return jsonify({'success': False, 'message': 'Write the reply first.'}), 400
+            if len(text) > 500:
+                return jsonify({'success': False, 'message': 'Keep a saved reply under 500 characters.'}), 400
+            if len(mine) >= 30:
+                return jsonify({'success': False, 'message': 'You can keep up to 30 saved replies. Delete one first.'}), 400
+            conn.execute('INSERT INTO admin_saved_replies (admin_id, text, created_at) VALUES (?, ?, ?)', (me, text, _iso(_utc_now())))
+            conn.commit()
+            mine = conn.execute('SELECT id, text FROM admin_saved_replies WHERE admin_id = ? ORDER BY id', (me,)).fetchall()
+        return jsonify({'success': True, 'replies': [{'id': r['id'], 'text': r['text']} for r in mine]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/inbox/replies/<int:rid>', methods=['DELETE'])
+def admin_inbox_reply_delete(rid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _inbox_tables(conn)
+        conn.execute('DELETE FROM admin_saved_replies WHERE id = ? AND admin_id = ?', (rid, session['user_id']))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/inbox/find')
+def admin_inbox_find():
+    """People to start a conversation with: ?q= (name or email, at least 2 letters)."""
+    g = _admin_guard()
+    if g:
+        return g
+    q = (request.args.get('q') or '').strip()[:60]
+    if len(q) < 2:
+        return jsonify({'success': True, 'people': []})
+    conn = _links_db()
+    try:
+        like = f'%{q.lower()}%'
+        rows = conn.execute("""SELECT id, firstname, lastname, avatar_filename, COALESCE(role, 'student') AS role FROM users
+                               WHERE id != ? AND (LOWER(COALESCE(firstname, '') || ' ' || COALESCE(lastname, '')) LIKE ? OR LOWER(COALESCE(email, '')) LIKE ?)
+                               ORDER BY firstname, lastname LIMIT 12""", (session['user_id'], like, like)).fetchall()
+        return jsonify({'success': True, 'people': [{'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'No name'), 'role': r['role'],
+                                                     'avatar_url': get_avatar_url(r['id'], r['avatar_filename'])} for r in rows]})
+    finally:
+        conn.close()
+
+
+SUPPORT_PRIORITY_ORDER = {'urgent': 0, 'high': 1, 'medium': 2, 'low': 3}
+
+
 _SUPPORT_SPLIT = re.compile(r'\n*--- (Added|Support replied) ([^()\n]*?) \(Nairobi time\) ---\n')
 
 
@@ -18025,6 +21661,282 @@ def _support_added_times(conn, tid=None):
     return out
 
 
+def _support_row_facts(r, added=None):
+    """Works out where a ticket stands from its thread."""
+    th = _support_thread(r['description'], r['created_at'], r['response'], r['response_date'], (added or {}).get(r['id']))
+    replies = [e for e in th if e['who'] == 'support']
+    last_person = max((e['at'] or '' for e in th if e['who'] == 'person'), default='')
+    last_support = max((e['at'] or '' for e in replies), default='')
+    resolved = r['status'] == 'resolved'
+    needs = not resolved and (not replies or last_person > last_support)
+    waiting_since = None
+    if needs:
+        later = [e['at'] for e in th if e['who'] == 'person' and (e['at'] or '') > last_support and e['at']]
+        waiting_since = min(later) if later else _an_iso(r['created_at'])
+    last = max(th, key=lambda e: e['at'] or '')
+    return {'thread': th, 'needs': needs, 'waiting_on_person': not resolved and not needs, 'waiting_since': waiting_since,
+            'first_reply_at': min((e['at'] for e in replies if e['at']), default=None),
+            'updated_by_person': bool(replies) and needs, 'replies': len(replies),
+            'last_at': max(last_person, last_support) or _an_iso(r['created_at']),
+            'preview': (('You: ' if last['who'] == 'support' else ('Added: ' if last['kind'] == 'added' else '')) + (last['text'] or ''))[:160]}
+
+
+def _support_rows(conn, where='', args=()):
+    return conn.execute(f'''SELECT c.id, c.user_id, c.subject, c.description, c.category, c.priority, c.status, c.is_read,
+                                   c.response, c.response_date, c.created_at, c.user_seen_reply,
+                                   u.firstname, u.lastname, u.email, COALESCE(u.role, 'student') AS role
+                            FROM complaints c LEFT JOIN users u ON u.id = c.user_id {where}
+                            ORDER BY c.id DESC''', args).fetchall()
+
+
+def _support_item(r, f):
+    return {'id': r['id'], 'user_id': r['user_id'], 'subject': r['subject'] or 'No subject', 'category': r['category'] or 'other',
+            'priority': r['priority'] or 'medium', 'status': r['status'] or 'pending', 'new': not r['is_read'],
+            'name': _full_name(r['firstname'], r['lastname'], 'Deleted account'), 'role': r['role'], 'email': r['email'] or '',
+            'created_at': _an_iso(r['created_at']), 'needs': f['needs'], 'waiting_on_person': f['waiting_on_person'],
+            'waiting_since': f['waiting_since'], 'updated_by_person': f['updated_by_person'], 'replies': f['replies'],
+            'last_at': f['last_at'], 'preview': f['preview'],
+            'seen_reply': bool(r['response'] and r['user_seen_reply'] and _an_iso(r['user_seen_reply']) >= (_an_iso(r['response_date']) or ''))}
+
+
+@app.route('/api/admin/support')
+def admin_support_list():
+    """GET ?tab=needs|waiting|resolved|all &q= &category= &priority= &sort=urgent|old|new"""
+    g = _admin_guard()
+    if g:
+        return g
+    tab = request.args.get('tab') or 'needs'
+    q = (request.args.get('q') or '').strip().lower().lstrip('#')
+    cat = request.args.get('category') or ''
+    pri = request.args.get('priority') or ''
+    sort = request.args.get('sort') or 'urgent'
+    conn = _links_db()
+    try:
+        _support_tables(conn)
+        conn.commit()
+        items, firsts = [], []
+        month = _iso(_utc_now() - timedelta(days=30))
+        added = _support_added_times(conn)
+        for r in _support_rows(conn):
+            f = _support_row_facts(r, added)
+            x = _support_item(r, f)
+            x['_text'] = ' '.join(e['text'] or '' for e in f['thread']).lower()
+            items.append(x)
+            if f['first_reply_at'] and x['created_at'] and x['created_at'] >= month:
+                d1, d2 = _parse_any(x['created_at']), _parse_any(f['first_reply_at'])
+                if d1 and d2 and d2 >= d1:
+                    firsts.append((d2 - d1).total_seconds())
+        week = _iso(_utc_now() - timedelta(days=7))
+        ev = {k: n for k, n in conn.execute('SELECT kind, COUNT(*) FROM support_events WHERE created_at >= ? GROUP BY kind', (week,)).fetchall()}
+        firsts.sort()
+        needs = [x for x in items if x['needs']]
+        waits = sorted(x['waiting_since'] for x in needs if x['waiting_since'])
+        urgent = [x for x in items if x['status'] != 'resolved' and x['priority'] == 'urgent']
+        open_ = [x for x in items if x['status'] != 'resolved']
+        kpis = {'needs': len(needs), 'oldest_wait': waits[0] if waits else None,
+                'urgent': len(urgent), 'urgent_cats': sorted({x['category'] for x in urgent}),
+                'open': len(open_), 'waiting_on_person': sum(1 for x in items if x['waiting_on_person']),
+                'first_reply_min': round(firsts[len(firsts) // 2] / 60) if firsts else None, 'first_reply_samples': len(firsts),
+                'resolved_7': ev.get('resolved', 0), 'reopened_7': ev.get('reopened', 0), 'total': len(items)}
+        counts = {'needs': len(needs), 'waiting': kpis['waiting_on_person'], 'resolved': sum(1 for x in items if x['status'] == 'resolved'), 'all': len(items)}
+        pool = {'needs': needs, 'waiting': [x for x in items if x['waiting_on_person']],
+                'resolved': [x for x in items if x['status'] == 'resolved']}.get(tab, items)
+        if cat:
+            pool = [x for x in pool if x['category'] == cat]
+        if pri:
+            pool = [x for x in pool if x['priority'] == pri]
+        if q:
+            pool = [x for x in pool if q == str(x['id']) or q.lstrip('0') == str(x['id']) or q in x['subject'].lower()
+                    or q in x['name'].lower() or q in x['email'].lower() or q in x['_text']]
+        if sort == 'old':
+            pool.sort(key=lambda x: x['waiting_since'] or x['last_at'] or '')
+        elif sort == 'new':
+            pool.sort(key=lambda x: x['last_at'] or '', reverse=True)
+        else:
+            pool.sort(key=lambda x: x['waiting_since'] or x['last_at'] or '')
+            pool.sort(key=lambda x: (x['status'] == 'resolved', SUPPORT_PRIORITY_ORDER.get(x['priority'], 2)))
+            if tab in ('resolved', 'all'):
+                pool.sort(key=lambda x: x['status'] == 'resolved')
+        cats = sorted({x['category'] for x in items} | {'technical', 'billing', 'payments', 'account', 'safety', 'other'})
+        for x in pool:
+            x.pop('_text', None)
+        return jsonify({'success': True, 'tickets': pool[:400], 'total': len(pool), 'counts': counts, 'kpis': kpis, 'categories': cats})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/support/<int:tid>')
+def admin_support_ticket(tid):
+    """One ticket: the whole conversation with private notes and status changes, and the sender's other tickets.
+    Opening it marks it as read."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _support_tables(conn)
+        rows = _support_rows(conn, 'WHERE c.id = ?', (tid,))
+        if not rows:
+            return jsonify({'success': False, 'message': 'This ticket no longer exists.'}), 404
+        r = rows[0]
+        conn.execute('UPDATE complaints SET is_read = 1 WHERE id = ?', (tid,))
+        conn.commit()
+        f = _support_row_facts(r, _support_added_times(conn, tid))
+        t = _support_item(r, f)
+        events = [dict(e, type='msg') for e in f['thread']]
+        for n in conn.execute('''SELECT n.id, n.text, n.created_at, u.firstname, u.lastname FROM support_notes n
+                                 LEFT JOIN users u ON u.id = n.admin_id WHERE n.ticket_id = ? ORDER BY n.id''', (tid,)).fetchall():
+            events.append({'type': 'note', 'id': n['id'], 'text': n['text'], 'at': n['created_at'], 'by': _full_name(n['firstname'], n['lastname'], 'An admin')})
+        for e in conn.execute('''SELECT e.kind, e.detail, e.created_at, u.firstname, u.lastname FROM support_events e
+                                 LEFT JOIN users u ON u.id = e.admin_id WHERE e.ticket_id = ? AND e.kind != 'added' ORDER BY e.id''', (tid,)).fetchall():
+            events.append({'type': 'event', 'kind': e['kind'], 'text': e['detail'] or '', 'at': e['created_at'],
+                           'by': _full_name(e['firstname'], e['lastname'], '') if e['firstname'] or e['lastname'] else ''})
+        events.sort(key=lambda e: (e['at'] or '', 0 if e['type'] == 'msg' else 1))
+        t['events'] = events
+        t['others'] = [{'id': o['id'], 'subject': o['subject'] or 'No subject', 'status': o['status'] or 'pending', 'created_at': _an_iso(o['created_at'])}
+                       for o in conn.execute('SELECT id, subject, status, created_at FROM complaints WHERE user_id = ? AND id != ? ORDER BY id DESC LIMIT 8',
+                                             (r['user_id'], tid)).fetchall()]
+        return jsonify({'success': True, 'ticket': t})
+    finally:
+        conn.close()
+
+
+def _support_event(conn, tid, kind, detail=''):
+    conn.execute('INSERT INTO support_events (ticket_id, kind, detail, admin_id, created_at) VALUES (?, ?, ?, ?, ?)',
+                 (tid, kind, detail, session.get('user_id'), _iso(_utc_now())))
+
+
+@app.route('/api/admin/support/<int:tid>', methods=['POST'])
+def admin_support_action(tid):
+    """{"action": "reply", "text", "resolve": bool} | {"action": "note", "text"} | {"action": "resolve"} | {"action": "reopen"}
+       | {"action": "set", "priority"?, "category"?}"""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    action = d.get('action') or ''
+    text = str(d.get('text') or '').strip()
+    conn = _links_db()
+    try:
+        _support_tables(conn)
+        r = conn.execute('SELECT * FROM complaints WHERE id = ?', (tid,)).fetchone()
+        if not r:
+            return jsonify({'success': False, 'message': 'This ticket no longer exists.'}), 404
+        subject = r['subject'] or 'your ticket'
+        if action == 'reply':
+            if len(text) < 2:
+                return jsonify({'success': False, 'message': 'Write your reply first.'}), 400
+            if len(text) > 5000:
+                return jsonify({'success': False, 'message': 'Please keep a reply under 5,000 characters.'}), 400
+            desc = r['description'] or ''
+            if r['response']:
+                when_ = to_iso_utc(r['response_date']) or ''
+                try:
+                    stamp = (datetime.fromisoformat(when_.replace('Z', '+00:00')) + timedelta(hours=3)).strftime('%d %b %Y, %H:%M')
+                except ValueError:
+                    stamp = ''
+                desc = f"{desc}\n\n--- Support replied {stamp} (Nairobi time) ---\n{r['response']}"[:20000]
+            resolve = bool(d.get('resolve'))
+            was_resolved = r['status'] == 'resolved'
+            new_status = 'resolved' if resolve or was_resolved else 'in-progress'
+            conn.execute("UPDATE complaints SET description = ?, response = ?, response_date = CURRENT_TIMESTAMP, status = ?, is_read = 1 WHERE id = ?",
+                         (desc, text, new_status, tid))
+            create_notification(conn, r['user_id'], (f'Resolved: {subject}' if resolve else f'Support replied: {subject}')[:120], text[:120],
+                                icon='fa-check-circle' if resolve else 'fa-headset', color='green' if resolve else 'blue')
+            if resolve and not was_resolved:
+                _support_event(conn, tid, 'resolved', 'Resolved with a reply')
+            admin_log(conn, 'Replied to ticket' + (' and resolved it' if resolve else ''), 'ticket', tid, text[:200])
+        elif action == 'note':
+            if len(text) < 2:
+                return jsonify({'success': False, 'message': 'Write the note first.'}), 400
+            if len(text) > 3000:
+                return jsonify({'success': False, 'message': 'Please keep a note under 3,000 characters.'}), 400
+            conn.execute('INSERT INTO support_notes (ticket_id, admin_id, text, created_at) VALUES (?, ?, ?, ?)',
+                         (tid, session.get('user_id'), text, _iso(_utc_now())))
+        elif action == 'resolve':
+            if r['status'] == 'resolved':
+                return jsonify({'success': False, 'message': 'This ticket is already resolved.'}), 409
+            conn.execute("UPDATE complaints SET status = 'resolved', is_read = 1 WHERE id = ?", (tid,))
+            create_notification(conn, r['user_id'], f'Resolved: {subject}'[:120], 'Your ticket has been marked as resolved.',
+                                icon='fa-check-circle', color='green')
+            _support_event(conn, tid, 'resolved', 'Resolved without a reply')
+            admin_log(conn, 'Resolved ticket', 'ticket', tid, subject[:200])
+        elif action == 'reopen':
+            if r['status'] != 'resolved':
+                return jsonify({'success': False, 'message': 'This ticket is already open.'}), 409
+            conn.execute("UPDATE complaints SET status = 'in-progress' WHERE id = ?", (tid,))
+            _support_event(conn, tid, 'reopened', 'Reopened by an admin')
+            admin_log(conn, 'Reopened ticket', 'ticket', tid, subject[:200])
+        elif action == 'set':
+            changes = []
+            p, c = d.get('priority'), d.get('category')
+            if p:
+                if p not in VALID_COMPLAINT_PRIORITIES:
+                    return jsonify({'success': False, 'message': 'Unknown priority.'}), 400
+                if p != r['priority']:
+                    conn.execute('UPDATE complaints SET priority = ? WHERE id = ?', (p, tid))
+                    changes.append(f"Priority: {r['priority'] or 'medium'} → {p}")
+            if c:
+                if c not in VALID_COMPLAINT_CATEGORIES:
+                    return jsonify({'success': False, 'message': 'Unknown category.'}), 400
+                if c != r['category']:
+                    conn.execute('UPDATE complaints SET category = ? WHERE id = ?', (c, tid))
+                    changes.append(f"Category: {r['category'] or 'other'} → {c}")
+            for ch in changes:
+                _support_event(conn, tid, 'changed', ch)
+            if changes:
+                admin_log(conn, 'Changed ticket', 'ticket', tid, '; '.join(changes))
+        else:
+            return jsonify({'success': False, 'message': 'Unknown action.'}), 400
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/support/export.csv')
+def admin_support_export():
+    g = _admin_guard()
+    if g:
+        return g
+    import csv as _csv
+    import io as _io
+    conn = _links_db()
+    try:
+        _support_tables(conn)
+        buf = _io.StringIO()
+        w = _csv.writer(buf)
+        w.writerow(['Ticket', 'Subject', 'From', 'Role', 'Email', 'Category', 'Priority', 'Status', 'Sent (UTC)', 'First reply (UTC)',
+                    'Replies', 'Needs a reply', 'Last activity (UTC)'])
+        added = _support_added_times(conn)
+        for r in _support_rows(conn):
+            f = _support_row_facts(r, added)
+            x = _support_item(r, f)
+            row = [x['id'], x['subject'], x['name'], x['role'], x['email'], x['category'], x['priority'], x['status'], x['created_at'] or '',
+                   f['first_reply_at'] or '', x['replies'], 'yes' if x['needs'] else 'no', x['last_at'] or '']
+            w.writerow([("'" + v) if isinstance(v, str) and v[:1] in '=+-@' else v for v in row])
+        admin_log(conn, 'Exported tickets', 'ticket', None, '')
+        conn.commit()
+        return Response('﻿' + buf.getvalue(), mimetype='text/csv',
+                        headers={'Content-Disposition': f"attachment; filename=eschool-tickets-{_utc_now().strftime('%Y-%m-%d')}.csv"})
+    finally:
+        conn.close()
+
+
+ANNOUNCE_AUDIENCES = {'all': 'Everyone', 'student': 'Learners', 'teacher': 'Teachers', 'parent': 'Parents', 'person': 'One person'}
+
+
+ANNOUNCE_KINDS = {'news': ('fa-bullhorn', 'blue'), 'content': ('fa-book-open', 'orange'),
+                  'reminder': ('fa-bell', 'green'), 'important': ('fa-triangle-exclamation', 'red'),
+                  'warning': ('fa-scale-balanced', 'red')}     # a notice to one person, e.g. after a confirmed report
+
+
+ANNOUNCE_PAGES = {'/dashboard': 'Dashboard', '/courses': 'Courses', '/resourses': 'Resources', '/live': 'Live classes',
+                  '/strategies': 'Learning strategies', '/careerD': 'Career growth', '/schedule': 'Schedule', '/progres': 'Progress',
+                  '/plans': 'Plans', '/teachers': 'Teachers', '/leaderboard': 'Leaderboard', '/achievements': 'Achievements',
+                  '/support': 'Help & Support', '/settings': 'Settings'}
+
+
 def _announce_columns(conn):
     cols = {r[1] for r in conn.execute('PRAGMA table_info(announcements)').fetchall()}
     if 'kind' not in cols:
@@ -18033,6 +21945,209 @@ def _announce_columns(conn):
         conn.execute('ALTER TABLE announcements ADD COLUMN link_label TEXT')
     if 'target_id' not in cols:
         conn.execute('ALTER TABLE announcements ADD COLUMN target_id INTEGER')
+
+
+def _announce_reach(conn, me):
+    """Who each group really reaches: learners, teachers and parents (not admins), not deactivated,
+    and not people who switched announcements off."""
+    _notify_prefs_table(conn)
+    off = {r[0] for r in conn.execute("SELECT user_id FROM notification_prefs WHERE category = 'announcements' AND enabled = 0").fetchall()}
+    gone = deactivated_user_ids(conn)
+    out = {k: {'ids': [], 'off': 0} for k in ('student', 'teacher', 'parent')}
+    for uid, role in conn.execute("SELECT id, COALESCE(role, 'student') FROM users WHERE id != ?", (me,)).fetchall():
+        if role not in out or uid in gone:
+            continue
+        if uid in off:
+            out[role]['off'] += 1
+        else:
+            out[role]['ids'].append(uid)
+    out['all'] = {'ids': out['student']['ids'] + out['teacher']['ids'] + out['parent']['ids'],
+                  'off': out['student']['off'] + out['teacher']['off'] + out['parent']['off']}
+    return out
+
+
+@app.route('/api/admin/announcements', methods=['GET', 'POST'])
+def admin_announcements():
+    """GET: history, how many each group reaches, pages a button can open.
+    POST {audience: all|student|teacher|parent, kind: news|content|reminder|important, title, message, link?, link_label?}"""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        _announce_columns(conn)
+        reach = _announce_reach(conn, session['user_id'])
+        if request.method == 'GET':
+            rows = conn.execute('''SELECT a.*, u.firstname, u.lastname, t.firstname AS tf, t.lastname AS tl, t.role AS trole,
+                                    (SELECT COUNT(*) FROM notifications n WHERE n.action = 'announcement' AND n.ref_id = a.id AND n.is_read = 1) AS seen
+                                   FROM announcements a LEFT JOIN users u ON u.id = a.admin_id LEFT JOIN users t ON t.id = a.target_id
+                                   ORDER BY a.id DESC LIMIT 100''').fetchall()
+            conn.commit()
+            return jsonify({'success': True,
+                            'sizes': {k: len(v['ids']) for k, v in reach.items()}, 'off': {k: v['off'] for k, v in reach.items()},
+                            'pages': [{'path': p, 'label': l} for p, l in ANNOUNCE_PAGES.items()],
+                            'announcements': [{
+                                'id': r['id'], 'audience': r['audience'], 'target_id': r['target_id'],
+                                'target_name': _full_name(r['tf'], r['tl'], 'Deleted account') if r['audience'] == 'person' else None,
+                                'target_role': (r['trole'] or 'student') if r['audience'] == 'person' else None,
+                                'audience_label': _full_name(r['tf'], r['tl'], 'Deleted account') if r['audience'] == 'person' else ANNOUNCE_AUDIENCES.get(r['audience'], r['audience']),
+                                'kind': r['kind'] or 'news', 'title': r['title'], 'message': r['message'], 'link': r['link'], 'link_label': r['link_label'],
+                                'recipients': r['recipients'], 'seen': r['seen'], 'by': _full_name(r['firstname'], r['lastname'], 'Admin'),
+                                'created_at': _an_iso(r['created_at']), 'withdrawn_at': _an_iso(r['withdrawn_at'])} for r in rows]})
+        d = request.get_json(silent=True) or {}
+        aud = d.get('audience')
+        kind = d.get('kind') if d.get('kind') in ANNOUNCE_KINDS else 'news'
+        title = re.sub(r'\s+', ' ', str(d.get('title') or '')).strip()[:100]
+        msg = str(d.get('message') or '').strip()[:500]
+        link = str(d.get('link') or '').strip()[:200]
+        label = re.sub(r'\s+', ' ', str(d.get('link_label') or '')).strip()[:30]
+        if aud not in ANNOUNCE_AUDIENCES:
+            return jsonify({'success': False, 'message': 'Choose who should get it.'}), 400
+        if len(title) < 3 or len(msg) < 10:
+            return jsonify({'success': False, 'message': 'Add a title and a message of at least 10 characters.'}), 400
+        if link and link not in ANNOUNCE_PAGES:
+            return jsonify({'success': False, 'message': 'Choose the page the button opens from the list.'}), 400
+        if link and not label:
+            label = 'Open ' + ANNOUNCE_PAGES[link]
+        target = None
+        if aud == 'person':
+            # a notice to one person always arrives, even if they switched announcements off
+            try:
+                target = int(d.get('user_id'))
+            except (TypeError, ValueError):
+                target = None
+            t = conn.execute("SELECT id, firstname, lastname, COALESCE(role, 'student') AS role FROM users WHERE id = ?", (target,)).fetchone() if target else None
+            if not t or t['id'] == session['user_id']:
+                return jsonify({'success': False, 'message': 'Choose the person to send it to.'}), 400
+            ids = [t['id']]
+            target_name = _full_name(t['firstname'], t['lastname'], 'this person')
+        else:
+            ids = reach[aud]['ids']
+        if not ids:
+            return jsonify({'success': False, 'message': 'Nobody in this group can get announcements right now.'}), 400
+        now = _iso(_utc_now())
+        cur = conn.execute('INSERT INTO announcements (admin_id, audience, kind, title, message, link, link_label, created_at, target_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                           (session['user_id'], aud, kind, title, msg, link or None, label or None, now, ids[0] if aud == 'person' else None))
+        aid = cur.lastrowid
+        icon, color = ANNOUNCE_KINDS[kind]
+        conn.executemany('INSERT INTO notifications (user_id, title, message, icon, color, action, ref_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                         [(uid, title, msg, icon, color, 'announcement', aid) for uid in ids])
+        conn.execute('UPDATE announcements SET recipients = ? WHERE id = ?', (len(ids), aid))
+        if aud == 'person':
+            # shows in the person's file on the Users page
+            admin_log(conn, 'Sent a ' + ('warning' if kind == 'warning' else 'notice'), 'user', ids[0], f"\"{title}\": {msg[:300]}")
+        else:
+            admin_log(conn, 'Sent announcement', 'announcement', aid, f"\"{title}\" to {ANNOUNCE_AUDIENCES[aud]} ({len(ids)} people)")
+        conn.commit()
+        return jsonify({'success': True, 'id': aid, 'recipients': len(ids), 'skipped': 0 if aud == 'person' else reach[aud]['off'],
+                        'to': target_name if aud == 'person' else None})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/announcements/<int:aid>', methods=['DELETE'])
+def admin_withdraw_announcement(aid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        a = conn.execute('SELECT * FROM announcements WHERE id = ?', (aid,)).fetchone()
+        if not a or a['withdrawn_at']:
+            return jsonify({'success': False, 'message': 'Already withdrawn.'}), 404
+        n = conn.execute("DELETE FROM notifications WHERE action = 'announcement' AND ref_id = ?", (aid,)).rowcount
+        conn.execute('UPDATE announcements SET withdrawn_at = ? WHERE id = ?', (_iso(_utc_now()), aid))
+        admin_log(conn, 'Withdrew announcement', 'announcement', aid, f"\"{a['title']}\" (removed from {n} bells)")
+        conn.commit()
+        return jsonify({'success': True, 'removed': n})
+    finally:
+        conn.close()
+
+
+ADMIN_LOG_GROUPS = {
+    'user': ('user',), 'payment': ('payment', 'refund'), 'live': ('live', 'recording', 'lesson'),
+    'content': ('resource', 'planner', 'announcement'), 'community': ('review', 'opinion', 'moderation'), 'support': ('ticket',),
+}
+
+
+ADMIN_LOG_VIEW_ACTIONS = ('Viewed person file',)      # looking, not changing: hidden unless asked for
+
+
+@app.route('/api/admin/log')
+def admin_log_list():
+    """GET ?type=<group> &q= &admin=<id> &days=1|7|30|0 &views=1 &offset= (100 per page, newest first)"""
+    g = _admin_guard()
+    if g:
+        return g
+    q = (request.args.get('q') or '').strip().lower()[:100]
+    group = request.args.get('type') or ''
+    try:
+        admin_id = int(request.args.get('admin') or 0)
+        days = int(request.args.get('days') or 0)
+        offset = max(0, int(request.args.get('offset') or 0))
+    except ValueError:
+        admin_id, days, offset = 0, 0, 0
+    views = request.args.get('views') == '1'
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        where, args = [], []
+        if not views:
+            where.append('l.action NOT IN (%s)' % ','.join('?' * len(ADMIN_LOG_VIEW_ACTIONS)))
+            args += list(ADMIN_LOG_VIEW_ACTIONS)
+        if admin_id:
+            where.append('l.admin_id = ?'); args.append(admin_id)
+        if days > 0:
+            where.append(f"{_dt('l.created_at')} >= datetime('now', ?)"); args.append(f'-{days} days')
+        if q:
+            where.append("LOWER(l.action || ' ' || COALESCE(l.detail, '') || ' ' || COALESCE(u.firstname, '') || ' ' || COALESCE(u.lastname, '')) LIKE ?")
+            args.append(f'%{q}%')
+        base = 'FROM admin_log l LEFT JOIN users u ON u.id = l.admin_id' + (' WHERE ' + ' AND '.join(where) if where else '')
+        counts = {'': 0}
+        for t, n in conn.execute(f'SELECT COALESCE(l.target_type, \'\'), COUNT(*) {base} GROUP BY 1', args).fetchall():
+            counts[''] += n
+            for gk, types in ADMIN_LOG_GROUPS.items():
+                if t in types:
+                    counts[gk] = counts.get(gk, 0) + n
+        if group in ADMIN_LOG_GROUPS:
+            types = ADMIN_LOG_GROUPS[group]
+            base += (' AND ' if where else ' WHERE ') + 'l.target_type IN (%s)' % ','.join('?' * len(types))
+            args += list(types)
+        total = conn.execute(f'SELECT COUNT(*) {base}', args).fetchone()[0]
+        rows = conn.execute(f'SELECT l.*, u.firstname, u.lastname {base} ORDER BY l.id DESC LIMIT 100 OFFSET ?', args + [offset]).fetchall()
+        out = [{'id': r['id'], 'admin': _full_name(r['firstname'], r['lastname'], 'Removed admin'), 'admin_id': r['admin_id'],
+                'action': r['action'], 'type': r['target_type'] or '', 'target_id': r['target_id'], 'detail': r['detail'] or '',
+                'at': _an_iso(r['created_at'])} for r in rows]
+        admins = [{'id': r[0], 'name': _full_name(r[1], r[2], 'Removed admin')} for r in conn.execute(
+            'SELECT DISTINCT l.admin_id, u.firstname, u.lastname FROM admin_log l LEFT JOIN users u ON u.id = l.admin_id WHERE l.admin_id IS NOT NULL ORDER BY u.firstname').fetchall()]
+        return jsonify({'success': True, 'log': out, 'total': total, 'offset': offset, 'more': offset + len(out) < total,
+                        'counts': {k: counts.get(k, 0) for k in [''] + list(ADMIN_LOG_GROUPS)}, 'admins': admins})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/team')
+def admin_team():
+    """Admins on Eschool, for Settings."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _admin_tables(conn)
+        rows = conn.execute("SELECT id, firstname, lastname, email, avatar_filename FROM users WHERE role = 'admin' ORDER BY id").fetchall()
+        out = []
+        for r in rows:
+            last = conn.execute('SELECT created_at, action FROM admin_log WHERE admin_id = ? ORDER BY id DESC LIMIT 1', (r['id'],)).fetchone()
+            n = conn.execute('SELECT COUNT(*) FROM admin_log WHERE admin_id = ?', (r['id'],)).fetchone()[0]
+            out.append({'id': r['id'], 'name': _full_name(r['firstname'], r['lastname'], 'Admin'), 'email': r['email'],
+                        'avatar_url': get_avatar_url(r['id'], r['avatar_filename']) if r['avatar_filename'] else None,
+                        'actions': n, 'last_action': last['action'] if last else None, 'last_at': last['created_at'] if last else None})
+        return jsonify({'success': True, 'team': out, 'me': session['user_id']})
+    finally:
+        conn.close()
 
 
 ONLINE_PAY = {
@@ -18352,11 +22467,43 @@ B2C = {
 }
 
 
+_b2c_token = {'value': None, 'expires': 0}
+
+
 def _b2c_ready():
     o = ONLINE_PAY
     return bool(B2C['shortcode'] and B2C['initiator'] and B2C['credential']
                 and (B2C['key'] or o['mpesa_key']) and (B2C['secret'] or o['mpesa_secret'])
                 and o['site_url'].startswith('https://') and o['mpesa_callback_secret'])
+
+
+def _b2c_missing():
+    o, out = ONLINE_PAY, []
+    for k, name in (('shortcode', 'MPESA_B2C_SHORTCODE'), ('initiator', 'MPESA_B2C_INITIATOR'), ('credential', 'MPESA_B2C_SECURITY_CREDENTIAL')):
+        if not B2C[k]:
+            out.append(name)
+    if not (B2C['key'] or o['mpesa_key']):
+        out.append('MPESA_CONSUMER_KEY')
+    if not (B2C['secret'] or o['mpesa_secret']):
+        out.append('MPESA_CONSUMER_SECRET')
+    if not o['site_url'].startswith('https://'):
+        out.append('SITE_URL (https)')
+    if not o['mpesa_callback_secret']:
+        out.append('MPESA_CALLBACK_SECRET')
+    return out
+
+
+def _b2c_auth():
+    if not B2C['key']:
+        return _daraja_auth()            # same Daraja app as the payment prompts
+    if _b2c_token['value'] and _b2c_token['expires'] > _ptime.time() + 60:
+        return _b2c_token['value']
+    res = _rq.get(_daraja_base() + '/oauth/v1/generate?grant_type=client_credentials', auth=(B2C['key'], B2C['secret']), timeout=20)
+    if res.status_code != 200:
+        raise ValueError('M-Pesa is not answering right now. Try again in a minute.')
+    j = res.json()
+    _b2c_token.update(value=j['access_token'], expires=_ptime.time() + int(j.get('expires_in', 3599)))
+    return _b2c_token['value']
 
 
 def _payout_tables(conn):
@@ -18403,6 +22550,13 @@ def _teacher_stripe(conn, teacher_id, refresh=False):
         except (ValueError, _rq.RequestException):
             pass
     return {'account_id': r[0], 'ready': bool(r[1]), 'details_due': r[2]}
+
+
+def _teacher_stripe_ready_id(conn, teacher_id):
+    if not _connect_ready():
+        return None
+    t = _teacher_stripe(conn, teacher_id, refresh=True)
+    return t['account_id'] if t and t['ready'] else None
 
 
 def _payout_setting(conn, key):
@@ -18496,6 +22650,452 @@ def _mask_phone(p):
     if p.startswith('254') and len(p) == 12:
         p = '0' + p[3:]                  # show it the way people write it: 0712 ••• 678
     return (p[:4] + ' ••• ' + p[-3:]) if len(p) >= 9 else p
+
+
+def _payout_send(conn, teacher_id, month, by=None, reference=None):
+    """Pays one teacher for one month. reference given -> sent by hand (an admin typed the code).
+    Otherwise sends with M-Pesa B2C. Returns (ok, message)."""
+    due, pct = _payout_due(conn, month)
+    t = due.get(teacher_id)
+    if not t or not t['lesson_ids'] or t['net'] <= 0:
+        return False, 'Nothing to pay for that month.'
+    if month >= _this_month():
+        return False, 'A month can be paid once it is over.'
+    phone = _payout_phone(conn, teacher_id)
+    now = _iso(_utc_now())
+    manual = bool(reference)
+    acct = None if manual else _teacher_stripe_ready_id(conn, teacher_id)     # Stripe first, when the teacher set it up
+    if not manual and not acct:
+        if not _b2c_ready():
+            return False, (f"{t['name']} hasn't finished setting up Stripe, and M-Pesa sending isn't set up. "
+                           'Send the money yourself and type the transaction code.' if _connect_ready() else
+                           'Automatic sending is not set up yet. Send the money yourself and type the transaction code.')
+        if not phone:
+            return False, f"{t['name']} has no payout number yet" + (' and hasn\'t set up Stripe.' if _connect_ready() else '.')
+    cur = conn.execute('''INSERT INTO teacher_payouts (teacher_id, month, lessons, gross, share_pct, fee, net, phone, method, status,
+                          reference, created_at, created_by, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                       (teacher_id, month, len(t['lesson_ids']), t['gross'], pct, t['fee'], t['net'], None if acct else phone,
+                        'manual' if manual else 'stripe' if acct else 'auto', 'paid' if manual else 'sending', reference, now, by, now if manual else None))
+    pid = cur.lastrowid
+    marks = ','.join('?' * len(t['lesson_ids']))
+    conn.execute(f'UPDATE tutoring_sessions SET payout_id = ? WHERE id IN ({marks}) AND payout_id IS NULL', [pid] + t['lesson_ids'])
+    label = datetime.strptime(month + '-01', '%Y-%m-%d').strftime('%B %Y')
+    if acct:
+        try:
+            tr = _stripe('POST', '/transfers', {'amount': _stripe_amount(t['net']), 'currency': ONLINE_PAY['stripe_currency'],
+                                                'destination': acct, 'transfer_group': f'eschool-payout-{pid}',
+                                                'description': f'Eschool lessons {label}', 'metadata[payout_id]': pid,
+                                                'metadata[teacher_id]': teacher_id, 'metadata[month]': month},
+                         idem=f'eschool-payout-{pid}')
+        except (ValueError, _rq.RequestException) as e:
+            why = str(e) if isinstance(e, ValueError) else 'Stripe is not answering'
+            _payout_failed(conn, pid, f'Stripe: {why}')
+            return False, f"Stripe didn't send it to {t['name']}: {why}"
+        conn.execute("UPDATE teacher_payouts SET status = 'paid', reference = ?, paid_at = ? WHERE id = ?", (tr.get('id'), now, pid))
+        n = len(t['lesson_ids'])
+        create_notification(conn, teacher_id, 'You have been paid',
+                            f"Eschool sent you {_money(t['net'])} for {n} lesson{'s' if n != 1 else ''} in {label} (Eschool's {pct}% share taken off). "
+                            'It is in your Stripe account, and Stripe pays it into your bank on its usual schedule.', icon='fa-money-bill-wave', color='green')
+        admin_log(conn, 'Paid teacher', 'payout', pid, f"{t['name']} · {label} · {_money(t['net'])} · Stripe {tr.get('id')}")
+        return True, f"Sent {_money(t['net'])} to {t['name']} through Stripe."
+    if manual:
+        create_notification(conn, teacher_id, 'You have been paid',
+                            f"Eschool sent you {_money(t['net'])} for {len(t['lesson_ids'])} lesson{'s' if len(t['lesson_ids']) != 1 else ''} in {label}"
+                            f" (Eschool's {pct}% share taken off). Transaction code {reference}.", icon='fa-money-bill-wave', color='green')
+        admin_log(conn, 'Paid teacher', 'payout', pid, f"{t['name']} · {label} · {_money(t['net'])} · code {reference}")
+        return True, f"Marked as paid: {t['name']}, {_money(t['net'])}."
+    # automatic: ask M-Pesa to send it; the result comes back to /api/mpesa/b2c/result
+    o = ONLINE_PAY
+    body = {'OriginatorConversationID': f'eschool-payout-{pid}', 'InitiatorName': B2C['initiator'], 'SecurityCredential': B2C['credential'],
+            'CommandID': 'BusinessPayment', 'Amount': t['net'], 'PartyA': B2C['shortcode'], 'PartyB': phone,
+            'Remarks': f'Eschool lessons {label}'[:100], 'Occasion': f'Payout {pid}',
+            'QueueTimeOutURL': o['site_url'] + '/api/mpesa/b2c/timeout/' + o['mpesa_callback_secret'],
+            'ResultURL': o['site_url'] + '/api/mpesa/b2c/result/' + o['mpesa_callback_secret']}
+    try:
+        res = _rq.post(_daraja_base() + '/mpesa/b2c/v3/paymentrequest', json=body,
+                       headers={'Authorization': 'Bearer ' + _b2c_auth()}, timeout=30)
+        j = res.json() if res.content else {}
+    except (ValueError, _rq.RequestException) as e:
+        j = {'errorMessage': str(e)[:200]}
+    if str(j.get('ResponseCode')) == '0':
+        conn.execute('UPDATE teacher_payouts SET conversation_id = ? WHERE id = ?', (j.get('ConversationID') or j.get('OriginatorConversationID'), pid))
+        admin_log(conn, 'Sent teacher payout', 'payout', pid, f"{t['name']} · {label} · {_money(t['net'])} to {_mask_phone(phone)}")
+        return True, f"Sending {_money(t['net'])} to {t['name']}."
+    _payout_failed(conn, pid, j.get('errorMessage') or j.get('ResponseDescription') or 'M-Pesa refused the payment.')
+    return False, f"M-Pesa didn't send it to {t['name']}: {j.get('errorMessage') or j.get('ResponseDescription') or 'refused'}"
+
+
+def _payout_failed(conn, pid, why):
+    """The money didn't go: the lessons become payable again."""
+    conn.execute("UPDATE teacher_payouts SET status = 'failed', note = ? WHERE id = ? AND status != 'paid'", (str(why)[:300], pid))
+    conn.execute('UPDATE tutoring_sessions SET payout_id = NULL WHERE payout_id = ?', (pid,))
+    for (admin_id,) in conn.execute("SELECT id FROM users WHERE role = 'admin'").fetchall():
+        create_notification(conn, admin_id, 'Teacher payout failed', f'A payout could not be sent: {str(why)[:150]}. See Payments.',
+                            icon='fa-triangle-exclamation', color='red')
+
+
+def _money_month_bounds(month):
+    first = datetime.strptime(month + '-01', '%Y-%m-%d').replace(tzinfo=timezone(timedelta(hours=3)))
+    nxt = (first + timedelta(days=32)).replace(day=1)
+    return _iso(first.astimezone(timezone.utc)), _iso(nxt.astimezone(timezone.utc))
+
+
+@app.route('/api/admin/payouts/summary')
+def admin_payouts_summary():
+    """The money flow: received this month -> held -> owed to teachers -> Eschool's share, plus counts for the tabs."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        _payments_table(conn)
+        conn.commit()
+        month = _this_month()
+        a, b = _money_month_bounds(month)
+        received = 0
+        for tbl in ('plan_payments', 'tutoring_payments'):
+            received += conn.execute(f"SELECT COALESCE(SUM(amount), 0) FROM {tbl} WHERE status = 'confirmed' AND {_dt('COALESCE(decided_at, created_at)')} >= {_dt('?')} AND {_dt('COALESCE(decided_at, created_at)')} < {_dt('?')}",
+                                     (a, b)).fetchone()[0]
+        prices = _lesson_prices(conn)
+        held_lessons, held = 0, 0.0
+        for t in conn.execute("SELECT id, sessions_paid FROM tutoring WHERE COALESCE(sessions_paid, 0) > 0").fetchall():
+            used = conn.execute("SELECT COUNT(*) FROM tutoring_sessions WHERE tutoring_id = ? AND status IN ('completed', 'missed', 'review')", (t[0],)).fetchone()[0]
+            ref = conn.execute("SELECT COALESCE(SUM(sessions), 0) FROM tutoring_refunds WHERE tutoring_id = ? AND COALESCE(kind, 'end') = 'end'", (t[0],)).fetchone()[0]
+            n = max(0, (t[1] or 0) - used - ref)
+            held_lessons += n
+            held += n * prices.get(t[0], 0)
+        # owed: every finished lesson not paid out yet, any month
+        owed, fee_due, teachers = 0, 0, set()
+        months = sorted({_pay_month(s['starts_at']) for s in _payout_lessons(conn, "s.status IN ('completed', 'missed') AND s.payout_id IS NULL")} - {None})
+        for m in months:
+            due, _ = _payout_due(conn, m)
+            for t in due.values():
+                if t['net'] > 0:
+                    owed += t['net']; fee_due += t['fee']; teachers.add(t['teacher_id'])
+        share_month = conn.execute("SELECT COALESCE(SUM(fee), 0) FROM teacher_payouts WHERE status = 'paid' AND month = ?", (_prev_month(month),)).fetchone()[0]
+        refunds = conn.execute("SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM tutoring_refunds WHERE status = 'owed'").fetchone()
+        waiting = sum(1 for s in _payout_lessons(conn, "s.status IN ('review', 'missed') AND s.payout_id IS NULL") if _lesson_kind(s) == 'wait')
+        pending_in = conn.execute("SELECT (SELECT COUNT(*) FROM plan_payments WHERE status = 'pending') + (SELECT COUNT(*) FROM tutoring_payments WHERE status = 'pending')").fetchone()[0]
+        day = int(_payout_setting(conn, 'pay_day') or 1)
+        nd = _nairobi_dt()
+        nxt = nd.replace(day=day) if nd.day < day else (nd.replace(day=1) + timedelta(days=32)).replace(day=day)
+        return jsonify({'success': True, 'month': month, 'received': received, 'held': int(round(held)), 'held_lessons': held_lessons,
+                        'owed': owed, 'owed_teachers': len(teachers), 'fee_due': fee_due, 'share_last_month': share_month,
+                        'refunds_owed': refunds[1], 'refunds_count': refunds[0], 'missed': waiting, 'money_in_pending': pending_in,
+                        'share_pct': int(_payout_setting(conn, 'share_pct') or 0), 'pay_day': day, 'next_pay_day': nxt.strftime('%Y-%m-%d'),
+                        'auto': _payout_setting(conn, 'auto') == '1', 'b2c_ready': _b2c_ready(), 'b2c_missing': _b2c_missing(),
+                        'auto_ready': _b2c_ready() or _connect_ready(), 'currency': SITE_CURRENCY,
+                        'methods': {'card': _stripe_ready(), 'stripe_payouts': _connect_ready(), 'mpesa_code': _payments_ready(),
+                                    'mpesa_prompt': _stk_ready(), 'mpesa_payouts': _b2c_ready(),
+                                    'webhook': bool(ONLINE_PAY['stripe_webhook_secret']), 'site_url': ONLINE_PAY['site_url']}})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts')
+def admin_payouts_month():
+    """GET ?month=YYYY-MM: every teacher with lessons that month, what is due and what was paid."""
+    g = _admin_guard()
+    if g:
+        return g
+    month = (request.args.get('month') or _prev_month(_this_month()))[:7]
+    if not re.match(r'^\d{4}-\d{2}$', month):
+        return jsonify({'success': False, 'message': 'month must look like 2026-10'}), 400
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        conn.commit()
+        due, pct = _payout_due(conn, month)
+        paid = conn.execute('''SELECT p.*, u.firstname, u.lastname FROM teacher_payouts p LEFT JOIN users u ON u.id = p.teacher_id
+                               WHERE p.month = ? ORDER BY p.id''', (month,)).fetchall()
+        rows = {}
+        for t in due.values():
+            rows[t['teacher_id']] = dict(t, lesson_ids=None, payouts=[])
+        for p in paid:
+            r = rows.setdefault(p['teacher_id'], {'teacher_id': p['teacher_id'], 'name': _full_name(p['firstname'], p['lastname'], 'Teacher'),
+                                                  'taught': 0, 'absent': 0, 'waiting': 0, 'gross': 0, 'fee': 0, 'net': 0, 'subjects': [], 'families': 0, 'payouts': []})
+            r['payouts'].append({'id': p['id'], 'lessons': p['lessons'], 'gross': p['gross'], 'fee': p['fee'], 'net': p['net'], 'share_pct': p['share_pct'],
+                                 'status': p['status'], 'method': p['method'], 'reference': p['reference'], 'note': p['note'] or '',
+                                 'phone': _mask_phone(p['phone']), 'paid_at': _an_iso(p['paid_at']), 'created_at': _an_iso(p['created_at'])})
+        for r in rows.values():
+            phone = _payout_phone(conn, r['teacher_id'])
+            r['phone'] = _mask_phone(phone) if phone else None
+            r['has_phone'] = bool(phone)
+            st = _teacher_stripe(conn, r['teacher_id']) if _connect_ready() else None
+            r['stripe'] = bool(st and st['ready'])
+            r['stripe_started'] = bool(st) and not r['stripe']
+            r['can_auto'] = r['stripe'] or (bool(phone) and _b2c_ready())
+            r.pop('lesson_ids', None)
+        over = month < _this_month()
+        months = sorted({_pay_month(s[0]) for s in conn.execute("SELECT starts_at FROM tutoring_sessions WHERE status IN ('completed', 'missed', 'review')").fetchall()} - {None}
+                        | {r[0] for r in conn.execute('SELECT DISTINCT month FROM teacher_payouts').fetchall()} | {_this_month(), _prev_month(_this_month())})
+        return jsonify({'success': True, 'month': month, 'over': over, 'share_pct': pct, 'months': months,
+                        'teachers': sorted(rows.values(), key=lambda r: (-r['net'], r['name'])), 'currency': SITE_CURRENCY,
+                        'b2c_ready': _b2c_ready(), 'stripe_ready': _connect_ready(), 'auto_ready': _b2c_ready() or _connect_ready(),
+                        'auto': _payout_setting(conn, 'auto') == '1'})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/lessons')
+def admin_payouts_lessons():
+    """?teacher_id= &month=: each lesson of one teacher in one month, and how it counts."""
+    g = _admin_guard()
+    if g:
+        return g
+    month = (request.args.get('month') or '')[:7]
+    try:
+        tid = int(request.args.get('teacher_id') or 0)
+    except ValueError:
+        tid = 0
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        prices = _lesson_prices(conn)
+        out = []
+        for s in _payout_lessons(conn, 't.teacher_id = ?', (tid,)):
+            if _pay_month(s['starts_at']) != month:
+                continue
+            k = _lesson_kind(s)
+            out.append({'id': s['id'], 'starts_at': _an_iso(s['starts_at']), 'subject': s['subject'], 'status': s['status'], 'outcome': s['outcome'],
+                        'learner': _full_name(s['s_first'], s['s_last'], 'Learner'), 'counts': k, 'paid_out': bool(s['payout_id']),
+                        'price': int(round(prices.get(s['tutoring_id'], 0)))})
+        return jsonify({'success': True, 'lessons': out})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/pay', methods=['POST'])
+def admin_payouts_pay():
+    """{"month", "teacher_id"?, "reference"?}. With a reference: one teacher, sent by hand. Without: send automatically
+    to every ready teacher that month (or just teacher_id)."""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    month = str(d.get('month') or '')[:7]
+    ref = re.sub(r'\s+', '', str(d.get('reference') or '')).upper()[:30]
+    try:
+        tid = int(d.get('teacher_id') or 0)
+    except (TypeError, ValueError):
+        tid = 0
+    if not re.match(r'^\d{4}-\d{2}$', month):
+        return jsonify({'success': False, 'message': 'Choose the month.'}), 400
+    if ref and (not tid or not re.match(r'^[A-Z0-9]{6,30}$', ref)):
+        return jsonify({'success': False, 'message': 'Type the transaction code you got when you sent the money (letters and numbers).'}), 400
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        if ref:
+            ok, msg = _payout_send(conn, tid, month, by=session['user_id'], reference=ref)
+            conn.commit()
+            return jsonify({'success': ok, 'message': msg}), (200 if ok else 409)
+        due, _ = _payout_due(conn, month)
+        targets = [t for t in due.values() if t['net'] > 0 and (not tid or t['teacher_id'] == tid)]
+        results = []
+        for t in targets:
+            ok, msg = _payout_send(conn, t['teacher_id'], month, by=session['user_id'])
+            results.append({'teacher_id': t['teacher_id'], 'ok': ok, 'message': msg})
+        conn.commit()
+        if not results:
+            return jsonify({'success': False, 'message': 'Nobody is ready to be paid for that month.'}), 409
+        return jsonify({'success': any(r['ok'] for r in results), 'results': results,
+                        'message': '; '.join(r['message'] for r in results)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/missed')
+def admin_payouts_missed():
+    """Lessons that need a decision before any money moves: being checked, and learner absent not agreed yet."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        prices = _lesson_prices(conn)
+        out = []
+        for s in _payout_lessons(conn, "s.status IN ('review', 'missed') AND s.payout_id IS NULL"):
+            if _lesson_kind(s) != 'wait':
+                continue
+            try:
+                why = (json.loads(s['proof'] or '{}') or {}).get('why')
+            except (TypeError, ValueError):
+                why = None
+            out.append({'id': s['id'], 'starts_at': _an_iso(s['starts_at']), 'subject': s['subject'], 'kind': 'learner' if s['status'] == 'missed' else 'check',
+                        'teacher': _full_name(s['t_first'], s['t_last'], 'Teacher'), 'teacher_id': s['teacher_id'],
+                        'learner': _full_name(s['s_first'], s['s_last'], 'Learner'), 'parent': _full_name(s['p_first'], s['p_last'], 'Parent'),
+                        'parent_id': s['parent_id'], 'why': why, 'teacher_note': s['teacher_notes'] or '',
+                        'parent_note': ' '.join(x for x in (s['parent_report'], s['parent_comment']) if x) or '',
+                        'price': int(round(prices.get(s['tutoring_id'], 0)))})
+        return jsonify({'success': True, 'lessons': out})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/lessons/<int:sid>/decide', methods=['POST'])
+def admin_payouts_decide(sid):
+    """{"decision": "taught" | "learner_absent" | "moved" | "refund", "note"}
+       taught / learner_absent -> counts for the teacher; moved -> book it again, no money moves;
+       refund -> the teacher missed it: the parent gets this lesson's money back."""
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    dec = d.get('decision')
+    note = str(d.get('note') or '').strip()[:400]
+    if dec not in ('taught', 'learner_absent', 'moved', 'refund'):
+        return jsonify({'success': False, 'message': 'Choose what happened.'}), 400
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        rows = _payout_lessons(conn, 's.id = ?', (sid,))
+        if not rows:
+            return jsonify({'success': False, 'message': 'Lesson not found.'}), 404
+        s = rows[0]
+        if s['payout_id']:
+            return jsonify({'success': False, 'message': 'This lesson was already paid to the teacher.'}), 409
+        if s['status'] not in ('review', 'missed', 'completed'):
+            return jsonify({'success': False, 'message': 'This lesson was already decided.'}), 409
+        now = _iso(_utc_now())
+        status, outcome = {'taught': ('completed', 'taught'), 'learner_absent': ('missed', 'learner_absent'),
+                           'moved': ('cancelled', 'moved'), 'refund': ('cancelled', 'not_taught')}[dec]
+        conn.execute('''UPDATE tutoring_sessions SET status = ?, outcome = ?, decided_by = ?, decided_at = ?, decision_note = ?, updated_at = ?
+                        WHERE id = ?''', (status, outcome, session['user_id'], now, note or None, now, sid))
+        teacher = _full_name(s['t_first'], s['t_last'], 'the teacher')
+        learner = _full_name(s['s_first'], s['s_last'], 'your child')
+        start = _parse_any(s['starts_at'])
+        when = _when_for(s['parent_id'], start, '%a %d %b, %H:%M') if start else 'the booked time'
+        extra = f' Note: {note}' if note else ''
+        price = int(round(_lesson_prices(conn).get(s['tutoring_id'], 0)))
+        if dec == 'refund':
+            conn.execute("UPDATE tutoring SET sessions_paid = MAX(0, sessions_paid - 1) WHERE id = ?", (s['tutoring_id'],))
+            conn.execute('''INSERT INTO tutoring_refunds (tutoring_id, parent_id, teacher_id, student_id, sessions, amount, created_at, kind, session_id)
+                            VALUES (?, ?, ?, ?, 1, ?, ?, 'lesson', ?)''', (s['tutoring_id'], s['parent_id'], s['teacher_id'], s['student_id'], price, now, sid))
+            create_notification(conn, s['parent_id'], 'Money back for a missed lesson',
+                                f"{teacher} missed {learner}'s {s['subject']} lesson on {when}. Eschool will send you back {_money(price)} for it.{extra}",
+                                icon='fa-rotate-left', color='green', category='tutoring')
+            create_notification(conn, s['teacher_id'], 'Missed lesson',
+                                f"Your {s['subject']} lesson with {learner} on {when} counts as missed by you, so the family gets the money back.{extra}",
+                                icon='fa-scale-balanced', color='red', category='tutoring')
+        elif dec == 'moved':
+            for uid in dict.fromkeys((s['parent_id'], s['teacher_id'])):
+                create_notification(conn, uid, 'Lesson to book again',
+                                    f"The {s['subject']} lesson on {when} ({teacher} with {learner}) was moved as agreed. Book a new time; nothing is lost.{extra}",
+                                    icon='fa-calendar-plus', color='blue', category='tutoring')
+        else:
+            create_notification(conn, s['teacher_id'], 'Lesson counted',
+                                f"Your {s['subject']} lesson with {learner} on {when} counts " +
+                                ('as taught.' if dec == 'taught' else 'as missed by the learner, so you are paid for it.') + extra,
+                                icon='fa-scale-balanced', color='blue', category='tutoring')
+            create_notification(conn, s['parent_id'], 'Lesson checked',
+                                f"Eschool checked {learner}'s {s['subject']} lesson on {when}: " +
+                                ('it was taught.' if dec == 'taught' else 'the learner missed it, so it is used up.') + extra,
+                                icon='fa-scale-balanced', color='blue', category='tutoring')
+        admin_log(conn, 'Decided lesson', 'lesson', sid, f"{s['subject']} · {teacher} → {learner}: {dec}" + (f' · {note}' if note else ''))
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/held')
+def admin_payouts_held():
+    """Money held for lessons not taught yet, per family and teacher."""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        prices = _lesson_prices(conn)
+        out = []
+        for r in conn.execute('''SELECT t.id, t.subject, t.status, t.sessions_paid, t.teacher_id, t.parent_id, t.student_id,
+                                        tu.firstname AS tf, tu.lastname AS tl, su.firstname AS sf, su.lastname AS sl, pu.firstname AS pf, pu.lastname AS pl
+                                 FROM tutoring t LEFT JOIN users tu ON tu.id = t.teacher_id LEFT JOIN users su ON su.id = t.student_id
+                                 LEFT JOIN users pu ON pu.id = t.parent_id WHERE COALESCE(t.sessions_paid, 0) > 0''').fetchall():
+            c = {k: n for k, n in conn.execute('SELECT status, COUNT(*) FROM tutoring_sessions WHERE tutoring_id = ? GROUP BY status', (r['id'],)).fetchall()}
+            used = c.get('completed', 0) + c.get('missed', 0) + c.get('review', 0)
+            ref = conn.execute("SELECT COALESCE(SUM(sessions), 0) FROM tutoring_refunds WHERE tutoring_id = ? AND COALESCE(kind, 'end') = 'end'", (r['id'],)).fetchone()[0]
+            left = max(0, (r['sessions_paid'] or 0) - used - ref)
+            if not left:
+                continue
+            price = prices.get(r['id'], 0)
+            out.append({'id': r['id'], 'subject': r['subject'], 'status': r['status'], 'teacher': _full_name(r['tf'], r['tl'], 'Teacher'),
+                        'teacher_id': r['teacher_id'], 'learner': _full_name(r['sf'], r['sl'], 'Learner'), 'parent': _full_name(r['pf'], r['pl'], 'Parent'),
+                        'parent_id': r['parent_id'], 'paid': r['sessions_paid'] or 0, 'used': used, 'booked': c.get('scheduled', 0),
+                        'left': left, 'price': int(round(price)), 'held': int(round(left * price))})
+        out.sort(key=lambda x: -x['held'])
+        return jsonify({'success': True, 'held': out})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/settings', methods=['GET', 'PUT'])
+def admin_payouts_settings():
+    """{"share_pct": 0-50, "pay_day": 1-28, "auto": bool}"""
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        if request.method == 'PUT':
+            d = request.get_json(silent=True) or {}
+            changes = []
+            if 'share_pct' in d:
+                try:
+                    v = int(d['share_pct'])
+                except (TypeError, ValueError):
+                    v = -1
+                if not 0 <= v <= 50:
+                    return jsonify({'success': False, 'message': "Eschool's share must be between 0% and 50%."}), 400
+                conn.execute("INSERT OR REPLACE INTO payout_settings (key, value) VALUES ('share_pct', ?)", (str(v),)); changes.append(f'share {v}%')
+            if 'pay_day' in d:
+                try:
+                    v = int(d['pay_day'])
+                except (TypeError, ValueError):
+                    v = 0
+                if not 1 <= v <= 28:
+                    return jsonify({'success': False, 'message': 'Pay day must be between the 1st and the 28th.'}), 400
+                conn.execute("INSERT OR REPLACE INTO payout_settings (key, value) VALUES ('pay_day', ?)", (str(v),)); changes.append(f'pay day {v}')
+            if 'auto' in d:
+                conn.execute("INSERT OR REPLACE INTO payout_settings (key, value) VALUES ('auto', ?)", ('1' if d['auto'] else '0',))
+                changes.append('automatic ' + ('on' if d['auto'] else 'off'))
+            if changes:
+                admin_log(conn, 'Changed payment settings', 'payment', None, ', '.join(changes))
+            conn.commit()
+        return jsonify({'success': True, 'share_pct': int(_payout_setting(conn, 'share_pct') or 0), 'pay_day': int(_payout_setting(conn, 'pay_day') or 1),
+                        'auto': _payout_setting(conn, 'auto') == '1', 'b2c_ready': _b2c_ready(), 'b2c_missing': _b2c_missing()})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/payouts/teacher/<int:tid>/number', methods=['PUT'])
+def admin_payouts_teacher_number(tid):
+    """{"phone"}: the number a teacher is paid on (admins can fill it in for them)."""
+    g = _admin_guard()
+    if g:
+        return g
+    phone = _ke_phone((request.get_json(silent=True) or {}).get('phone'))
+    if not phone:
+        return jsonify({'success': False, 'message': 'Type an M-Pesa number like 0712 345 678.'}), 400
+    conn = _links_db()
+    try:
+        _payout_tables(conn)
+        if not conn.execute("SELECT 1 FROM users WHERE id = ? AND role = 'teacher'", (tid,)).fetchone():
+            return jsonify({'success': False, 'message': 'Teacher not found.'}), 404
+        conn.execute('INSERT OR REPLACE INTO teacher_payout_info (teacher_id, phone, updated_at, updated_by) VALUES (?, ?, ?, ?)',
+                     (tid, phone, _iso(_utc_now()), session['user_id']))
+        create_notification(conn, tid, 'Payout number saved', f'Eschool will pay your lessons to {_mask_phone(phone)}. Tell support if this is wrong.',
+                            icon='fa-mobile-screen', color='blue')
+        admin_log(conn, 'Set teacher payout number', 'user', tid, _mask_phone(phone))
+        conn.commit()
+        return jsonify({'success': True, 'phone': _mask_phone(phone)})
+    finally:
+        conn.close()
 
 
 @app.route('/api/teacher/stripe/connect', methods=['POST'])
@@ -18703,6 +23303,12 @@ def get_home_stats():
         conn.close()
     _home_stats_cache.update(at=now, data=data)
     return data
+
+
+@app.route('/')
+def learn():
+    """Public home page (Home/learn.html) with live numbers. Signed-in people go to their own page."""
+    return redirect_if_logged_in() or render_template('Home/learn.html', home_stats=get_home_stats())
 
 
 @app.route('/api/home-stats')
@@ -19493,6 +24099,17 @@ STRATEGY_TIPS = {
 }
 
 
+PLANNER_DEFAULT_SETTINGS = {
+    'remind_ready': {'on': True, 'at': '06:00'},
+    'remind_evening': {'on': True, 'at': '18:00'},
+    'remind_last': {'on': True, 'at': '20:30'},
+    'remind_parents': {'on': False, 'days': 3},
+}
+
+
+PLANNER_MAX_QUESTIONS = 15
+
+
 def _planner_tables(conn):
     conn.execute('''CREATE TABLE IF NOT EXISTS planner_quizzes (
         day TEXT PRIMARY KEY, title TEXT, courses TEXT, grades TEXT, countries TEXT, strategy_id INTEGER,
@@ -19592,6 +24209,44 @@ def _planner_week_row(week):
     return plan
 
 
+def _planner_setting(conn, key):
+    r = conn.execute('SELECT value FROM planner_settings WHERE key = ?', (key,)).fetchone()
+    base = dict(PLANNER_DEFAULT_SETTINGS.get(key) or {})
+    if r:
+        try:
+            base.update(json.loads(r[0]))
+        except ValueError:
+            pass
+    return base
+
+
+def _clean_quiz_questions(raw):
+    """Checks and tidies the questions of one planned quiz. Returns (questions, error)."""
+    if not isinstance(raw, list) or not raw:
+        return None, 'Add at least one question.'
+    if len(raw) > PLANNER_MAX_QUESTIONS:
+        return None, f'A Daily Quiz can have at most {PLANNER_MAX_QUESTIONS} questions.'
+    out = []
+    for i, q in enumerate(raw, 1):
+        if not isinstance(q, dict):
+            return None, f'Question {i} is not valid.'
+        text = ' '.join(str(q.get('question') or '').split())[:500]
+        opts = [' '.join(str(o).split())[:200] for o in (q.get('options') or []) if str(o).strip()]
+        c = q.get('correct')
+        if len(text) < 3:
+            return None, f'Question {i} needs its question written.'
+        if not 2 <= len(opts) <= 6:
+            return None, f'Question {i} needs 2 to 6 answers.'
+        if len(set(o.lower() for o in opts)) != len(opts):
+            return None, f'Question {i} has the same answer twice.'
+        if not isinstance(c, int) or isinstance(c, bool) or not 0 <= c < len(opts):
+            return None, f'Question {i} needs its correct answer chosen.'
+        out.append({'question': text, 'options': opts, 'correct': c, 'why': ' '.join(str(q.get('why') or '').split())[:300],
+                    'course': str(q.get('course') or '')[:40], 'module': str(q.get('module') or '')[:120],
+                    'source': 'admin' if q.get('source') == 'admin' else 'bank'})
+    return out, None
+
+
 def _quiz_row_json(r, with_answers=True):
     try:
         qs = json.loads(r['questions'] or '[]')
@@ -19681,6 +24336,343 @@ def api_daily_quiz_submit():
         conn.commit()
         return jsonify({'success': True, 'score': score, 'total': total, 'pct': pct, 'passed': bool(passed), 'marks': marks,
                         'strategy': q['strategy'], 'career': q['career'], 'repeat': cur.rowcount == 0})
+    finally:
+        conn.close()
+
+
+def _planner_active_learners(conn, days=7):
+    return conn.execute(f"""SELECT COUNT(*) FROM users u WHERE COALESCE(u.role, 'student') = 'student' AND u.id IN (
+                            SELECT user_id FROM ep_events WHERE {_dt('created_at')} >= datetime('now', ?)
+                            UNION SELECT user_id FROM account_devices WHERE {_dt('last_seen')} >= datetime('now', ?))""",
+                        (f'-{days} days', f'-{days} days')).fetchone()[0]
+
+
+def _week_of(day):
+    d = datetime.strptime(day, '%Y-%m-%d')
+    return (d - timedelta(days=d.weekday())).strftime('%Y-%m-%d')
+
+
+@app.route('/api/admin/planner/overview')
+def admin_planner_overview():
+    g = _admin_guard()
+    if g:
+        return g
+    _pm_refresh(force=True)
+    today = _nairobi_today()
+    t0 = datetime.strptime(today, '%Y-%m-%d')
+    month = request.args.get('month') or today[:7]
+    if not re.fullmatch(r'\d{4}-\d{2}', month):
+        month = today[:7]
+    m0 = datetime.strptime(month + '-01', '%Y-%m-%d')
+    grid0 = m0 - timedelta(days=m0.weekday())
+    m_end = (m0.replace(day=28) + timedelta(days=4)).replace(day=1)
+    grid1 = m_end + timedelta(days=(6 - (m_end - timedelta(days=1)).weekday()) % 7) - timedelta(days=1)
+    conn = _planner_db()
+    try:
+        _ep_table(conn)
+        _career_tables(conn)
+        _strat_tables(conn)
+        lo = min(grid0, t0 - timedelta(days=14)).strftime('%Y-%m-%d')
+        hi = max(grid1, t0 + timedelta(days=60)).strftime('%Y-%m-%d')
+        planned = {r['day']: _quiz_row_json(r) for r in conn.execute('SELECT * FROM planner_quizzes WHERE day BETWEEN ? AND ?', (lo, hi))}
+        # every question already planned around now, so Auto-fill doesn't repeat them
+        used_q = sorted({qq['question'] for pq in planned.values() for qq in pq['questions'] if qq.get('question')})
+        takers = {r[0]: (r[1], r[2]) for r in conn.execute(
+            "SELECT day, COUNT(*), AVG(pct) FROM ep_events WHERE kind = 'daily_quiz' AND day BETWEEN ? AND ? GROUP BY day", (lo, hi))}
+        active = max(1, _planner_active_learners(conn, 7))
+        learners = conn.execute("SELECT COUNT(*) FROM users WHERE COALESCE(role, 'student') = 'student'").fetchone()[0]
+        days = []
+        d = grid0
+        while d <= grid1:
+            k = d.strftime('%Y-%m-%d')
+            q = planned.get(k)
+            t = takers.get(k)
+            days.append({'day': k, 'in_month': d.month == m0.month, 'past': k < today, 'today': k == today,
+                         'quiz': {'title': q['title'], 'status': q['status'], 'n': len(q['questions']), 'courses': q['courses'],
+                                  'strategy': (q['strategy'] or {}).get('name'), 'career': (q['career'] or {}).get('name')} if q else None,
+                         'takers': t[0] if t else 0, 'avg': round(t[1]) if t and t[1] is not None else None})
+            d += timedelta(days=1)
+        # weeks in the grid
+        weeks = []
+        w = grid0
+        while w <= grid1:
+            wk = w.strftime('%Y-%m-%d')
+            plan = _planner_week_row(wk)
+            fc, fm = _career_featured(wk)
+            areas = {}
+            for area in CAREER_AREAS_INFO:
+                ids = plan['missions'].get(area) or []
+                areas[area] = {'planned': len([i for i in ids if i in CAREER_MISSION_BY_ID]), 'auto': not ids,
+                               'library': len(CAREER_MISSIONS.get(area) or [])}
+            weeks.append({'week': wk, 'career': _career_public(fc), 'career_planned': bool(plan['career']), 'note': plan['note'],
+                          'featured_mission': fm[0] if fm else None, 'areas': areas, 'past': (w + timedelta(days=6)).strftime('%Y-%m-%d') < today,
+                          'current': wk == _week_start()})
+            w += timedelta(days=7)
+        # next 30 days
+        nxt = [(t0 + timedelta(days=i)).strftime('%Y-%m-%d') for i in range(30)]
+        ready = [x for x in nxt if x in planned and planned[x]['status'] == 'ready']
+        gaps = [x for x in nxt if x not in ready]
+        yday = (t0 - timedelta(days=1)).strftime('%Y-%m-%d')
+        yt = takers.get(yday, (0, None))
+        # learners who did yesterday's quiz the day before but not yesterday (lost a streak)
+        lost = conn.execute("""SELECT COUNT(*) FROM (SELECT DISTINCT user_id FROM ep_events WHERE kind = 'daily_quiz' AND day = ?)
+                               WHERE user_id NOT IN (SELECT user_id FROM ep_events WHERE kind = 'daily_quiz' AND day = ?)""",
+                            ((t0 - timedelta(days=2)).strftime('%Y-%m-%d'), yday)).fetchone()[0]
+        series = []
+        for i in range(13, -1, -1):
+            k = (t0 - timedelta(days=i)).strftime('%Y-%m-%d')
+            t = takers.get(k, (0, None))
+            series.append({'day': k, 'takers': t[0], 'pct': round(t[0] * 100 / active), 'avg': round(t[1]) if t[1] is not None else None,
+                           'planned': k in planned})
+        # hardest planned question in the last 30 days
+        hardest = None
+        for r in conn.execute("SELECT day, questions FROM planner_quizzes WHERE day BETWEEN ? AND ?",
+                              ((t0 - timedelta(days=30)).strftime('%Y-%m-%d'), today)):
+            res = [json.loads(x[0] or '[]') for x in conn.execute('SELECT answers FROM daily_quiz_results WHERE day = ?', (r['day'],))]
+            if len(res) < 3:
+                continue
+            qs = json.loads(r['questions'] or '[]')
+            for i, q in enumerate(qs):
+                got = [a[i] for a in res if i < len(a)]
+                if got:
+                    rate = round(sum(1 for a in got if a) * 100 / len(got))
+                    if hardest is None or rate < hardest['right']:
+                        hardest = {'question': q['question'], 'right': rate, 'day': r['day'], 'answers': len(got)}
+        # careers
+        keys = _career_keys(conn)
+        chose = {}
+        for k in keys.values():
+            if k:
+                chose[k] = chose.get(k, 0) + 1
+        this_wk = _week_start()
+        last_feat = {}
+        for i in range(-20, 9):
+            wk = (datetime.strptime(this_wk, '%Y-%m-%d') + timedelta(days=7 * i)).strftime('%Y-%m-%d')
+            c, _ = _career_featured(wk)
+            if i <= 0:
+                last_feat[c['key']] = wk
+        queue = []
+        for i in range(0, 8):
+            wk = (datetime.strptime(this_wk, '%Y-%m-%d') + timedelta(days=7 * i)).strftime('%Y-%m-%d')
+            plan = _planner_week_row(wk)
+            c, fm = _career_featured(wk)
+            queue.append({'week': wk, 'career': _career_public(c), 'planned': bool(plan['career']), 'note': plan['note'],
+                          'featured_mission': fm[0] if fm else None, 'learners': chose.get(c['key'], 0),
+                          'missions_planned': sum(1 for a in CAREER_AREAS_INFO if plan['missions'].get(a))})
+        careers = [{'key': k, 'name': CAREER_PATHS[k]['name'], 'emoji': CAREER_PATHS[k]['emoji'], 'area': CAREER_PATHS[k]['area'],
+                    'learners': chose.get(k, 0), 'last_featured': last_feat.get(k)} for k in CAREER_ORDER]
+        planned_weeks = conn.execute('SELECT COUNT(DISTINCT week) FROM planner_week_missions WHERE week >= ?', (this_wk,)).fetchone()[0]
+        m_rows = conn.execute(f"SELECT COUNT(*), SUM(correct) FROM career_missions WHERE {_dt('created_at')} >= datetime('now', '-30 days')").fetchone()
+        # coverage of the next 30 days
+        cov_c, cov_s = {}, {}
+        for x in ready:
+            for c in planned[x]['courses'] or []:
+                cov_c[c] = cov_c.get(c, 0) + 1
+            s = planned[x]['strategy']
+            if s:
+                cov_s[s['name']] = cov_s.get(s['name'], 0) + 1
+        settings = {k: _planner_setting(conn, k) for k in PLANNER_DEFAULT_SETTINGS}
+        return jsonify({'success': True, 'today': today, 'month': month, 'this_week': this_wk, 'days': days, 'weeks': weeks,
+                        'kpis': {'planned_30': len(ready), 'next_gap': gaps[0] if gaps else None, 'gaps_30': len(gaps),
+                                 'drafts_30': sum(1 for x in nxt if x in planned and planned[x]['status'] == 'draft'),
+                                 'yesterday_takers': yt[0], 'yesterday_pct': round(yt[0] * 100 / active),
+                                 'yesterday_avg': round(yt[1]) if yt[1] is not None else None,
+                                 'yesterday_missed': max(0, active - yt[0]), 'lost_streak': lost, 'active': active, 'learners': learners,
+                                 'career_now': queue[0]['career'] if queue else None,
+                                 'career_weeks_planned': sum(1 for x in queue if x['planned']),
+                                 'careers_not_recent': sum(1 for c in careers if not c['last_featured']),
+                                 'missions_weeks_planned': planned_weeks,
+                                 'missions_right': round((m_rows[1] or 0) * 100 / m_rows[0]) if m_rows[0] else None,
+                                 'admin_questions': conn.execute('SELECT COUNT(*) FROM planner_questions').fetchone()[0]},
+                        'series': series, 'hardest': hardest, 'queue': queue, 'careers': careers, 'used_questions': used_q,
+                        'planned_days': {k: {'status': v['status'], 'modules': sorted({x.get('course', '') + '|' + x.get('module', '') for x in v['questions']})} for k, v in planned.items()},
+                        'areas': [{'key': k, 'label': v['label'], 'emoji': v['emoji'], 'missions': len(CAREER_MISSIONS.get(k) or []),
+                                   'admin': sum(1 for m in (CAREER_MISSIONS.get(k) or []) if m[0] in _PM['ids'])} for k, v in CAREER_AREAS_INFO.items()],
+                        'coverage': {'courses': cov_c, 'strategies': cov_s},
+                        'strategies': [{'id': i, 'name': n, 'tip': STRATEGY_TIPS.get(i, '')} for i, n in STRATEGY_TITLES.items()],
+                        'course_names': COURSE_SUBJECT, 'countries': [{'code': c, 'name': PROFILE_COUNTRIES.get(c, c)} for c in COURSES_READY],
+                        'settings': settings})
+    finally:
+        conn.close()
+
+
+def _planner_day_ok(day):
+    return bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}', day or '')) and _parse_any(day + 'T00:00:00Z') is not None
+
+
+@app.route('/api/admin/planner/day/<day>', methods=['GET', 'PUT', 'DELETE'])
+def admin_planner_day(day):
+    g = _admin_guard()
+    if g:
+        return g
+    if not _planner_day_ok(day):
+        return jsonify({'success': False, 'message': 'Bad date.'}), 400
+    conn = _planner_db()
+    try:
+        if request.method == 'GET':
+            r = conn.execute('SELECT * FROM planner_quizzes WHERE day = ?', (day,)).fetchone()
+            q = _quiz_row_json(r) if r else None
+            results = None
+            if q:
+                rows = conn.execute('SELECT score, total, pct, passed, answers FROM daily_quiz_results WHERE day = ?', (day,)).fetchall()
+                per = []
+                for i, x in enumerate(q['questions']):
+                    got = []
+                    for rr in rows:
+                        try:
+                            a = json.loads(rr['answers'] or '[]')
+                        except ValueError:
+                            a = []
+                        if i < len(a):
+                            got.append(a[i])
+                    per.append({'right': round(sum(1 for a in got if a) * 100 / len(got)) if got else None, 'answers': len(got)})
+                results = {'takers': len(rows), 'passed': sum(1 for x in rows if x['passed']),
+                           'avg': round(sum(x['pct'] for x in rows) / len(rows)) if rows else None, 'per_question': per}
+            auto_takers = conn.execute("SELECT COUNT(*) FROM ep_events WHERE kind = 'daily_quiz' AND day = ?", (day,)).fetchone()[0]
+            return jsonify({'success': True, 'day': day, 'quiz': q, 'results': results, 'all_takers': auto_takers,
+                            'locked': day < _nairobi_today()})
+        if day < _nairobi_today():
+            return jsonify({'success': False, 'message': 'Past days can’t be changed.'}), 400
+        if request.method == 'DELETE':
+            conn.execute('DELETE FROM planner_quizzes WHERE day = ?', (day,))
+            admin_log(conn, 'Removed a daily quiz', 'planner', None, day)
+            conn.commit()
+            return jsonify({'success': True})
+        d = request.get_json(silent=True) or {}
+        err = _planner_save_day(conn, day, d)
+        if err:
+            return jsonify({'success': False, 'message': err}), 400
+        conn.commit()
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+def _planner_save_day(conn, day, d, log=True):
+    if day == _nairobi_today() and conn.execute('SELECT 1 FROM daily_quiz_results WHERE day = ? LIMIT 1', (day,)).fetchone():
+        return 'Learners have already taken today’s quiz, so it can’t be changed now.'
+    qs, err = _clean_quiz_questions(d.get('questions'))
+    if err:
+        return err
+    title = ' '.join(str(d.get('title') or '').split())[:80] or 'Daily Quiz'
+    courses = [c for c in (d.get('courses') or []) if c in COURSE_SUBJECT][:8]
+    grades = [g for g in (d.get('grades') or []) if re.fullmatch(r'grade-(?:[1-9]|1[0-2])', str(g))][:12]
+    countries = [c for c in (d.get('countries') or []) if c in COURSES_READY]
+    sid = d.get('strategy_id') if d.get('strategy_id') in STRATEGY_TITLES else None
+    ck = d.get('career_key') if d.get('career_key') in CAREER_PATHS else None
+    try:
+        pp = max(20, min(100, int(d.get('pass_pct') or 60)))
+    except (TypeError, ValueError):
+        pp = 60
+    status = 'draft' if d.get('status') == 'draft' else 'ready'
+    now = _iso(_utc_now())
+    conn.execute('''INSERT INTO planner_quizzes (day, title, courses, grades, countries, strategy_id, career_key, career_note, questions,
+                    pass_pct, status, created_by, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(day) DO UPDATE SET title = excluded.title, courses = excluded.courses, grades = excluded.grades,
+                    countries = excluded.countries, strategy_id = excluded.strategy_id, career_key = excluded.career_key,
+                    career_note = excluded.career_note, questions = excluded.questions, pass_pct = excluded.pass_pct,
+                    status = excluded.status, updated_by = excluded.updated_by, updated_at = excluded.updated_at''',
+                 (day, title, json.dumps(courses), json.dumps(grades), json.dumps(countries), sid, ck,
+                  ' '.join(str(d.get('career_note') or '').split())[:200], json.dumps(qs), pp, status,
+                  session['user_id'], session['user_id'], now))
+    if log:
+        admin_log(conn, 'Planned a daily quiz', 'planner', None, f'{day}: {title} ({len(qs)} questions)')
+    return None
+
+
+@app.route('/api/admin/planner/bulk', methods=['POST'])
+def admin_planner_bulk():
+    """{"items": [{"day": ..., <same as PUT day>}]}: auto-fill or copy many days at once."""
+    g = _admin_guard()
+    if g:
+        return g
+    items = (request.get_json(silent=True) or {}).get('items') or []
+    if not isinstance(items, list) or not 1 <= len(items) <= 62:
+        return jsonify({'success': False, 'message': 'Choose between 1 and 62 days.'}), 400
+    conn = _planner_db()
+    try:
+        saved, skipped = [], []
+        for it in items:
+            day = str((it or {}).get('day') or '')
+            if not _planner_day_ok(day) or day < _nairobi_today():
+                skipped.append({'day': day, 'why': 'past or bad date'})
+                continue
+            err = _planner_save_day(conn, day, it, log=False)
+            (skipped.append({'day': day, 'why': err}) if err else saved.append(day))
+        if saved:
+            admin_log(conn, 'Planned daily quizzes', 'planner', None, f"{len(saved)} days: {saved[0]} to {saved[-1]}")
+        conn.commit()
+        return jsonify({'success': True, 'saved': saved, 'skipped': skipped})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/publish', methods=['POST'])
+def admin_planner_publish():
+    """{"days": [...]} (or nothing = every draft from today on): drafts become Ready, so learners get them."""
+    g = _admin_guard()
+    if g:
+        return g
+    days = (request.get_json(silent=True) or {}).get('days')
+    today = _nairobi_today()
+    conn = _planner_db()
+    try:
+        if isinstance(days, list) and days:
+            days = [str(d) for d in days if _planner_day_ok(str(d)) and str(d) >= today][:62]
+            marks = ','.join('?' * len(days)) or "''"
+            cur = conn.execute(f"UPDATE planner_quizzes SET status = 'ready', updated_by = ?, updated_at = ? WHERE status = 'draft' AND day IN ({marks})",
+                               [session['user_id'], _iso(_utc_now())] + days)
+        else:
+            cur = conn.execute("UPDATE planner_quizzes SET status = 'ready', updated_by = ?, updated_at = ? WHERE status = 'draft' AND day >= ?",
+                               (session['user_id'], _iso(_utc_now()), today))
+        n = cur.rowcount
+        if n:
+            admin_log(conn, 'Made daily quizzes ready', 'planner', None, f'{n} day{"s" if n != 1 else ""}')
+        conn.commit()
+        return jsonify({'success': True, 'ready': n})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/questions', methods=['GET', 'POST'])
+def admin_planner_questions():
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _planner_db()
+    try:
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            qs, err = _clean_quiz_questions([dict(d, source='admin')])
+            if err:
+                return jsonify({'success': False, 'message': err.replace('Question 1 ', 'The question ')}), 400
+            q = qs[0]
+            diff = d.get('difficulty') if d.get('difficulty') in ('easy', 'medium', 'hard') else 'medium'
+            grade = d.get('grade') if re.fullmatch(r'grade-(?:[1-9]|1[0-2])', str(d.get('grade') or '')) else ''
+            cur = conn.execute('''INSERT INTO planner_questions (course, module, grade, difficulty, question, options, correct, why, created_by, created_at)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', (q['course'], q['module'], grade, diff, q['question'],
+                                                                           json.dumps(q['options']), q['correct'], q['why'], session['user_id'], _iso(_utc_now())))
+            conn.commit()
+            return jsonify({'success': True, 'id': cur.lastrowid})
+        rows = conn.execute('SELECT q.*, u.firstname, u.lastname FROM planner_questions q LEFT JOIN users u ON u.id = q.created_by ORDER BY q.id DESC').fetchall()
+        return jsonify({'success': True, 'questions': [{'id': r['id'], 'course': r['course'], 'module': r['module'], 'grade': r['grade'],
+                                                         'difficulty': r['difficulty'], 'question': r['question'], 'options': json.loads(r['options']),
+                                                         'correct': r['correct'], 'why': r['why'] or '', 'by': _full_name(r['firstname'], r['lastname'], 'Admin'),
+                                                         'source': 'admin'} for r in rows]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/questions/<int:qid>', methods=['DELETE'])
+def admin_planner_question_delete(qid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _planner_db()
+    try:
+        conn.execute('DELETE FROM planner_questions WHERE id = ?', (qid,))
+        conn.commit()
+        return jsonify({'success': True})
     finally:
         conn.close()
 
@@ -19816,6 +24808,231 @@ def _career_info(conn, key):
                 out[k] = v
         out['edited'] = True
     return out
+
+
+@app.route('/api/admin/planner/career/<key>', methods=['GET', 'PUT', 'DELETE'])
+def admin_planner_career_info(key):
+    """The explanation of one career. PUT {does, day, skills: [...], where, steps: [...]}; DELETE = back to the starter text."""
+    g = _admin_guard()
+    if g:
+        return g
+    if key not in CAREER_PATHS:
+        return jsonify({'success': False, 'message': 'Career not found.'}), 404
+    conn = _planner_db()
+    try:
+        _career_info_table(conn)
+        if request.method == 'PUT':
+            d = request.get_json(silent=True) or {}
+            text = lambda v, n: ' '.join(str(v or '').split())[:n]
+            lines = lambda v, n: [text(x, 160) for x in (v if isinstance(v, list) else str(v or '').split('\n')) if text(x, 160)][:n]
+            does = text(d.get('does'), 700)
+            if len(does) < 20:
+                return jsonify({'success': False, 'message': 'Write what this career does (at least a sentence).'}), 400
+            conn.execute('''INSERT OR REPLACE INTO career_info (career_key, does, day, skills, where_work, steps, updated_by, updated_at)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+                         (key, does, text(d.get('day'), 600), json.dumps(lines(d.get('skills'), 6)), text(d.get('where'), 300),
+                          json.dumps(lines(d.get('steps'), 6)), session['user_id'], _iso(_utc_now())))
+            admin_log(conn, 'Edited a career explanation', 'planner', None, CAREER_PATHS[key]['name'])
+        elif request.method == 'DELETE':
+            conn.execute('DELETE FROM career_info WHERE career_key = ?', (key,))
+            admin_log(conn, 'Reset a career explanation', 'planner', None, CAREER_PATHS[key]['name'])
+        conn.commit()
+        return jsonify({'success': True, 'info': _career_info(conn, key)})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/week/<week>', methods=['PUT', 'DELETE'])
+def admin_planner_week(week):
+    """{"career_key": "doctor" | null, "note": "...", "featured_mission": "sh1" | null,
+        "missions": {"science_health": ["sh1", "sh2", "sh3"], ...}}"""
+    g = _admin_guard()
+    if g:
+        return g
+    if not _planner_day_ok(week) or datetime.strptime(week, '%Y-%m-%d').weekday() != 0:
+        return jsonify({'success': False, 'message': 'A week starts on a Monday.'}), 400
+    if (datetime.strptime(week, '%Y-%m-%d') + timedelta(days=6)).strftime('%Y-%m-%d') < _nairobi_today():
+        return jsonify({'success': False, 'message': 'Past weeks can’t be changed.'}), 400
+    _pm_refresh(force=True)
+    conn = _planner_db()
+    try:
+        if request.method == 'DELETE':
+            conn.execute('DELETE FROM planner_weeks WHERE week = ?', (week,))
+            conn.execute('DELETE FROM planner_week_missions WHERE week = ?', (week,))
+            admin_log(conn, 'Reset a career week to automatic', 'planner', None, week)
+            conn.commit()
+            _PW_CACHE.pop(week, None)
+            return jsonify({'success': True})
+        d = request.get_json(silent=True) or {}
+        started = week <= _nairobi_today()
+        ck = d.get('career_key') if d.get('career_key') in CAREER_PATHS else None
+        fm = d.get('featured_mission') if d.get('featured_mission') in CAREER_MISSION_BY_ID else None
+        if ck and fm and CAREER_MISSION_BY_ID[fm][0] != CAREER_PATHS[ck]['area']:
+            return jsonify({'success': False, 'message': 'The featured mission must be from the career’s own area.'}), 400
+        missions = d.get('missions') if isinstance(d.get('missions'), dict) else {}
+        clean = {}
+        for area, ids in missions.items():
+            if area not in CAREER_AREAS_INFO or not isinstance(ids, list):
+                continue
+            ids = [str(i) for i in ids if str(i) in CAREER_MISSION_BY_ID and CAREER_MISSION_BY_ID[str(i)][0] == area]
+            if ids and len(ids) != 3:
+                return jsonify({'success': False, 'message': f"Choose exactly 3 missions for {CAREER_AREAS_INFO[area]['label']}, or none to keep it automatic."}), 400
+            if len(set(ids)) != len(ids):
+                return jsonify({'success': False, 'message': 'The same mission is chosen twice.'}), 400
+            clean[area] = ids
+        if started:
+            done = conn.execute('SELECT 1 FROM career_missions WHERE week = ? LIMIT 1', (week,)).fetchone()
+            cur = _planner_week_row(week)
+            if done and any(clean.get(a, []) != cur['missions'].get(a, []) for a in clean):
+                return jsonify({'success': False, 'message': 'Learners have already started this week’s missions, so they can’t be changed now. Plan a later week.'}), 400
+        now = _iso(_utc_now())
+        if 'career_key' in d or 'note' in d or 'featured_mission' in d:
+            conn.execute('''INSERT INTO planner_weeks (week, career_key, note, featured_mission, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(week) DO UPDATE SET career_key = excluded.career_key, note = excluded.note,
+                            featured_mission = excluded.featured_mission, updated_by = excluded.updated_by, updated_at = excluded.updated_at''',
+                         (week, ck, ' '.join(str(d.get('note') or '').split())[:300], fm, session['user_id'], now))
+        for area, ids in clean.items():
+            if ids:
+                conn.execute('INSERT OR REPLACE INTO planner_week_missions (week, area, mission_ids) VALUES (?, ?, ?)', (week, area, json.dumps(ids)))
+            else:
+                conn.execute('DELETE FROM planner_week_missions WHERE week = ? AND area = ?', (week, area))
+        admin_log(conn, 'Planned a career week', 'planner', None, f"{week}: " + (CAREER_PATHS[ck]['name'] if ck else 'automatic career') +
+                  (f", missions for {len([a for a in clean if clean[a]])} areas" if clean else ''))
+        conn.commit()
+        _PW_CACHE.pop(week, None)
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/week/<week>')
+def admin_planner_week_get(week):
+    g = _admin_guard()
+    if g:
+        return g
+    if not _planner_day_ok(week):
+        return jsonify({'success': False, 'message': 'Bad date.'}), 400
+    _pm_refresh(force=True)
+    week = _week_of(week)
+    plan = _planner_week_row(week)
+    fc, fm = _career_featured(week)
+    areas = {a: [m[0] for m in _career_week_missions(a, week)] for a in CAREER_AREAS_INFO}
+    return jsonify({'success': True, 'week': week, 'career': _career_public(fc), 'career_planned': bool(plan['career']), 'note': plan['note'],
+                    'featured_mission': fm[0] if fm else None, 'missions': areas, 'missions_planned': {a: bool(plan['missions'].get(a)) for a in CAREER_AREAS_INFO},
+                    'started': week <= _nairobi_today()})
+
+
+@app.route('/api/admin/planner/missions', methods=['GET', 'POST'])
+def admin_planner_missions():
+    g = _admin_guard()
+    if g:
+        return g
+    _pm_refresh(force=True)
+    conn = _planner_db()
+    try:
+        _career_tables(conn)
+        if request.method == 'POST':
+            d = request.get_json(silent=True) or {}
+            area = d.get('area')
+            if area not in CAREER_AREAS_INFO:
+                return jsonify({'success': False, 'message': 'Choose the career area.'}), 400
+            qs, err = _clean_quiz_questions([d])
+            if err:
+                return jsonify({'success': False, 'message': err.replace('Question 1 ', 'The mission ')}), 400
+            q = qs[0]
+            title = ' '.join(str(d.get('title') or '').split())[:60]
+            if len(title) < 3:
+                return jsonify({'success': False, 'message': 'Give the mission a short title.'}), 400
+            subject = d.get('subject') if d.get('subject') in CAREER_SUBJECTS else ''
+            emoji = str(d.get('emoji') or '⭐')[:4]
+            now = _iso(_utc_now())
+            mid = str(d.get('id') or '')
+            if mid:
+                if not conn.execute('SELECT 1 FROM planner_missions WHERE id = ?', (mid,)).fetchone():
+                    return jsonify({'success': False, 'message': 'Only missions written by admins can be edited.'}), 400
+                if conn.execute('SELECT 1 FROM career_missions WHERE mission_id = ? LIMIT 1', (mid,)).fetchone():
+                    return jsonify({'success': False, 'message': 'Learners have already answered this mission, so it can’t be changed. Write a new one instead.'}), 400
+                conn.execute('''UPDATE planner_missions SET area = ?, emoji = ?, title = ?, subject = ?, question = ?, options = ?, correct = ?, why = ?,
+                                updated_at = ? WHERE id = ?''', (area, emoji, title, subject, q['question'], json.dumps(q['options']), q['correct'], q['why'], now, mid))
+            else:
+                n = conn.execute('SELECT COUNT(*) FROM planner_missions').fetchone()[0] + 1
+                mid = f'pm{n}'
+                while conn.execute('SELECT 1 FROM planner_missions WHERE id = ?', (mid,)).fetchone() or mid in CAREER_MISSION_BY_ID:
+                    n += 1
+                    mid = f'pm{n}'
+                conn.execute('''INSERT INTO planner_missions (id, area, emoji, title, subject, question, options, correct, why, active, created_by, created_at, updated_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)''', (mid, area, emoji, title, subject, q['question'], json.dumps(q['options']),
+                                                                                   q['correct'], q['why'], session['user_id'], now, now))
+            admin_log(conn, 'Saved a career mission', 'planner', None, f'{mid}: {title}')
+            conn.commit()
+            _pm_refresh(force=True)
+            return jsonify({'success': True, 'id': mid})
+        stats = {r[0]: (r[1], r[2]) for r in conn.execute('SELECT mission_id, COUNT(*), SUM(correct) FROM career_missions GROUP BY mission_id')}
+        used = {}
+        for r in conn.execute('SELECT week, mission_ids FROM planner_week_missions'):
+            for i in json.loads(r['mission_ids'] or '[]'):
+                used.setdefault(i, []).append(r['week'])
+        out = []
+        for area, ms in CAREER_MISSIONS.items():
+            for m in ms:
+                s = stats.get(m[0])
+                out.append({'id': m[0], 'area': area, 'emoji': m[1], 'title': m[2], 'subject': m[3], 'subject_name': CAREER_SUBJECTS.get(m[3], m[3]),
+                            'question': m[4], 'options': m[5], 'correct': m[6], 'why': m[7], 'admin': m[0] in _PM['ids'],
+                            'answers': s[0] if s else 0, 'right': round((s[1] or 0) * 100 / s[0]) if s and s[0] else None,
+                            'planned_weeks': sorted(used.get(m[0], []))})
+        return jsonify({'success': True, 'missions': out, 'subjects': CAREER_SUBJECTS,
+                        'areas': [{'key': k, 'label': v['label'], 'emoji': v['emoji']} for k, v in CAREER_AREAS_INFO.items()]})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/missions/<mid>', methods=['DELETE'])
+def admin_planner_mission_delete(mid):
+    g = _admin_guard()
+    if g:
+        return g
+    conn = _planner_db()
+    try:
+        if not conn.execute('SELECT 1 FROM planner_missions WHERE id = ?', (mid,)).fetchone():
+            return jsonify({'success': False, 'message': 'Built-in missions can’t be removed.'}), 400
+        conn.execute('UPDATE planner_missions SET active = 0, updated_at = ? WHERE id = ?', (_iso(_utc_now()), mid))
+        conn.execute("DELETE FROM planner_week_missions WHERE mission_ids LIKE ? AND week > ?", (f'%"{mid}"%', _nairobi_today()))
+        admin_log(conn, 'Removed a career mission', 'planner', None, mid)
+        conn.commit()
+        _pm_refresh(force=True)
+        return jsonify({'success': True})
+    finally:
+        conn.close()
+
+
+@app.route('/api/admin/planner/settings', methods=['PUT'])
+def admin_planner_settings():
+    g = _admin_guard()
+    if g:
+        return g
+    d = request.get_json(silent=True) or {}
+    conn = _planner_db()
+    try:
+        for k in PLANNER_DEFAULT_SETTINGS:
+            if k not in d or not isinstance(d[k], dict):
+                continue
+            v = {'on': bool(d[k].get('on'))}
+            if 'at' in PLANNER_DEFAULT_SETTINGS[k]:
+                at = str(d[k].get('at') or PLANNER_DEFAULT_SETTINGS[k]['at'])
+                if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', at):
+                    return jsonify({'success': False, 'message': 'Times look like 18:00.'}), 400
+                v['at'] = at
+            if 'days' in PLANNER_DEFAULT_SETTINGS[k]:
+                try:
+                    v['days'] = max(2, min(7, int(d[k].get('days') or 3)))
+                except (TypeError, ValueError):
+                    v['days'] = 3
+            conn.execute('INSERT OR REPLACE INTO planner_settings (key, value) VALUES (?, ?)', (k, json.dumps(v)))
+        admin_log(conn, 'Changed daily quiz reminders', 'planner', None, '')
+        conn.commit()
+        return jsonify({'success': True, 'settings': {k: _planner_setting(conn, k) for k in PLANNER_DEFAULT_SETTINGS}})
+    finally:
+        conn.close()
 
 
 @app.route('/api/career/mission', methods=['POST'])
@@ -20518,4 +25735,4 @@ def api_career_test_done():
         conn.close()
 
 # the endpoints FastAPI serves (other routes above are only here because the code uses them)
-PORTED_ENDPOINTS = ['CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_call_config', 'api_call_get', 'api_call_incoming', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_incoming', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_rate', 'api_live_recording_chunk', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teacher_end', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']
+PORTED_ENDPOINTS = ['ADMIN_PAGE_ROUTES', 'CAREER_ORDER', 'CAREER_PATHS', 'COURSES_READY', 'LEARNER_GRADES', 'PROFILE_COUNTRIES', 'Pchildren', 'Pcontrols', 'Pgoals', 'Plink', 'Pmessage', 'Pprogress', 'Pteacher', '_account_row', '_account_upsert', '_career_public', '_clean_country', '_course_ids', '_currency_context', '_device_check', '_make_admin_page', '_mark_joined', 'aboutus', 'account_failed_password', 'account_on_login', 'achievements_page', 'add_call_script_to_pages', 'add_linked_account', 'add_storage_sync_to_pages', 'add_to_my_complaint', 'admin_activity_page', 'admin_announcements', 'admin_announcements_page', 'admin_badges', 'admin_dashboard', 'admin_dashboard_overview', 'admin_dashboard_users', 'admin_decide_payment', 'admin_decide_tutoring_payment', 'admin_delete_user', 'admin_get_users', 'admin_inbox', 'admin_inbox_find', 'admin_inbox_person', 'admin_inbox_replies', 'admin_inbox_reply_delete', 'admin_lesson_report', 'admin_list_payments', 'admin_live_action', 'admin_live_list', 'admin_live_overview', 'admin_live_page', 'admin_live_report', 'admin_live_review', 'admin_log_list', 'admin_mark_refunded', 'admin_message_report_decide', 'admin_messages', 'admin_moderation_action', 'admin_moderation_list', 'admin_moderation_person', 'admin_moderation_seen', 'admin_moderation_warnings', 'admin_moderation_words', 'admin_money', 'admin_payments_page', 'admin_payouts_decide', 'admin_payouts_held', 'admin_payouts_lessons', 'admin_payouts_missed', 'admin_payouts_month', 'admin_payouts_pay', 'admin_payouts_settings', 'admin_payouts_summary', 'admin_payouts_teacher_number', 'admin_people', 'admin_people_export', 'admin_person', 'admin_person_action', 'admin_person_delete', 'admin_person_file', 'admin_person_plan', 'admin_planner_bulk', 'admin_planner_career_info', 'admin_planner_day', 'admin_planner_mission_delete', 'admin_planner_missions', 'admin_planner_overview', 'admin_planner_page', 'admin_planner_publish', 'admin_planner_question_delete', 'admin_planner_questions', 'admin_planner_settings', 'admin_planner_week', 'admin_planner_week_get', 'admin_recording_file', 'admin_refunds', 'admin_resource_stats', 'admin_resources', 'admin_resources_announce', 'admin_resources_bulk', 'admin_resources_list', 'admin_resources_overview', 'admin_review_action', 'admin_reviews_list', 'admin_reviews_page', 'admin_set_user_plan', 'admin_settings_page', 'admin_support', 'admin_support_action', 'admin_support_export', 'admin_support_list', 'admin_support_ticket', 'admin_team', 'admin_tutoring_payments', 'admin_users_page', 'admin_withdraw_announcement', 'api_account_backup_email', 'api_account_change_email', 'api_account_device_signout', 'api_account_reauth_setting', 'api_account_security', 'api_account_settings', 'api_account_signout_others', 'api_achievements', 'api_admin_decide_lesson', 'api_call_answer', 'api_call_config', 'api_call_decline', 'api_call_end', 'api_call_get', 'api_call_ice', 'api_call_incoming', 'api_call_reanswer', 'api_call_restart', 'api_call_start', 'api_career_me', 'api_career_mission', 'api_career_test_done', 'api_change_password', 'api_child_activity', 'api_child_bonus', 'api_child_contact_rule', 'api_child_contacts', 'api_child_controls', 'api_child_conversation', 'api_child_pause', 'api_child_people_search', 'api_child_requests', 'api_contact_request_decision', 'api_daily_quiz_submit', 'api_daily_quiz_today', 'api_deactivate_account', 'api_delete_account', 'api_ep_activity', 'api_ep_goal', 'api_ep_summary', 'api_ep_sync', 'api_friend_request_respond', 'api_friends', 'api_group_call_decline', 'api_group_call_incoming', 'api_group_call_invite', 'api_group_call_join', 'api_group_call_leave', 'api_group_call_signal', 'api_group_call_start', 'api_group_call_state', 'api_home_stats', 'api_leaderboard', 'api_learner_goal_edit', 'api_learner_goal_history', 'api_learner_goal_remove', 'api_learner_goals', 'api_learner_plan', 'api_learner_plan_info', 'api_learner_plans', 'api_learner_profile', 'api_live_audience', 'api_live_chat', 'api_live_chat_delete', 'api_live_end', 'api_live_hand', 'api_live_join', 'api_live_leave', 'api_live_people', 'api_live_rate', 'api_live_recording_chunk', 'api_live_remove', 'api_live_settings', 'api_live_signal', 'api_live_start', 'api_live_state', 'api_logout_all', 'api_me_timezone', 'api_note', 'api_notes', 'api_notification_prefs', 'api_parent_child_progress', 'api_parent_children', 'api_parent_goal_cancel', 'api_parent_goal_create', 'api_parent_goal_edit', 'api_parent_goal_reward', 'api_parent_goal_suggestions', 'api_parent_goals', 'api_parent_quick_contacts', 'api_points', 'api_points_equip', 'api_points_history', 'api_points_redeem', 'api_post_user_rating', 'api_privacy', 'api_privacy_export', 'api_profile_details', 'api_profile_dp_badge', 'api_recording_consent', 'api_relationship', 'api_reply_to_rating', 'api_rewards_check', 'api_starter', 'api_storage', 'api_strategies_focus', 'api_strategies_me', 'api_strategies_review', 'api_strategies_spin', 'api_strategies_use', 'api_strategies_used_today', 'api_teacher_badges_one', 'api_teacher_dashboard', 'api_teacher_event_change', 'api_teacher_event_create', 'api_teacher_event_status', 'api_teacher_mark_create', 'api_teacher_mark_delete', 'api_teacher_overview', 'api_teacher_rankings', 'api_teacher_schedule', 'api_teacher_schedule_import', 'api_teacher_todo', 'api_teacher_todos', 'api_user_ratings', 'badge_art_image', 'badge_dp_image', 'career', 'careerD', 'clear_read_notifications', 'close_my_complaint', 'complaints', 'contact', 'courses', 'create_notification', 'deactivated_user_ids', 'delete_live_class', 'delete_own_opinion', 'delete_resource', 'earn', 'eschool_files_script', 'forgot_password', 'get_avatar_url', 'get_conversation', 'get_follow_counts_for_user', 'get_home_stats', 'get_notifications', 'get_resource', 'get_resources', 'get_strategy_likes', 'inject_admin_nav', 'inject_user', 'intro', 'jlive', 'jmessage', 'jprofile', 'jresourses', 'jschedule', 'jsettings', 'jsupport', 'leaderboard_page', 'learner_plans_page', 'learner_teachers_page', 'list_conversations', 'list_linked_accounts', 'list_people', 'live', 'live_class_reminder', 'live_classes_api', 'live_studio_page', 'live_watch_page', 'mark_all_notifications_read', 'mark_complaint_read', 'mark_notification_read', 'message_block', 'message_file_download', 'message_files_list', 'message_mute', 'message_report', 'message_user_info', 'messages', 'my_complaints', 'note_password', 'notify_followers_of_resources', 'opinions_api', 'parent_cancel_payment', 'parent_dashboard', 'parent_email_request_status', 'parent_find_students', 'parent_link_delete', 'parent_link_permissions', 'parent_link_resend', 'parent_links_api', 'parent_links_lookup', 'parent_payment_status', 'parent_payments', 'parent_payments_online', 'parent_quick_link', 'parent_send_email_request', 'parent_send_link_code', 'parent_settings', 'parent_support', 'people_follow_stats', 'points_page', 'progres', 'progress_page_alias', 'report_opinion', 'reset_password', 'resolve_complaint', 'resource_categories', 'resources_page_alias', 'resourses', 'respond_to_complaint', 'save_resources_batch', 'schedule', 'search_users', 'seen_my_complaint', 'send_message', 'send_message_file', 'services', 'settings', 'strategies', 'student_generate_link_code', 'student_parent_access', 'student_parent_requests', 'student_respond_parent_request', 'student_unlink_parent', 'support', 'switch_linked_account', 'teacher_analytics', 'teacher_dashboard', 'teacher_dp_image', 'teacher_legend_image', 'teacher_parent_page', 'teacher_payout_info', 'teacher_progress_page', 'teacher_rankings_page', 'teacher_stripe_connect', 'teacher_stripe_dashboard', 'teacher_tutoring_page', 'toggle_follow', 'toggle_opinion_like', 'toggle_resource_like', 'toggle_resource_save', 'toggle_strategy_like', 'track_resource_view', 'tutor_profile_api', 'tutoring_add_session', 'tutoring_cancel', 'tutoring_end_preview', 'tutoring_family_cancel_lesson', 'tutoring_for_teacher', 'tutoring_parent', 'tutoring_pay', 'tutoring_pay_online', 'tutoring_payment_status', 'tutoring_respond', 'tutoring_session_feedback', 'tutoring_teacher', 'tutoring_teacher_count', 'tutoring_teacher_end', 'tutoring_teachers', 'tutoring_update_session', 'update_resource', 'upload', 'upload_file', 'upload_profile_photo', 'whoami']

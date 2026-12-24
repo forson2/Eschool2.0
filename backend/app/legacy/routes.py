@@ -130,7 +130,7 @@ def build_router() -> APIRouter:
     seen: set[tuple[str, str]] = set()
     for rule, methods, fn, endpoint in flaskshim.app.routes:
         _ENDPOINTS.setdefault(endpoint, rule)
-        if fn.__name__ not in allowed:
+        if fn.__name__ not in allowed and endpoint not in allowed:
             continue
         path = _fastapi_path(rule)
         ms = [m for m in methods if (path, m) not in seen]

@@ -1,3 +1,5 @@
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ApiError,
@@ -22,6 +24,11 @@ type Session = {
   firstStep: 'welcome' | null;
   /** `remember`: stay signed in for 30 days (otherwise the sign-in ends after a day without use). */
   signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
+  /**
+   * Sign in with Google: Google opens in the phone's browser and comes back to the app with a one-time code that is
+   * swapped for the sign-in. 'cancel' when the person closed it; throws with the old site's message on a problem.
+   */
+  signInWithGoogle: () => Promise<'ok' | 'cancel'>;
   register: (input: Omit<RegisterInput, 'client' | 'remember'>) => Promise<void>;
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
@@ -156,6 +163,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signIn: async (email, password, remember = true) =>
         afterAuth(await publicApi.login({ email, password, remember, client: 'mobile' })),
       register: async (input) => afterAuth(await publicApi.register({ ...input, remember: true, client: 'mobile' })),
+      signInWithGoogle: async () => {
+        const back = Linking.createURL('google');
+        const start = `${API_URL}/api/v1/auth/google/start?return_to=${encodeURIComponent(back)}`;
+        const res = await WebBrowser.openAuthSessionAsync(start, back);
+        if (res.type !== 'success') return 'cancel';
+        const q = Linking.parse(res.url).queryParams ?? {};
+        if (typeof q.error === 'string') throw new Error(q.error);
+        if (typeof q.handoff !== 'string') throw new Error('Google sign-in failed. Please try again.');
+        const r = await fetch(`${API_URL}/api/v1/auth/google/handoff`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: q.handoff }),
+        });
+        const d = (await r.json().catch(() => ({}))) as AuthResponse & { detail?: string };
+        if (!r.ok || !d.access_token) throw new Error(typeof d.detail === 'string' ? d.detail : 'Google sign-in failed. Please try again.');
+        await afterAuth(d);
+        return 'ok';
+      },
       signOut: async () => {
         const refresh = tokens.refresh;
         await clearLocal();

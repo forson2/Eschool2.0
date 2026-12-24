@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@eschool/shared';
@@ -18,7 +18,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
-  const { signIn } = useSession();
+  const { signIn, signInWithGoogle } = useSession();
+  const [gBusy, setGBusy] = useState(false);
   const passwordRef = useRef<TextInputInstance>(null);
 
   const [email, setEmail] = useState('');
@@ -57,11 +58,21 @@ export default function SignIn() {
     }
   }
 
+  async function google() {
+    tap('light');
+    setGBusy(true);
+    setErrors({});
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      setErrors({ password: e instanceof Error ? e.message : 'Google sign-in failed. Please try again.' });
+    }
+    setGBusy(false);
+  }
+
   function forgot() {
-    Alert.alert(
-      'Reset your password',
-      'Resetting your password from the app is coming soon. Until then, Eschool support can help you get back into your account.',
-    );
+    tap('light');
+    router.push({ pathname: '/forgot-password', params: email.trim() ? { email: email.trim() } : {} });
   }
 
   const hero = heroHeight(insets.top);
@@ -137,6 +148,7 @@ export default function SignIn() {
             <Animated.View style={actions}>
               <Checkbox checked={keep} onChange={setKeep} label="Keep me signed in" />
               <PrimaryButton title="Sign in" busyTitle="Signing in…" busy={busy} onPress={submit} style={{ marginTop: 18 }} />
+              <SecondaryButton testID="google-signin" title={gBusy ? 'Opening Google…' : 'Continue with Google'} onPress={google} style={{ marginTop: 12 }} />
             </Animated.View>
 
             <View style={{ flex: 1, minHeight: 32 }} />

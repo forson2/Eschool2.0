@@ -16,6 +16,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="goals" options={{ title: 'Goals' }} />
       {/* a teacher's */}
       <Tabs.Screen name="requests" options={{ title: 'Requests' }} />
+      {/* an admin's (Users; Messages is the help-desk inbox for them) */}
+      <Tabs.Screen name="people" options={{ title: 'Users' }} />
       <Tabs.Screen name="messages" options={{ title: 'Messages' }} />
       <Tabs.Screen name="menu" options={{ title: 'Menu' }} />
     </Tabs>

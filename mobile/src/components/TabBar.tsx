@@ -9,19 +9,23 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', messages: 'message', menu: 'list' };
+const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', people: 'users', messages: 'message', menu: 'list' };
 /** Each role's tabs: the first items of its old sidebar, Messages, and Menu for the rest. */
 export const TABS: Record<string, string[]> = {
   student: ['index', 'courses', 'progress', 'messages', 'menu'],
   parent: ['index', 'children', 'goals', 'messages', 'menu'],
   teacher: ['index', 'requests', 'messages', 'menu'],
+  admin: ['index', 'people', 'messages', 'menu'],
 };
+/** Tab names that differ by role (the old admin sidebar says Overview and Users). */
+const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' } };
 
 /**
  * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
  * and Menu (everything else; it shows parent requests waiting for an answer). Parents: Dashboard, Children, Goals
  * (with rewards waiting to be given), Messages and Menu. Teachers: Dashboard, Lesson requests (with the number waiting
- * for an answer, the old sidebar's badge), Messages and Menu. A soft pill slides to the open tab. Hidden while the welcome
+ * for an answer, the old sidebar's badge), Messages and Menu. Admins: Overview, Users, Messages (the help-desk inbox, with
+ * the number unread) and Menu (with open tickets and payments waiting, the old sidebar's numbers). A soft pill slides to the open tab. Hidden while the welcome
  * steps show, and for accounts whose screens aren't in the app yet.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
@@ -56,6 +60,16 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         api.old<{ goals?: { status: string }[] }>('/api/parent/goals')
           .then((r) => alive && setRewards((r?.goals ?? []).filter((g) => g.status === 'achieved').length))
           .catch(() => {});
+      } else if (role === 'admin') {
+        // the old admin sidebar's numbers: unread messages to the team, and tickets and payments waiting
+        api.old<{ messages?: number; support?: number; payments?: number }>('/api/admin/badges')
+          .then((b) => {
+            if (!alive) return;
+            setUnreadChats(Number(b?.messages) || 0);
+            setWaiting((Number(b?.support) || 0) + (Number(b?.payments) || 0));
+          })
+          .catch(() => {});
+        return;
       } else if (role === 'teacher') {
         // lesson requests waiting for an answer (the old sidebar's badge)
         api.old<{ pending?: number }>('/api/tutoring/teacher/count')
@@ -84,8 +98,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       {width && at >= 0 ? <Animated.View style={[styles.pill, pill]} /> : null}
       {routes.map((route, i) => {
         const focused = at === i;
-        const label = descriptors[route.key].options.title ?? route.name;
-        const badge = route.name === 'menu' ? (role === 'student' ? waiting : 0) : route.name === 'requests' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
+        const label = TITLES[role]?.[route.name] ?? descriptors[route.key].options.title ?? route.name;
+        const badge = route.name === 'menu' ? (role === 'student' || role === 'admin' ? waiting : 0) : route.name === 'requests' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
         const badgeWord = route.name === 'messages' ? 'unread' : route.name === 'goals' ? 'rewards to give' : route.name === 'requests' ? 'new' : 'waiting';
         return (
           <Pressable

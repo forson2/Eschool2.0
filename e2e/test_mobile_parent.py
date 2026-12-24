@@ -199,7 +199,7 @@ with sync_playwright() as p:
     kids = requests.get(API + "/api/parent/children", headers=mh).json()["children"]
     assert {k["first_name"] for k in kids} == {"Amina", "Zawadi"}, kids
     pg.get_by_role("button", name="Go to My children").click()
-    expect(pg.get_by_text(f"Zawadi Kamau{word}").first).to_be_visible(timeout=20000)
+    expect(pg.get_by_text(f"Zawadi Kamau{word}").filter(visible=True).first).to_be_visible(timeout=20000)
 
     # ---- Messages: the children are quick contacts
     pg.get_by_role("tab", name="Messages").click()
@@ -209,7 +209,11 @@ with sync_playwright() as p:
     pg.get_by_label("Message", exact=True).fill("Well done on your maths, Amina!")
     pg.get_by_role("button", name="Send", exact=True).click()
     expect(pg.get_by_label("You: Well done on your maths, Amina!")).to_be_visible(timeout=15000)
-    got = requests.get(API + f"/messages/conversation/{mum['user']['id']}?limit=20", headers=kh).json()
+    for _ in range(10):  # the bubble can show a moment before the server has stored it
+        got = requests.get(API + f"/messages/conversation/{mum['user']['id']}?limit=20", headers=kh).json()
+        if any("Well done on your maths" in (x.get("text") or "") for x in got):
+            break
+        time.sleep(1)
     assert any("Well done on your maths" in (x.get("text") or "") for x in got), got
     pg.wait_for_timeout(500)
     pg.screenshot(path="shots/pa_10_chat.png")

@@ -36,6 +36,13 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_SERVER: ${MAIL_SERVER:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
+      # Google sign-in (empty = the button says it is not set up)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # a TURN relay for calls between networks that block direct calls (optional)
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_PASSWORD: ${TURN_PASSWORD:-}
     volumes:
       # files people send in messages: kept when the backend is rebuilt
       - uploads:/app/app/legacy/uploads
@@ -59,6 +66,8 @@ services:
       # 1 = cookies only over https (a real site). 0 = also over plain http, to open the site from a phone on
       # your Wi-Fi at http://<computer's IP>:3000. Set COOKIE_SECURE=1 in .env when the site is online with https.
       COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      # where Google sends people back to (empty = worked out from the address the site was opened on)
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
     depends_on:
       - api
     ports:
