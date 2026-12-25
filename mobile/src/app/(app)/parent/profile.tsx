@@ -5,7 +5,7 @@ import { ApiError } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
 import { FormField, Group, Pill, SaveBar, SettingsPage, useToast } from '@/components/settings/kit';
-import { font, palette, radii } from '@/constants/theme';
+import { font, palette, radii, statusBar } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
 type D = Record<'firstname' | 'lastname' | 'email' | 'phone' | 'gender' | 'bio' | 'country' | 'city' | 'address' | 'timezone', string>;
@@ -74,7 +74,7 @@ export default function ParentProfile() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage
         title="Personal details"
         footer={<SaveBar visible={changed.length > 0} busy={busy} onSave={() => void save()} onDiscard={() => { setV(saved); setErrors({}); toast.show('Changes discarded.'); }} />}

@@ -7,7 +7,7 @@ import { tap } from '@/components/auth/Buttons';
 import { Avatar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Group, PageState, SettingsPage, SmallButton, ToggleRow, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
 import type { ParentLink, PrivacyData } from '@/lib/settings';
@@ -38,7 +38,7 @@ export default function ParentSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Parents & guardians" refreshing={q.loading && !!q.data} onRefresh={q.reload}>
         {!q.data ? (
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />

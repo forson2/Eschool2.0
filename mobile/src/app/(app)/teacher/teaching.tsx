@@ -8,7 +8,7 @@ import { Bar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Tile } from '@/components/parent/parts';
 import { FormField, Group, NavRow, SaveBar, SettingsPage, ToggleRow, useToast } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 import { LESSON_MAX, LESSON_MIN, listOf, loadTeaching, type Eng, type Profile } from '@/lib/teacher';
@@ -116,7 +116,7 @@ export default function TeachingSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage
         title="Private lessons"
         footer={<SaveBar visible={dirty} busy={busy} onSave={() => void saveLesson()} onDiscard={() => { if (saved) setV(saved); setErr(null); toast.show('Changes discarded.'); }} />}

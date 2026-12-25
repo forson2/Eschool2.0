@@ -7,6 +7,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { FormField, Pill, Sheet, styles as kit } from '@/components/settings/kit';
 import { font, palette, radii, type } from '@/constants/theme';
 import { errText, initials } from '@/lib/admin';
+import { bgc, fgc } from '@/lib/appearance';
 
 /** A number with its label (the old admin pages' KPI cards). Tappable when it filters the list below it. */
 export function Kpi({ label, value, sub, tone, selected, onPress, testID }: {
@@ -61,9 +62,9 @@ export function Chips<K extends string>({ items, value, onChange, testPrefix }: 
             accessibilityState={{ selected: on }}
             style={({ pressed }) => [s.chip, on && s.chipOn, pressed && !on && { backgroundColor: palette.paper }]}
           >
-            <Text style={[s.chipText, on && { color: '#fff' }]}>{it.label}</Text>
+            <Text style={[s.chipText, on && { color: fgc('#fff') }]}>{it.label}</Text>
             {it.n !== undefined ? (
-              <Text style={[s.chipN, on && { color: 'rgba(255,255,255,0.8)' }, it.red && it.n > 0 && !on && { color: palette.danger }]}>{it.n.toLocaleString('en-KE')}</Text>
+              <Text style={[s.chipN, on && { color: fgc('rgba(255,255,255,0.8)') }, it.red && it.n > 0 && !on && { color: palette.danger }]}>{it.n.toLocaleString('en-KE')}</Text>
             ) : null}
           </Pressable>
         );
@@ -142,7 +143,7 @@ export function Row({ title, meta, metaLines = 2, below, avatar, icon, iconBg, r
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [s.row, !first && s.rule, pressed && { backgroundColor: '#F3F5FA' }]}
+      style={({ pressed }) => [s.row, !first && s.rule, pressed && { backgroundColor: bgc('#F3F5FA') }]}
     >
       {inner}
     </Pressable>

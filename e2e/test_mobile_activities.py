@@ -54,7 +54,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(ta['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(ta['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(ta['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(ta['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(ta['user']))}); localStorage.setItem('eschool.gs.seen.{ta['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     shot(pg, "05_dump_write")
     pg.clock.run_for(181000)
     pg.wait_for_timeout(1500)
-    expect(pg.get_by_text("KEY POINTS IN THIS MODULE")).to_be_visible(timeout=15000)
+    expect(pg.get_by_text("Key points in this module")).to_be_visible(timeout=15000)
     boxes = pg.get_by_role("checkbox")
     boxes.nth(0).click()
     boxes.nth(1).click()
@@ -163,7 +163,7 @@ with sync_playwright() as p:
     shot(pg, "12_tps_pair")
     pg.get_by_role("button", name="Next: share").click()
     pg.get_by_role("button", name="Save and check the answer").click()
-    expect(pg.get_by_text("THE CORRECT ANSWER")).to_be_visible()
+    expect(pg.get_by_text("The correct answer")).to_be_visible()
     shot(pg, "13_tps_answer")
 
     # back on the tab: this week's count and the results list

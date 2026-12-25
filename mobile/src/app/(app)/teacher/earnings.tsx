@@ -8,7 +8,7 @@ import { PillButton, Surface } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Tile } from '@/components/parent/parts';
 import { FormField, Group, SettingsPage, useToast } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
 type Month = { month: string; lessons?: number; net: number; reference?: string };
@@ -74,7 +74,7 @@ export default function Earnings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Earnings" refreshing={false} onRefresh={() => void load()}>
         {!d ? (
           error ? <Text style={styles.err}>{error}</Text> : <ActivityIndicator color={palette.blue} style={{ marginTop: 30 }} />

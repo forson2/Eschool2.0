@@ -6,7 +6,7 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } f
 import { Chips, Empty, Problem, Row, SearchBox, Tag, s as a } from '@/components/admin/parts';
 import { PillButton } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
-import { font, palette } from '@/constants/theme';
+import { font, palette, statusBar } from '@/constants/theme';
 import { ROLE_WORD, ago, errText, num, type PeopleList, type PersonRow } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 
@@ -75,7 +75,7 @@ export default function People() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Users" />
       <FlatList
         data={people}

@@ -14,6 +14,7 @@ import { font, palette, radii, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { useSession } from '@/lib/session';
 import { askMedia } from '@/lib/media';
+import { fgc } from '@/lib/appearance';
 
 type Info = {
   id: number; title: string; subject: string; grade?: string; start: string; minutes: number; state: string; went_live_at?: string | null;
@@ -464,7 +465,7 @@ function Check({ s, ok, bad, wait }: { s: string; ok: string; bad: string; wait:
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <Icon name={s === 'bad' ? 'xCircle' : 'checkCircle'} size={17} color={color} />
-      <Text style={[styles.cardText, s === 'ok' && { color: '#fff' }]}>{s === 'ok' ? ok : s === 'bad' && bad ? bad : wait}</Text>
+      <Text style={[styles.cardText, s === 'ok' && { color: fgc('#fff') }]}>{s === 'ok' ? ok : s === 'bad' && bad ? bad : wait}</Text>
     </View>
   );
 }

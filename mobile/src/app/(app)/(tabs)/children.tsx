@@ -10,10 +10,11 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Kid, Tile } from '@/components/parent/parts';
 import { PayPlanSheet, lengthName, type PayOptions } from '@/components/parent/PayPlanSheet';
 import { Toggle, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { plural, thousands } from '@/lib/parent';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Plan = { key: string; name: string; time_left: string | null; expires_on: string | null; ending_soon: boolean; expired_plan: string | null; percent_left: number | null; days_left: number | null };
 type Card = {
@@ -162,7 +163,7 @@ export default function ChildrenTab() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="My children" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
@@ -220,8 +221,8 @@ export default function ChildrenTab() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 10 }}>
                   {([['all', 'All', kids.length], ['paid', 'Paid', paid.length], ['free', 'Free', kids.length - paid.length], ['ending', 'Ending soon', ending.length]] as const).map(([k, label, n]) => (
                     <Pressable key={k} onPress={() => { tap('select'); setFilter(k); }} accessibilityRole="button" accessibilityState={{ selected: filter === k }} aria-pressed={filter === k} style={[styles.chip, filter === k && styles.chipOn]}>
-                      <Text style={[styles.chipText, filter === k && { color: '#fff' }]}>{label}</Text>
-                      <Text style={[styles.chipCount, filter === k && { color: 'rgba(255,255,255,0.8)' }]}>{n}</Text>
+                      <Text style={[styles.chipText, filter === k && { color: fgc('#fff') }]}>{label}</Text>
+                      <Text style={[styles.chipCount, filter === k && { color: fgc('rgba(255,255,255,0.8)') }]}>{n}</Text>
                     </Pressable>
                   ))}
                 </ScrollView>

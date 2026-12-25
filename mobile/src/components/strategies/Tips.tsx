@@ -5,9 +5,11 @@ import { Checkbox, tap } from '@/components/auth/Buttons';
 import { Icon } from '@/components/Icon';
 import { ChoiceRow, Sheet } from '@/components/settings/kit';
 import type { Hub } from '@/components/strategies/hub';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import { timeAgo } from '@/lib/resources';
 import { CAT_LABEL } from '@/lib/strategies';
+import { Tap } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 type Tip = { id: number; user_id: number; text: string; tag: string; date: string | null; author: string; anonymous: boolean; likes: number; liked_by_current_user: boolean; reported_by_me?: boolean };
 type Feed = { opinions: Tip[]; has_more: boolean; counts: Record<string, number>; total: number; can_moderate: boolean };
@@ -134,17 +136,17 @@ export function Tips({ hub }: { hub: Hub }) {
           <Icon name="chevronRight" size={14} color={palette.inkFaint} />
         </Pressable>
         <Checkbox label="Post without my name" checked={anon} onChange={setAnon} />
-        <Pressable
+        <Tap
           onPress={() => {
             tap('light');
             void share();
           }}
           disabled={posting}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.primary, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.primary]}
         >
           {posting ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Share tip</Text>}
-        </Pressable>
+        </Tap>
         <Text style={type.small}>Only your first name and initial are shown. Be kind, stay on topic, and don’t share phone numbers, links or social media names. Anything unkind can be reported.</Text>
       </View>
 
@@ -163,7 +165,7 @@ export function Tips({ hub }: { hub: Hub }) {
               accessibilityState={{ selected: on }}
               style={[styles.pill, on && styles.pillOn]}
             >
-              <Text style={[styles.pillText, on && { color: '#fff' }]}>{t ? CAT_LABEL[t] : 'All'}{n != null ? ` ${n}` : ''}</Text>
+              <Text style={[styles.pillText, on && { color: fgc('#fff') }]}>{t ? CAT_LABEL[t] : 'All'}{n != null ? ` ${n}` : ''}</Text>
             </Pressable>
           );
         })}
@@ -214,7 +216,7 @@ export function Tips({ hub }: { hub: Hub }) {
                   style={[styles.like, o.liked_by_current_user && { backgroundColor: palette.rose }]}
                 >
                   <Icon name={o.liked_by_current_user ? 'heartFill' : 'heart'} size={16} color={o.liked_by_current_user ? '#D6456B' : palette.inkMuted} />
-                  <Text style={[styles.likeText, o.liked_by_current_user && { color: '#D6456B' }]}>{o.likes}</Text>
+                  <Text style={[styles.likeText, o.liked_by_current_user && { color: fgc('#D6456B') }]}>{o.likes}</Text>
                 </Pressable>
                 <View style={{ flex: 1 }} />
                 {mine || feed.can_moderate ? (
@@ -222,7 +224,7 @@ export function Tips({ hub }: { hub: Hub }) {
                     <View style={styles.confirm}>
                       <Text style={type.small}>Delete this tip?</Text>
                       <Pressable onPress={() => setConfirm(null)} accessibilityRole="button" style={styles.smallBtn}><Text style={styles.smallText}>Cancel</Text></Pressable>
-                      <Pressable onPress={() => void remove(o.id)} accessibilityRole="button" style={[styles.smallBtn, { backgroundColor: palette.danger }]}><Text style={[styles.smallText, { color: '#fff' }]}>Delete</Text></Pressable>
+                      <Pressable onPress={() => void remove(o.id)} accessibilityRole="button" style={[styles.smallBtn, { backgroundColor: palette.danger }]}><Text style={[styles.smallText, { color: fgc('#fff') }]}>Delete</Text></Pressable>
                     </View>
                   ) : (
                     <Pressable onPress={() => setConfirm(o.id)} accessibilityRole="button" accessibilityLabel="Delete this tip" hitSlop={8} style={styles.ghost}>

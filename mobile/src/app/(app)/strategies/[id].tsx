@@ -8,9 +8,12 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { CAT_LABEL, CAT_TINT, EVIDENCE, EVIDENCE_HELP, ICON, TIME_LABEL, byId, type Me } from '@/lib/strategies';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 /** One strategy's guide: what it is, an example, the steps to tick off, tips and what the research says. */
 export default function StrategyGuide() {
@@ -18,6 +21,7 @@ export default function StrategyGuide() {
   const s = byId(Number(id));
   const { api, user } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const key = `strategySteps.${user?.email ?? 'guest'}.${s?.id}`;
   const [done, setDone] = useState<number[]>([]);
@@ -100,9 +104,9 @@ export default function StrategyGuide() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title={s.title} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 110, gap: 14 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 110 + fabRoom, gap: 14 }} showsVerticalScrollIndicator={false}>
         <View style={styles.top}>
           <View style={[styles.icon, { backgroundColor: tint.bg }]}>
             <Icon name={ICON[s.id] ?? ('bulb' as IconName)} size={24} color={tint.fg} />
@@ -132,7 +136,7 @@ export default function StrategyGuide() {
                 <View style={[styles.stepNo, on && { backgroundColor: palette.teal }]}>
                   {on ? <Icon name="check" size={14} color="#fff" stroke={2.6} /> : <Text style={styles.stepNoText}>{i + 1}</Text>}
                 </View>
-                <Text style={[styles.stepText, on && { color: '#1F7A5A' }]}>{step}</Text>
+                <Text style={[styles.stepText, on && { color: fgc('#1F7A5A') }]}>{step}</Text>
               </Pressable>
             );
           })}
@@ -155,37 +159,37 @@ export default function StrategyGuide() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable
+        <Tap
           onPress={like}
           disabled={!likes || busy === 'like'}
           accessibilityRole="button"
           accessibilityState={{ selected: !!likes?.liked }}
           accessibilityLabel={likes?.liked ? `Unlike ${s.title}` : `Like ${s.title}`}
-          style={({ pressed }) => [styles.fBtn, styles.ghost, likes?.liked && { backgroundColor: palette.rose }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.fBtn, styles.ghost, likes?.liked && { backgroundColor: palette.rose }]}
         >
           <Icon name={likes?.liked ? 'heartFill' : 'heart'} size={17} color={likes?.liked ? '#D6456B' : palette.inkMuted} />
           <Text style={[styles.fText, { color: likes?.liked ? '#D6456B' : palette.ink }]}>{likes ? `${likes.liked ? 'Liked' : 'Like'} · ${likes.n}` : 'Like'}</Text>
-        </Pressable>
-        <Pressable
+        </Tap>
+        <Tap
           onPress={use}
           disabled={using === null || busy === 'use'}
           accessibilityRole="button"
           accessibilityState={{ selected: !!using }}
-          style={({ pressed }) => [styles.fBtn, styles.ghost, { flex: 1 }, using && { backgroundColor: palette.mint }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.fBtn, styles.ghost, { flex: 1 }, using && { backgroundColor: palette.mint }]}
         >
           {busy === 'use' ? <ActivityIndicator color={palette.blue} size="small" /> : <Icon name={using ? 'check' : 'plus'} size={16} color={using ? '#1F7A5A' : palette.ink} stroke={2.2} />}
           <Text style={[styles.fText, { color: using ? '#1F7A5A' : palette.ink }]}>{using ? 'Using it' : 'Use this strategy'}</Text>
-        </Pressable>
-        <Pressable
+        </Tap>
+        <Tap
           onPress={() => {
             tap('light');
             router.back();
           }}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.fBtn, { backgroundColor: palette.blue }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.fBtn, { backgroundColor: palette.blue }]}
         >
-          <Text style={[styles.fText, { color: '#fff' }]}>Done</Text>
-        </Pressable>
+          <Text style={[styles.fText, { color: fgc('#fff') }]}>Done</Text>
+        </Tap>
       </View>
     </View>
   );

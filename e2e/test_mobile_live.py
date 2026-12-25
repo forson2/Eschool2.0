@@ -81,16 +81,17 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=ARGS)
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(learner['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(learner['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(learner['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(learner['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(learner['user']))}); localStorage.setItem('eschool.gs.seen.{learner['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: print("console:", m.text[:200]) if m.type in ("error", "warning") else None)
     title = f"Fractions made easy {stamp}"
 
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    pg.get_by_test_id("open-menu").click()  # the side menu, from the badge picture
     pg.get_by_test_id("menu-live").click()
-    expect(pg.get_by_text("Live Classes", exact=True)).to_be_visible(timeout=25000)
+    expect(pg.get_by_test_id("live-hero")).to_be_visible(timeout=25000)
     # nothing live, so it opens on Upcoming, like the old page
     expect(pg.get_by_role("tab", name="Upcoming")).to_have_attribute("aria-selected", "true", timeout=15000)
     card = pg.get_by_test_id("live-card").filter(has_text=title)

@@ -5,7 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon } from '@/components/Icon';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 
 /** A part of Eschool that the app doesn't have yet: what it is, and that it works on the website meanwhile. */
@@ -14,7 +14,7 @@ export default function ComingSoon() {
   const p = pageByKey(String(page));
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title={p?.label ?? 'Coming soon'} />
       <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={styles.card}>
         <View style={styles.icon}>

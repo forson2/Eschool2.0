@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useDerivedValue, useReducedMotion, withSpring } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
@@ -9,9 +9,12 @@ import { ProgressRing, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, Sheet } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
+import { Tap, FillBar } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 type Achievement = {
   key: string; category: string; title: string; description: string; icon: string; color: string;
@@ -32,6 +35,7 @@ const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('
 export default function Achievements() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const load = useCallback(() => api.old<Data>('/api/achievements'), [api]);
   const q = useQueryLike(load);
   const [filter, setFilter] = useState<Filter>('all');
@@ -56,13 +60,13 @@ export default function Achievements() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Achievements" />
       {!d ? (
         <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={q.loading} onRefresh={q.reload} tintColor={palette.blue} />}
         >
@@ -105,7 +109,7 @@ export default function Achievements() {
                 accessibilityState={{ selected: filter === c.key }}
                 style={[styles.filter, filter === c.key && styles.filterOn]}
               >
-                <Text style={[styles.filterText, filter === c.key && { color: '#fff' }]}>{c.title}</Text>
+                <Text style={[styles.filterText, filter === c.key && { color: fgc('#fff') }]}>{c.title}</Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -117,7 +121,7 @@ export default function Achievements() {
                   <Text style={styles.sectionTitle}>{s.title}</Text>
                   <View style={styles.grid}>
                     {s.items.map((a) => (
-                      <Pressable
+                      <Tap scaleTo={0.97}
                         key={a.key}
                         testID="achievement"
                         onPress={() => {
@@ -126,7 +130,7 @@ export default function Achievements() {
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={`${a.title}, ${a.tier_label}${a.unlocked ? ', unlocked' : `, ${a.progress} of ${a.target}`}${a.new ? ', new' : ''}`}
-                        style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.97 }] }]}
+                        style={({ pressed }) => [styles.tile]}
                       >
                         {a.new ? (
                           <View style={styles.newTag}>
@@ -137,7 +141,7 @@ export default function Achievements() {
                         <Text style={[styles.tileTitle, !a.unlocked && { color: palette.inkSoft }]} numberOfLines={2}>{a.title}</Text>
                         <Text style={[styles.tier, { color: a.unlocked ? a.tier_color : palette.inkFaint }]}>{a.tier_label}</Text>
                         {!a.unlocked ? <Bar percent={a.percent} color={a.color} /> : null}
-                      </Pressable>
+                      </Tap>
                     ))}
                   </View>
                 </View>
@@ -189,7 +193,7 @@ export default function Achievements() {
 
 /** The achievement's icon on a soft disc in its colour; grey until it's unlocked, with a gold edge for badges. */
 function Medal({ a, size }: { a: Achievement; size: number }) {
-  const color = a.unlocked ? a.color : '#A8AFC0';
+  const color = a.unlocked ? a.color: fgc('#A8AFC0');
   return (
     <View
       style={{
@@ -209,13 +213,10 @@ function Medal({ a, size }: { a: Achievement; size: number }) {
 }
 
 function Bar({ percent, color, tall }: { percent: number; color: string; tall?: boolean }) {
-  const reduce = useReducedMotion();
-  const p = useDerivedValue(() => (reduce ? percent : withSpring(percent, motion.springSlow)), [percent, reduce]);
-  const fill = useAnimatedStyle(() => ({ width: `${Math.min(100, Math.max(0, p.value))}%` }));
   const h = tall ? 10 : 6;
   return (
     <View style={{ height: h, borderRadius: h / 2, backgroundColor: palette.paper, overflow: 'hidden', marginTop: tall ? 0 : 8, alignSelf: 'stretch' }}>
-      <Animated.View style={[{ height: h, borderRadius: h / 2, backgroundColor: color }, fill]} />
+      <FillBar value={percent} color={color} style={{ borderRadius: h / 2 }} />
     </View>
   );
 }
@@ -237,8 +238,8 @@ const styles = StyleSheet.create({
   fact: { flex: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 8 },
   factValue: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   factLabel: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkSoft },
-  next: { marginTop: 14, padding: 16, borderRadius: 20, backgroundColor: palette.blueSoft },
-  nextKicker: { ...type.overline, color: palette.blueInk },
+  next: { marginTop: 14, padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  nextKicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted },
   nextTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   nextPct: { fontFamily: font.textHeavy, fontSize: 15, color: palette.blueInk },
   filters: { gap: 8, paddingHorizontal: 20, marginTop: 18 },

@@ -39,7 +39,7 @@ def sql(q):
 def signed_in(br, who, **kw):
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi", **kw)
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(who['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(who['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(who['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(who['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(who['user']))}); localStorage.setItem('eschool.gs.seen.{who['user']['id']}', '1'); }}""")
     return ctx
 
 

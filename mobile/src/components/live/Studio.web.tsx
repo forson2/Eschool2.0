@@ -2,6 +2,7 @@ import { createElement, useEffect, useImperativeHandle, useRef, useState, type R
 
 import type { StudioHandle, StudioIn, StudioOut } from './Studio';
 import { STUDIO_HTML } from './studioHtml';
+import { bgc } from '@/lib/appearance';
 
 /** The browser preview of the app: the same studio page in a frame (it may use the camera and microphone). */
 export function LiveStudio({ ref, onMessage }: { ref: Ref<StudioHandle>; onMessage: (m: StudioOut) => void }) {
@@ -44,6 +45,6 @@ export function LiveStudio({ ref, onMessage }: { ref: Ref<StudioHandle>; onMessa
   }, [frame]);
   return createElement('iframe', {
     ref: setFrame, srcDoc: STUDIO_HTML, title: 'Your camera', allow: 'camera; microphone; autoplay',
-    style: { flex: 1, width: '100%', height: '100%', border: 0, background: '#0F1626' },
+    style: { flex: 1, width: '100%', height: '100%', border: 0, background: bgc('#0F1626') },
   });
 }

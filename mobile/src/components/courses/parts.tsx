@@ -6,6 +6,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { tap } from '@/components/auth/Buttons';
 import { fromFa, Icon } from '@/components/Icon';
 import { font, motion, palette, radii } from '@/constants/theme';
+import { Tap } from '@/components/motion';
+import { bgc, fgc } from '@/lib/appearance';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -64,17 +66,17 @@ export function ProgressRing({ value, size = 56, stroke = 5, color = palette.blu
 /** A choice chip (grades). */
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.chip, selected && styles.chipOn]}
     >
       <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -107,7 +109,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             <Text style={[styles.segText, on && { color: palette.ink }]}>{o.label}</Text>
             {o.badge ? (
               <View style={[styles.segBadge, on && { backgroundColor: palette.blue }]}>
-                <Text style={[styles.segBadgeText, on && { color: '#fff' }]}>{o.badge}</Text>
+                <Text style={[styles.segBadgeText, on && { color: fgc('#fff') }]}>{o.badge}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -147,3 +149,13 @@ const styles = StyleSheet.create({
   segBadgeText: { fontFamily: font.textBold, fontSize: 11, color: palette.inkSoft },
   facts: { fontFamily: font.textMedium, fontSize: 13, letterSpacing: 0.1 },
 });
+
+/** A calm colour per subject area (instead of a different colour for every course), so the list reads as one. */
+const TONES: [RegExp, { fg: string; bg: string }][] = [
+  [/social|religio|\bcre\b|geograph|history|business|community/i, { fg: fgc('#B86A12'), bg: bgc('#FCF1E3') }],
+  [/math/i, { fg: fgc('#2F5FD0'), bg: bgc('#EAF0FD') }],
+  [/scien|ict|computer|tech|agric/i, { fg: fgc('#0F8A77'), bg: bgc('#E4F5F1') }],
+  [/language|english|kiswahili|french/i, { fg: fgc('#6A4FD0'), bg: bgc('#EFEBFC') }],
+  [/creative|art|music|sport/i, { fg: fgc('#C2417A'), bg: bgc('#FCEAF2') }],
+];
+export const toneOf = (category: string) => TONES.find(([re]) => re.test(category))?.[1] ?? { fg: fgc('#4B5873'), bg: bgc('#EEF1F6') };

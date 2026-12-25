@@ -13,7 +13,7 @@ import { Avatar, Bar, PillButton, SectionTitle, Surface } from '@/components/hom
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/settings/kit';
 import { TeacherForms, type Form } from '@/components/teacher/sheets';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { timeGreeting } from '@/lib/learner';
 import { pageByKey } from '@/lib/pages';
 import { addDays, mondayOf } from '@/lib/schedule';
@@ -22,6 +22,8 @@ import {
   ago, allEvents, dayKey, dt, evColor, evTitle, fmt, hm, isOn, loadDashboard, money, plural, scoreWord, trend, until,
   type Dashboard, type Ev, type Todo,
 } from '@/lib/teacher';
+import { Tap } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 const go = (to: string) => {
   tap('light');
@@ -81,7 +83,7 @@ export function TeacherHome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
@@ -180,20 +182,20 @@ function summary(d: Dashboard, now: number): string {
 
 function QuickBtn({ icon, label, primary, count, onPress }: { icon: IconName; label: string; primary?: boolean; count?: number; onPress: () => void }) {
   return (
-    <Pressable
+    <Tap scaleTo={0.97}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={count ? `${label}, ${count} unread` : label}
-      style={({ pressed }) => [styles.quick, primary && styles.quickPrimary, pressed && { transform: [{ scale: 0.97 }] }]}
+      style={({ pressed }) => [styles.quick, primary && styles.quickPrimary]}
     >
       <Icon name={icon} size={17} color={primary ? '#fff' : palette.ink} />
-      <Text style={[styles.quickText, primary && { color: '#fff' }]} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.quickText, primary && { color: fgc('#fff') }]} numberOfLines={1}>{label}</Text>
       {count ? (
         <View style={styles.count}>
           <Text style={styles.countText}>{count}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -220,10 +222,10 @@ function Kpis({ d }: { d: Dashboard }) {
   const les = trend(k.lessons.month, k.lessons.last);
   const sc = d.score?.score;
   const cards: { key: string; icon: IconName; color: string; bg: string; label: string; value: string; sub: { text: string; tone?: 'up' | 'down' }[]; spark: number[]; to?: string }[] = [
-    { key: 'earn', icon: 'coins', color: '#16a34a', bg: palette.mint, label: 'Earned this month', value: money(k.earned.month), sub: earn ? [earn] : [], spark: c.earnings, to: page('teacher-settings') },
-    { key: 'les', icon: 'users', color: '#0ea5e9', bg: palette.sky, label: 'Lessons this month', value: String(k.lessons.month), sub: [les], spark: c.lessons },
+    { key: 'earn', icon: 'coins', color: fgc('#16a34a'), bg: palette.mint, label: 'Earned this month', value: money(k.earned.month), sub: earn ? [earn] : [], spark: c.earnings, to: page('teacher-settings') },
+    { key: 'les', icon: 'users', color: fgc('#0ea5e9'), bg: palette.sky, label: 'Lessons this month', value: String(k.lessons.month), sub: [les], spark: c.lessons },
     {
-      key: 'lrn', icon: 'user', color: '#8b5cf6', bg: palette.lilac, label: 'Active learners', value: String(k.learners.value),
+      key: 'lrn', icon: 'user', color: fgc('#8b5cf6'), bg: palette.lilac, label: 'Active learners', value: String(k.learners.value),
       sub: [
         k.to_book.value ? { text: `${plural(k.to_book.value, 'lesson')} to book`, tone: 'down' as const } : { text: 'All lessons booked' },
         ...(k.learners.requests ? [{ text: plural(k.learners.requests, 'new request') }] : []),
@@ -231,7 +233,7 @@ function Kpis({ d }: { d: Dashboard }) {
       spark: c.requests, to: '/requests',
     },
     {
-      key: 'sc', icon: 'star', color: '#f59e0b', bg: palette.butter, label: 'Eschool score', value: sc != null ? `${sc} / 10` : '–',
+      key: 'sc', icon: 'star', color: fgc('#f59e0b'), bg: palette.butter, label: 'Eschool score', value: sc != null ? `${sc} / 10` : '–',
       sub: [{ text: `★ ${Number(k.rating.value || 0).toFixed(1)} / 5 · ${k.rating.count ? plural(k.rating.count, 'rating') : 'no ratings yet'}` },
         ...(k.rating.new7 ? [{ text: `${k.rating.new7} new this week`, tone: 'up' as const }] : [])],
       spark: c.days.map((day) => (d.ratings.latest || []).filter((r) => dayKey(r.at) === day).length),
@@ -256,7 +258,7 @@ function Kpis({ d }: { d: Dashboard }) {
           </View>
           <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
           {x.sub.map((s, i) => (
-            <Text key={i} style={[styles.kpiSub, s.tone === 'up' && { color: '#15803d' }, s.tone === 'down' && { color: '#b45309' }]} numberOfLines={2}>{s.text}</Text>
+            <Text key={i} style={[styles.kpiSub, s.tone === 'up' && { color: fgc('#15803d') }, s.tone === 'down' && { color: fgc('#b45309') }]} numberOfLines={2}>{s.text}</Text>
           ))}
           <View style={{ marginTop: 'auto', paddingTop: 6 }}>
             <Spark values={x.spark} color={x.color} />
@@ -292,8 +294,8 @@ function Week({ d, now }: { d: Dashboard; now: number }) {
           return (
             <View key={k} style={[styles.day, k < d.today && { opacity: 0.6 }]}>
               <View style={[styles.dayHead, isToday && styles.dayToday]}>
-                <Text style={[styles.dayName, isToday && { color: '#fff' }]}>{new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</Text>
-                <Text style={[styles.dayNum, isToday && { color: '#fff' }]}>{Number(k.slice(8))}</Text>
+                <Text style={[styles.dayName, isToday && { color: fgc('#fff') }]}>{new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</Text>
+                <Text style={[styles.dayNum, isToday && { color: fgc('#fff') }]}>{Number(k.slice(8))}</Text>
               </View>
               <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
                 {items.length ? items.map((x) => (
@@ -356,22 +358,22 @@ function ToDo({ d, setD, onForm, onError }: { d: Dashboard; setD: (d: Dashboard)
   const jobs: Job[] = [];
   for (const r of t.pending)
     jobs.push({
-      key: `req-${r.id}`, color: '#10b981', bg: palette.mint, icon: 'userPlus', title: `Lesson request: ${r.subject} for ${r.child.name}`,
+      key: `req-${r.id}`, color: fgc('#10b981'), bg: palette.mint, icon: 'userPlus', title: `Lesson request: ${r.subject} for ${r.child.name}`,
       text: `${r.self_paid ? 'The learner is asking and will pay' : `From ${r.parent.name}`} · ${plural(r.sessions_per_week, 'lesson')} a week · ${r.mode_label}`,
       acts: [{ label: 'Accept…', primary: true, go: () => onForm({ kind: 'accept', eng: r }) }, { label: 'Decline', danger: true, go: () => onForm({ kind: 'decline', eng: r }) }],
     });
   (d.attention || []).filter((a) => a.icon === 'fa-video').forEach((a, n) =>
-    jobs.push({ key: `live-${n}`, color: '#ef4444', bg: palette.rose, icon: 'video', title: a.title, text: `${a.text}${a.start ? ` · starts ${hm(a.start)}` : ''}`,
+    jobs.push({ key: `live-${n}`, color: fgc('#ef4444'), bg: palette.rose, icon: 'video', title: a.title, text: `${a.text}${a.start ? ` · starts ${hm(a.start)}` : ''}`,
       acts: [{ label: 'Open studio', primary: true, go: () => go(page('teacher-live')) }] }));
   for (const r of t.engagements.filter((e) => e.status === 'active' && e.sessions_left > 0))
-    jobs.push({ key: `book-${r.id}`, color: '#0284c7', bg: palette.sky, icon: 'calendar', title: `Book ${plural(r.sessions_left, `paid ${r.subject} lesson`)} for ${r.child.name}`,
+    jobs.push({ key: `book-${r.id}`, color: fgc('#0284c7'), bg: palette.sky, icon: 'calendar', title: `Book ${plural(r.sessions_left, `paid ${r.subject} lesson`)} for ${r.child.name}`,
       text: 'Already paid. Pick the dates so you can teach and get paid.', acts: [{ label: 'Book', primary: true, go: () => onForm({ kind: 'book', eng: r }) }] });
   for (const l of t.to_record || [])
-    jobs.push({ key: `rec-${l.id}`, color: '#d97706', bg: palette.butter, icon: 'checkCircle', title: `Add notes: ${l.subject} with ${l.student}`,
+    jobs.push({ key: `rec-${l.id}`, color: fgc('#d97706'), bg: palette.butter, icon: 'checkCircle', title: `Add notes: ${l.subject} with ${l.student}`,
       text: `${fmt(l.start, { weekday: 'short', day: 'numeric', month: 'short' })} · ${l.outcome_label || ''}`,
       acts: [{ label: 'Add notes', go: () => onForm({ kind: 'notes', id: l.id, title: `${l.subject} with ${l.student}` }) }] });
   if (k.unread.value)
-    jobs.push({ key: 'msg', color: '#4361ee', bg: palette.blueSoft, icon: 'mail', title: plural(k.unread.value, 'unread message'),
+    jobs.push({ key: 'msg', color: fgc('#4361ee'), bg: palette.blueSoft, icon: 'mail', title: plural(k.unread.value, 'unread message'),
       text: `From ${plural(k.unread.people, 'person', 'people')}`, acts: [{ label: 'Open', go: () => go('/messages') }] });
 
   const todos = d.todos || [];

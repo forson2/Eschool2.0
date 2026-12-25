@@ -8,17 +8,19 @@ import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet } from '@/components/settings/kit';
 import type { Hub } from '@/components/strategies/hub';
 import { FitQuiz } from '@/components/strategies/ToolModal';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import {
   CAT_LABEL, EVIDENCE, SELF_REPORT, SHORT, STAGE, STRATEGIES, actionFor, byId, courseName, fmtClock, getTimer, modeLen, onTimer, setTimer,
   spinTask, type Timer,
 } from '@/lib/strategies';
+import { Tap } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 const COURSE_ICON: Record<string, { icon: IconName; bg: string; fg: string }> = {
-  math: { icon: 'sqrt', bg: palette.sky, fg: '#2F6FC2' },
-  csl: { icon: 'hands', bg: palette.mint, fg: '#1F8A6A' },
-  english: { icon: 'book', bg: palette.lilac, fg: '#6A55C8' },
-  kiswahili: { icon: 'language', bg: palette.peach, fg: '#C2622D' },
+  math: { icon: 'sqrt', bg: palette.sky, fg: fgc('#2F6FC2') },
+  csl: { icon: 'hands', bg: palette.mint, fg: fgc('#1F8A6A') },
+  english: { icon: 'book', bg: palette.lilac, fg: fgc('#6A55C8') },
+  kiswahili: { icon: 'language', bg: palette.peach, fg: fgc('#C2622D') },
 };
 const formatDay = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -86,9 +88,11 @@ function Btn({ title, onPress, kind = 'primary', icon, small, disabled, label }:
   title: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'ghostWhite'; icon?: IconName; small?: boolean; disabled?: boolean; label?: string;
 }) {
   const primary = kind === 'primary';
-  const fg = primary ? '#fff' : palette.ink;
+  // a small button in a list is soft blue, so a list of them doesn't shout
+  const soft = primary && small;
+  const fg = soft ? palette.blue : primary ? '#fff' : palette.ink;
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
@@ -98,13 +102,13 @@ function Btn({ title, onPress, kind = 'primary', icon, small, disabled, label }:
       accessibilityLabel={label ?? title}
       style={({ pressed }) => [
         styles.btn, small && styles.btnSmall,
-        { backgroundColor: primary ? palette.blue : kind === 'ghostWhite' ? '#fff' : palette.paper },
-        disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: motion.pressScale }] },
+        { backgroundColor: soft ? palette.blueSoft : primary ? palette.blue : kind === 'ghostWhite' ? '#fff' : palette.paper },
+        disabled && { opacity: 0.55 },
       ]}
     >
       {icon ? <Icon name={icon} size={small ? 14 : 16} color={fg} stroke={2} /> : null}
       <Text style={[styles.btnText, small && { fontSize: 13.5 }, { color: fg }]}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -271,18 +275,18 @@ function FocusTimer({ hub }: { hub: Hub }) {
 
 function Choice({ label, onPress, disabled, flex }: { label: string; onPress: () => void; disabled?: boolean; flex?: boolean }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.choice, flex && { flex: 1 }, disabled && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.choice, flex && { flex: 1 }, disabled && { opacity: 0.5 }]}
     >
       <Text style={styles.choiceText} numberOfLines={1}>{label}</Text>
       <Icon name="chevronRight" size={14} color={palette.inkFaint} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -430,7 +434,7 @@ function SurpriseMe({ hub }: { hub: Hub }) {
           {sp.done ? (
             <View style={styles.doneRow}>
               <Icon name="checkCircle" size={18} color="#1F8A6A" />
-              <Text style={[styles.body, { color: '#1F8A6A', flex: 1 }]}>Done for today! Come back tomorrow for a new surprise.</Text>
+              <Text style={[styles.body, { color: fgc('#1F8A6A'), flex: 1 }]}>Done for today! Come back tomorrow for a new surprise.</Text>
             </View>
           ) : (
             <View style={styles.btnRow}>
@@ -521,7 +525,7 @@ const styles = StyleSheet.create({
   badgeText: { fontFamily: font.textBold, fontSize: 12, color: '#6A55C8' },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   foot: { ...type.small, fontSize: 12.5 },
-  lbl: { ...type.overline, textTransform: 'uppercase', marginTop: 4 },
+  lbl: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   rowTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 21, color: palette.ink },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 44, paddingHorizontal: 16, borderRadius: radii.button, alignSelf: 'flex-start' },

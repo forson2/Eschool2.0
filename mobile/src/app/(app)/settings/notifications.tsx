@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Group, PageState, SettingsPage, SmallButton, ToggleRow, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
 import { notifTitle, type NotifPrefs } from '@/lib/settings';
@@ -51,7 +51,7 @@ export default function NotificationSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Notifications" refreshing={q.loading && !!q.data} onRefresh={q.reload}>
         {!q.data ? (
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />

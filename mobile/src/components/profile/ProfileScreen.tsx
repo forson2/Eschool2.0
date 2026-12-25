@@ -11,7 +11,8 @@ import { Avatar, Bar, PillButton, SectionTitle, Surface, timeAgo } from '@/compo
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { Sheet, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { MenuButton } from '@/components/shell/MenuDrawer';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import {
   classStatus, ordinal, privateWords,
@@ -19,6 +20,8 @@ import {
   type Preview, type ProfileCtx, type Ratings,
 } from '@/lib/profile';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 type LTab = 'overview' | 'career' | 'badges' | 'leaders';
 type TTab = 'uploads' | 'live' | 'ratings';
@@ -35,7 +38,8 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
  * The friends sheet holds requests, friends, sent requests and teachers. A profile someone keeps private, a learner
  * who only shows a preview, and a parent (who has no profile) get the old pages' cards.
  */
-export function ProfileScreen({ id }: { id?: number }) {
+export function ProfileScreen({ id, tab }: { id?: number; tab?: boolean }) {
+  const fabRoom = useFabRoom();
   const { api, user } = useSession();
   const own = !id || id === user?.id;
   const path = own ? '/profile' : `/profile/${id}`;
@@ -60,10 +64,14 @@ export function ProfileScreen({ id }: { id?: number }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
-      <ScreenHeader title={own ? 'My profile' : 'Profile'} />
+      <StatusBar style={statusBar} />
+      <ScreenHeader
+        title={tab ? 'Profile' : own ? 'My profile' : 'Profile'}
+        back={!tab}
+        left={tab ? <MenuButton testID="profile-open-menu" /> : undefined}
+      />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
@@ -95,7 +103,7 @@ function NoteCard({ icon, title, text, tag, children }: { icon: IconName; title:
       <Surface style={styles.note}>
         <View style={styles.noteIcon}><Icon name={icon} size={30} color={palette.blue} /></View>
         <Text style={styles.noteTitle} accessibilityRole="header">{title}</Text>
-        {tag ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: '#1F8A6A', alignSelf: 'center' }]}>{tag}</Text> : null}
+        {tag ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: fgc('#1F8A6A'), alignSelf: 'center' }]}>{tag}</Text> : null}
         <Text style={[styles.body, { textAlign: 'center' }]}>{text}</Text>
         {children}
         <PillButton label="Go back" tone="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
@@ -136,7 +144,7 @@ function PreviewCard({ p, onToast }: { p: Preview; onToast: (t: string, bad?: bo
         <Text style={styles.noteTitle} accessibilityRole="header">{p.name}</Text>
         <View style={[styles.pills, { justifyContent: 'center' }]}>
           <Text style={[styles.pill, { backgroundColor: palette.blueSoft, color: palette.blueInk }]}>Learner · Level {p.level}</Text>
-          {p.career ? <Text style={[styles.pill, { backgroundColor: palette.peach, color: '#C8602D' }]}>Future {p.career.name.toLowerCase()}</Text> : null}
+          {p.career ? <Text style={[styles.pill, { backgroundColor: palette.peach, color: fgc('#C8602D') }]}>Future {p.career.name.toLowerCase()}</Text> : null}
         </View>
         <Text style={[styles.body, { textAlign: 'center' }]}>{text}</Text>
         <PillButton label={label} onPress={add} disabled={busy || state === 'sent' || state === 'friends'} testID="preview-add" />
@@ -220,7 +228,7 @@ function Full({ ctx, onReload, toast }: { ctx: ProfileCtx; onReload: () => Promi
         ) : null}
 
         <View style={styles.pills}>
-          <Text style={[styles.pill, learner ? { backgroundColor: palette.blueSoft, color: palette.blueInk } : { backgroundColor: palette.mint, color: '#1F8A6A' }]}>{learner ? 'Learner' : 'Teacher'}</Text>
+          <Text style={[styles.pill, learner ? { backgroundColor: palette.blueSoft, color: palette.blueInk } : { backgroundColor: palette.mint, color: fgc('#1F8A6A') }]}>{learner ? 'Learner' : 'Teacher'}</Text>
         </View>
 
         <Bio ctx={ctx} toast={toast} />
@@ -275,7 +283,7 @@ function Tabs<T extends string>({ tabs, on, onPick }: { tabs: [T, string][]; on:
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
       {tabs.map(([k, l]) => (
         <Pressable key={k} testID={`ptab-${k}`} onPress={() => { tap('select'); onPick(k); }} accessibilityRole="tab" accessibilityState={{ selected: on === k }} style={[styles.tab, on === k && styles.tabOn]}>
-          <Text style={[styles.tabText, on === k && { color: '#fff' }]}>{l}</Text>
+          <Text style={[styles.tabText, on === k && { color: fgc('#fff') }]}>{l}</Text>
         </Pressable>
       ))}
     </ScrollView>
@@ -405,7 +413,7 @@ function Actions({ ctx, toast, onCounts }: { ctx: ProfileCtx; toast: Toast; onCo
   } else if (state === 'sent') {
     rel = (
       <>
-        <Text style={[styles.pill, { backgroundColor: palette.butter, color: '#9A6A10' }]} testID="rel-sent">Request sent</Text>
+        <Text style={[styles.pill, { backgroundColor: palette.butter, color: fgc('#9A6A10') }]} testID="rel-sent">Request sent</Text>
         <PillButton label="Cancel request" tone="quiet" onPress={() => act('cancel')} disabled={busy} />
       </>
     );
@@ -536,7 +544,7 @@ function FriendsSheet({ open, uid, first, onClose, onChanged }: {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
         {tabs.map(([k, l, n]) => (
           <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: shown === k }} style={[styles.tab, { height: 36 }, shown === k && styles.tabOn]} testID={`fr-tab-${k}`}>
-            <Text style={[styles.tabText, shown === k && { color: '#fff' }]}>{l} {n}</Text>
+            <Text style={[styles.tabText, shown === k && { color: fgc('#fff') }]}>{l} {n}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -584,8 +592,10 @@ function Empty({ icon, text, children }: { icon: IconName; text: string; childre
 
 function Tile({ icon, color, bg, value, label, sub }: { icon: IconName; color: string; bg: string; value: string; label: string; sub: string }) {
   return (
-    <View style={[styles.tile, { backgroundColor: bg }]}>
-      <Icon name={icon} size={18} color={color} />
+    <View style={styles.tile}>
+      <View style={[styles.tileIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={18} color={color} />
+      </View>
       <Text style={styles.tileValue}>{value}</Text>
       <Text style={styles.label}>{label}</Text>
       <Text style={[styles.meta, { fontSize: 12 }]}>{sub}</Text>
@@ -623,7 +633,7 @@ function ProgressTab({ d, own, onSeeAll }: { d: LearnerData | null; own: boolean
             <Text style={[styles.meta, { flex: 1 }]}>
               {d.rank ? `of ${d.ranked_total} learners this month · ${Number(st.ep_month ?? st.ep_week ?? 0).toLocaleString()} EP` : 'No EP earned this month yet'}
             </Text>
-            {d.top_percent ? <Text style={[styles.pill, { backgroundColor: palette.butter, color: '#9A6A10' }]}>Top {d.top_percent}%</Text> : null}
+            {d.top_percent ? <Text style={[styles.pill, { backgroundColor: palette.butter, color: fgc('#9A6A10') }]}>Top {d.top_percent}%</Text> : null}
           </View>
         ) : null}
       </Surface>
@@ -656,7 +666,7 @@ function ProgressTab({ d, own, onSeeAll }: { d: LearnerData | null; own: boolean
       </Surface>
       {!d.hidden?.includes('achievements') ? (
         <Surface style={{ padding: 16, gap: 10 }}>
-          <SectionTitle title="Recent achievements" action={`See all ${d.unlocked_count ?? d.achievements.filter((a) => a.unlocked).length} earned`} onAction={onSeeAll} />
+          <SectionTitle title="Recent achievements" action="See all" onAction={onSeeAll} />
           {earned.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{earned.map((a) => <MiniBadge key={a.key} a={a} />)}</View> : <Text style={styles.meta}>No achievements yet.</Text>}
         </Surface>
       ) : null}
@@ -784,7 +794,7 @@ function LeadersTab({ uid }: { uid: number }) {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {([['all', 'All learners'], ['following', 'You & your friends']] as const).map(([k, l]) => (
           <Pressable key={k} onPress={() => { setD(null); setScope(k); }} accessibilityRole="button" accessibilityState={{ selected: scope === k }} style={[styles.tab, { height: 36 }, scope === k && styles.tabOn]}>
-            <Text style={[styles.tabText, scope === k && { color: '#fff' }]}>{l}</Text>
+            <Text style={[styles.tabText, scope === k && { color: fgc('#fff') }]}>{l}</Text>
           </Pressable>
         ))}
       </View>
@@ -866,7 +876,7 @@ function LiveTab({ uid, own }: { uid: number; own: boolean }) {
           <Surface key={c.id} style={{ padding: 14, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Text style={[styles.label, { flex: 1 }]}>{c.title || 'Untitled class'}</Text>
-              <Text style={[styles.pill, s === 'live' ? { backgroundColor: palette.dangerSoft, color: palette.danger } : s === 'upcoming' ? { backgroundColor: palette.butter, color: '#9A6A10' } : { backgroundColor: palette.paper, color: palette.inkMuted }]}>
+              <Text style={[styles.pill, s === 'live' ? { backgroundColor: palette.dangerSoft, color: palette.danger } : s === 'upcoming' ? { backgroundColor: palette.butter, color: fgc('#9A6A10') } : { backgroundColor: palette.paper, color: palette.inkMuted }]}>
                 {{ live: 'Live now', upcoming: 'Upcoming', ended: 'Ended' }[s]}
               </Text>
             </View>
@@ -1038,7 +1048,9 @@ const styles = StyleSheet.create({
   noteTitle: { fontFamily: font.display, fontSize: 21, lineHeight: 27, color: palette.ink, textAlign: 'center' },
   empty: { padding: 24, alignItems: 'center', gap: 12 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 18, padding: 14, gap: 2 },
+  // white cards like the rest of the app; the colour stays only in the small icon tile
+  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 18, padding: 14, gap: 2, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  tileIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   tileValue: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink, marginTop: 4 },
   lvl: { width: 58, height: 58, borderRadius: 18, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   lvlSmall: { fontFamily: font.textBold, fontSize: 10, color: palette.blueInk, letterSpacing: 0.8 },

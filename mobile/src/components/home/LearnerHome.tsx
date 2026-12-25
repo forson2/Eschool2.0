@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, type LearnerShell } from '@eschool/shared';
@@ -11,7 +11,7 @@ import { useEntrance } from '@/components/auth/useEntrance';
 import { Avatar, Bar, IconBadge, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { PersonRow } from '@/components/home/PersonRow';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import {
   courseStatus,
   coursesToShow,
@@ -26,7 +26,14 @@ import { useSession } from '@/lib/session';
 import { getCourses, stateFrom, type CourseSummary } from '@/lib/courses';
 import { grades as gradesOf, overview } from '@/lib/progress';
 import { nairobiDateKey } from '@/lib/learner';
-import { loadSchedule, type Schedule } from '@/lib/schedule';
+import { loadSchedule, timeRange, type Schedule } from '@/lib/schedule';
+import { MenuButton } from '@/components/shell/MenuDrawer';
+import Svg, { Circle } from 'react-native-svg';
+import { Sheet } from '@/components/settings/kit';
+import { getItem, setItem } from '@/lib/storage';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Data = {
   shell: LearnerShell;
@@ -43,8 +50,11 @@ type Data = {
 /** The learner's home: the old dashboard's content (greeting, quote, numbers, Getting started, courses, friends). */
 export function LearnerHome() {
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { api, user, signOut } = useSession();
   const [data, setData] = useState<Data | null>(null);
+  const [search, setSearch] = useState('');
+  const [gsOpen, setGsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [hideWin, setHideWin] = useState(false);
@@ -105,6 +115,22 @@ export function LearnerHome() {
     }, [load]),
   );
 
+  // Getting started pops up by itself once (the first time you sign in); after that it waits in its strip
+  const firstSteps = !!data?.starter?.success && !data.starter.all_done && (data.starter.steps || []).length > 0;
+  useEffect(() => {
+    if (!firstSteps || !user?.id) return;
+    let alive = true;
+    const key = `eschool.gs.seen.${user.id}`;
+    getItem(key).then((seen) => {
+      if (!alive || seen) return;
+      setItem(key, '1').catch(() => {});
+      setGsOpen(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [firstSteps, user?.id]);
+
   const hero = useEntrance(0);
   const sheet = useEntrance(1, 24);
   const later = useEntrance(2, 24);
@@ -127,7 +153,7 @@ export function LearnerHome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
@@ -135,43 +161,98 @@ export function LearnerHome() {
       >
         {/* the old dashboard's welcome: badge picture, notifications, greeting and today's quote */}
         <Animated.View style={[styles.heroInner, { paddingTop: insets.top + 12 }, hero]}>
+          {/* menu, the Eschool name, notifications and you; then search */}
           <View style={styles.topRow}>
-            <Pressable
-              testID="open-settings"
-              onPress={() => {
-                tap('light');
-                router.push('/settings');
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Your profile and settings"
-              style={({ pressed }) => [styles.me, pressed && { opacity: 0.8 }]}
-            >
-              <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
-            </Pressable>
+            <MenuButton bare />
+            <View style={{ flex: 1 }} />
             <Pressable
               onPress={() => {
                 tap('light');
                 router.push('/notifications');
               }}
-              hitSlop={8}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={data?.unread ? `Notifications, ${data.unread} unread` : 'Notifications'}
               style={({ pressed }) => [styles.bell, pressed && { backgroundColor: palette.blueSoft }]}
             >
-              <Icon name="bell" size={22} color={palette.ink} />
+              <Icon name="bell" size={24} color={palette.ink} />
               {data?.unread ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{data.unread > 9 ? '9+' : data.unread}</Text>
                 </View>
               ) : null}
             </Pressable>
+            <Pressable
+              testID="open-profile"
+              onPress={() => {
+                tap('light');
+                router.navigate('/menu');
+              }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Your profile"
+              style={({ pressed }) => [styles.me, pressed && { opacity: 0.8 }]}
+            >
+              <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
+            </Pressable>
           </View>
           <Text style={styles.hello}>{timeGreeting()}</Text>
-          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
-            Welcome back, {name}
-          </Text>
-          {shell?.quote_text ? (
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>{name}</Text>
+          <View style={styles.searchRow}>
+            <View style={styles.searchBox}>
+              <Icon name="search" size={20} color={palette.inkSoft} />
+              <TextInput
+                testID="home-search"
+                value={search}
+                onChangeText={setSearch}
+                onSubmitEditing={() => {
+                  router.navigate({ pathname: '/courses', params: { q: search.trim() } });
+                  setSearch('');
+                }}
+                placeholder="Search courses, subjects…"
+                placeholderTextColor={palette.inkFaint}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+                accessibilityLabel="Search for a course"
+                style={styles.searchInput}
+              />
+            </View>
+            <Pressable
+              onPress={() => {
+                tap('light');
+                router.navigate('/courses');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Browse courses by grade and sort"
+              style={({ pressed }) => [styles.filter, pressed && { backgroundColor: palette.blueSoft }]}
+            >
+              <Icon name="sliders" size={20} color={palette.ink} />
+            </Pressable>
+          </View>
+          {showStarter && !won && starter ? (
+            <Pressable
+              testID="gs-strip"
+              onPress={() => {
+                tap('light');
+                setGsOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Getting started, ${starter.done} of ${starter.steps.length} done. Open the steps`}
+              style={({ pressed }) => [styles.gsStrip, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.gsStripIcon}>
+                <Icon name="rocket" size={18} color={palette.blue} />
+              </View>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Text style={styles.gsStripTitle}>
+                  Getting started <Text style={styles.gsStripCount}>· {starter.done} of {starter.steps.length} done</Text>
+                </Text>
+                <Bar value={Math.round((100 * starter.done) / starter.steps.length)} color={palette.blue} height={5} />
+              </View>
+              <Icon name="chevronRight" size={17} color={palette.blue} stroke={2.3} />
+            </Pressable>
+          ) : shell?.quote_text ? (
             <View style={styles.quoteCard}>
               <Icon name="sparkle" size={16} color={palette.blue} />
               <Text style={styles.quote}>
@@ -201,17 +282,21 @@ export function LearnerHome() {
               accessibilityLabel={`Your progress: ${stats.activeCourses} active courses, ${stats.avgProgress}% average progress, module streak ${stats.moduleStreak}. Open Progress`}
               style={({ pressed }) => pressed && { transform: [{ scale: 0.99 }], opacity: 0.95 }}
             >
-              <Surface style={styles.stats}>
-                <Stat value={String(stats.activeCourses)} label="Active courses" />
-                <View style={styles.statRule} />
-                <Stat value={`${stats.avgProgress}%`} label="Avg. progress" />
-                <View style={styles.statRule} />
-                <Stat value={String(stats.moduleStreak)} label="Module streak" hint="days in a row" flame={stats.moduleStreak > 0} />
+              <Surface style={styles.prog}>
+                <View style={styles.progTop}>
+                  <Ring pct={stats.avgProgress} />
+                  <View style={{ flex: 1, gap: 10 }}>
+                    <MiniStat icon="book" bg={palette.sky} fg="#2F6FC2" value={String(stats.activeCourses)} label={stats.activeCourses === 1 ? 'Active course' : 'Active courses'} />
+                    <MiniStat
+                      icon="flame"
+                      bg={palette.peach}
+                      fg="#C8602D"
+                      value={`${stats.moduleStreak} ${stats.moduleStreak === 1 ? 'day' : 'days'}`}
+                      label="Module streak"
+                    />
+                  </View>
+                </View>
               </Surface>
-              <View style={styles.progressLink}>
-                <Text style={styles.progressLinkText}>See grades, EP and study time</Text>
-                <Icon name="chevronRight" size={15} color={palette.blue} stroke={2.2} />
-              </View>
             </Pressable>
           ) : null}
 
@@ -232,7 +317,14 @@ export function LearnerHome() {
               </Surface>
             ) : null}
 
-            {showStarter && !won && starter ? <GettingStarted starter={starter} /> : null}
+            {showStarter && !won && starter ? (
+              <Sheet visible={gsOpen} onClose={() => setGsOpen(false)} title="Getting started">
+                <GettingStarted starter={starter} onGo={() => setGsOpen(false)} onLater={() => setGsOpen(false)} />
+              </Sheet>
+            ) : null}
+
+            {/* your scores, right under your progress: a row you can swipe */}
+            {data?.catalog.length ? <ScoreStats items={data.items} email={shell?.email ?? ''} userId={user?.id ?? 0} catalog={data.catalog} /> : null}
 
             <QuickActions />
 
@@ -284,9 +376,9 @@ export function LearnerHome() {
                   </Surface>
                 )}
 
-                {data.catalog.length ? <ScoreStats items={data.items} email={shell?.email ?? ''} userId={user?.id ?? 0} catalog={data.catalog} /> : null}
-                <RecentActivity items={data.items} email={shell?.email ?? ''} />
+                {/* the month, right after your courses: tap a day for what you planned */}
                 <MonthCalendar items={data.items} email={shell?.email ?? ''} schedule={data.schedule} />
+                <RecentActivity items={data.items} email={shell?.email ?? ''} />
 
                 <SectionTitle title="Friends" action="Find learners" onAction={() => router.push('/friends')} />
                 <Surface style={{ paddingHorizontal: 16 }}>
@@ -316,7 +408,7 @@ export function LearnerHome() {
                   ) : null}
                   {data.people.length ? (
                     <View style={styles.divider}>
-                      <Text style={[type.overline, { marginTop: 14, marginBottom: 2 }]}>PEOPLE YOU MAY KNOW</Text>
+                      <Text style={[type.label, { marginTop: 14, marginBottom: 2, color: palette.inkSoft }]}>People you may know</Text>
                       {data.people.map((p) => (
                         <PersonRow key={`${p.id}-${p.state}`} person={p} onChanged={load} />
                       ))}
@@ -326,7 +418,7 @@ export function LearnerHome() {
                   )}
                 </Surface>
 
-                <View style={styles.account}>
+                <View style={[styles.account, { marginBottom: 20 + fabRoom }]}>
                   <Text style={styles.meta} numberOfLines={1}>
                     Signed in as {shell?.email ?? user?.email}
                   </Text>
@@ -344,79 +436,119 @@ export function LearnerHome() {
   );
 }
 
-function Stat({ value, label, hint, flame }: { value: string; label: string; hint?: string; flame?: boolean }) {
+/** Average progress as a soft ring, the number in the middle. */
+function Ring({ pct, size = 104, stroke = 10 }: { pct: number; size?: number; stroke?: number }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, pct));
   return (
-    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ''}`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {flame ? <Icon name="flame" size={18} color={palette.amber} stroke={2} /> : null}
-        <Text style={styles.statValue}>{value}</Text>
+    <View style={{ width: size, height: size }} accessible accessibilityLabel={`Average progress: ${p}%`}>
+      <Svg width={size} height={size}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={palette.blueSoft} strokeWidth={stroke} fill="none" />
+        {p > 0 ? (
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            stroke={palette.blue}
+            strokeWidth={stroke}
+            fill="none"
+            strokeLinecap="round"
+            strokeDasharray={`${(c * p) / 100} ${c}`}
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        ) : null}
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+        <Text style={styles.ringValue}>{p}%</Text>
+        <Text style={styles.ringLabel}>avg. progress</Text>
       </View>
-      <Text style={styles.statLabel} numberOfLines={1}>
-        {label}
-      </Text>
-      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
     </View>
   );
 }
 
-/** Getting started: the steps from the old dashboard, each worth EP; it goes away when all are done. */
-function GettingStarted({ starter }: { starter: Starter }) {
+/** One number beside the ring: a soft icon tile, the value, and what it is. */
+function MiniStat({ icon, bg, fg, value, label }: { icon: IconName; bg: string; fg: string; value: string; label: string }) {
+  return (
+    <View style={styles.mini} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={[styles.miniIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={18} color={fg} stroke={2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.miniValue}>{value}</Text>
+        <Text style={styles.miniLabel} numberOfLines={1}>{label}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Getting started (the pop-up's content): the steps from the old dashboard, each worth EP, and "Maybe later". */
+function GettingStarted({ starter, onGo, onLater }: { starter: Starter; onGo: () => void; onLater: () => void }) {
   const total = starter.steps.length;
   const pct = Math.round((100 * starter.done) / total);
   return (
-    <>
-      <SectionTitle title="Getting started" />
-      <Surface style={{ padding: 16 }}>
-        <View style={styles.gsHead}>
-          <Text style={styles.gsSub}>
-            {starter.new_ep
-              ? `Nice! You just earned +${starter.new_ep} EP. Keep going: each step gives +10 EP.`
-              : `${total === 5 ? 'Five' : total} quick steps to get going on Eschool. Each one gives you +10 EP.`}
-          </Text>
-          <Text style={styles.gsCount}>
-            <Text style={{ fontFamily: font.textHeavy, color: palette.ink }}>{starter.done}</Text> / {total}
-          </Text>
-        </View>
-        <View style={{ marginTop: 12, marginBottom: 6 }} accessible accessibilityLabel={`Getting started, ${pct}% done`}>
-          <Bar value={pct} color={palette.teal} height={8} />
-        </View>
-        {starter.steps.map((s) => {
-          // where each step is done in the app
-          const to = ({ module: '/courses', friend: '/friends', goal: '/schedule?tab=goals', mission: '/career', parent: '/settings/parents' } as Record<string, string>)[s.key];
-          const opensInApp = !!to && !s.done;
-          const row = (
-            <View style={styles.step}>
-              <IconBadge name={s.done ? 'check' : fromFa(s.icon)} color={s.done ? '#fff' : palette.blue} bg={s.done ? palette.teal : palette.blueSoft} size={38} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.stepTitle, s.done && styles.stepDone]}>{s.title}</Text>
-                <Text style={styles.meta}>{s.done ? `Done · +${s.ep} EP` : s.hint}</Text>
-              </View>
-              {s.done ? null : <Text style={styles.ep}>+{s.ep} EP</Text>}
-              {opensInApp ? <Icon name="chevronRight" size={16} color={palette.inkFaint} stroke={2.2} /> : null}
+    <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false} testID="gs-sheet">
+      <View style={styles.gsHead}>
+        <Text style={styles.gsSub}>
+          {starter.new_ep
+            ? `Nice! You just earned +${starter.new_ep} EP. Keep going: each step gives +10 EP.`
+            : `${total === 5 ? 'Five' : total} quick steps for your first days on Eschool. Each one gives you +10 EP.`}
+        </Text>
+        <Text style={styles.gsCount}>
+          <Text style={{ fontFamily: font.textHeavy, color: palette.ink }}>{starter.done}</Text> / {total}
+        </Text>
+      </View>
+      <View style={{ marginTop: 12, marginBottom: 6 }} accessible accessibilityLabel={`Getting started, ${pct}% done`}>
+        <Bar value={pct} color={palette.teal} height={8} />
+      </View>
+      {starter.steps.map((s) => {
+        // where each step is done in the app
+        const to = ({ module: '/courses', friend: '/friends', goal: '/schedule?tab=goals', mission: '/career', parent: '/settings/parents' } as Record<string, string>)[s.key];
+        const opensInApp = !!to && !s.done;
+        const row = (
+          <View style={styles.step}>
+            <IconBadge name={s.done ? 'check' : fromFa(s.icon)} color={s.done ? '#fff' : palette.blue} bg={s.done ? palette.teal : palette.blueSoft} size={38} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.stepTitle, s.done && styles.stepDone]}>{s.title}</Text>
+              <Text style={styles.meta}>{s.done ? `Done · +${s.ep} EP` : s.hint}</Text>
             </View>
-          );
-          return opensInApp ? (
-            <Pressable key={s.key} testID={`step-${s.key}`} onPress={() => (s.key === 'module' ? router.navigate('/courses') : router.push(to as never))} accessibilityRole="button" style={({ pressed }) => pressed && { opacity: 0.7 }}>
-              {row}
-            </Pressable>
-          ) : (
-            <View key={s.key}>{row}</View>
-          );
-        })}
-      </Surface>
-    </>
+            {s.done ? null : <Text style={styles.ep}>+{s.ep} EP</Text>}
+            {opensInApp ? <Icon name="chevronRight" size={16} color={palette.inkFaint} stroke={2.2} /> : null}
+          </View>
+        );
+        return opensInApp ? (
+          <Pressable
+            key={s.key}
+            testID={`step-${s.key}`}
+            onPress={() => {
+              onGo();
+              setTimeout(() => (s.key === 'module' ? router.navigate('/courses') : router.push(to as never)), 120);
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => pressed && { opacity: 0.7 }}
+          >
+            {row}
+          </Pressable>
+        ) : (
+          <View key={s.key}>{row}</View>
+        );
+      })}
+      <View style={{ marginTop: 14 }}>
+        <PillButton label="Maybe later" tone="quiet" onPress={onLater} />
+      </View>
+    </ScrollView>
   );
 }
 
 
 /** Quick Actions: the old dashboard's six shortcuts, in its order. */
 const QUICK: { key: string; label: string; icon: IconName; bg: string; fg: string; to: string }[] = [
-  { key: 'profile', label: 'Profile', icon: 'user', bg: palette.sky, fg: '#2F6FC2', to: '/profile' },
-  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: '#B7791F', to: '/leaderboard' },
-  { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: '#6550C4', to: '/achievements' },
-  { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: '#C8602D', to: '/points' },
-  { key: 'teachers', label: 'Teachers', icon: 'users', bg: palette.mint, fg: '#1E8E74', to: '/teachers' },
-  { key: 'plans', label: 'Plans', icon: 'crown', bg: palette.rose, fg: '#C24A6E', to: '/plans' },
+  { key: 'profile', label: 'Profile', icon: 'user', bg: palette.sky, fg: fgc('#2F6FC2'), to: '/profile' },
+  { key: 'leaderboard', label: 'Leaderboard', icon: 'trophy', bg: palette.butter, fg: fgc('#B7791F'), to: '/leaderboard' },
+  { key: 'achievements', label: 'Achievements', icon: 'award', bg: palette.lilac, fg: fgc('#6550C4'), to: '/achievements' },
+  { key: 'points', label: 'Eschool Points', icon: 'coins', bg: palette.peach, fg: fgc('#C8602D'), to: '/points' },
+  { key: 'teachers', label: 'Teachers', icon: 'users', bg: palette.mint, fg: fgc('#1E8E74'), to: '/teachers' },
+  { key: 'plans', label: 'Plans', icon: 'crown', bg: palette.rose, fg: fgc('#C24A6E'), to: '/plans' },
 ];
 
 function QuickActions() {
@@ -434,12 +566,12 @@ function QuickActions() {
             }}
             accessibilityRole="button"
             accessibilityLabel={q.label}
-            style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.97 }] }]}
+            style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.97 }], backgroundColor: bgc('#F7F9FD') }]}
           >
             <View style={[styles.quickIcon, { backgroundColor: q.bg }]}>
-              <Icon name={q.icon} size={22} color={q.fg} />
+              <Icon name={q.icon} size={24} color={q.fg} />
             </View>
-            <Text style={styles.quickLabel} numberOfLines={1}>{q.label}</Text>
+            <Text style={styles.quickLabel} numberOfLines={2}>{q.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -454,22 +586,34 @@ function ScoreStats({ items, email, userId, catalog }: { items: Record<string, s
   const ov = overview(state, catalog);
   const results = g.subjects.reduce((t, s) => t + s.items.length, 0);
   const avg = g.subjects.length ? Math.round(g.totalScore / g.subjects.length) : 0;
-  const cells = [
-    { label: 'Total score', value: g.subjects.length ? `${g.totalScore}` : '—', sub: g.subjects.length ? `out of ${g.totalPossible} · avg ${avg}%` : 'No results yet', bg: palette.sky },
-    { label: 'Overall grade', value: g.overallGrade, sub: g.gradedCount ? `${g.overallPercent}% average` : 'After your first quiz', bg: palette.mint },
-    { label: 'Assessments', value: String(results), sub: `${ov.enrolled.length} course${ov.enrolled.length === 1 ? '' : 's'}`, bg: palette.lilac },
-    { label: 'Quiz streak', value: String(ov.quiz.current), sub: ov.quiz.line, bg: palette.peach },
+  const cells: { label: string; value: string; sub: string; icon: IconName; bg: string; fg: string }[] = [
+    { label: 'Overall grade', value: g.overallGrade, sub: g.gradedCount ? `${g.overallPercent}% average` : 'After your first quiz', icon: 'award', bg: palette.mint, fg: fgc('#1E8E74') },
+    { label: 'Total score', value: g.subjects.length ? `${g.totalScore}` : '—', sub: g.subjects.length ? `of ${g.totalPossible} · avg ${avg}%` : 'No results yet', icon: 'target', bg: palette.sky, fg: fgc('#2F6FC2') },
+    { label: 'Assessments', value: String(results), sub: `${ov.enrolled.length} course${ov.enrolled.length === 1 ? '' : 's'}`, icon: 'check', bg: palette.lilac, fg: fgc('#6550C4') },
+    { label: 'Quiz streak', value: String(ov.quiz.current), sub: ov.quiz.line, icon: 'flame', bg: palette.peach, fg: fgc('#C8602D') },
   ];
   return (
-    <Pressable onPress={() => router.navigate('/progress')} accessibilityRole="button" accessibilityLabel="Your scores. Open Progress" style={({ pressed }) => [styles.scoreGrid, pressed && { opacity: 0.92 }]}>
-      {cells.map((c) => (
-        <View key={c.label} style={[styles.scoreCell, { backgroundColor: c.bg }]} accessible accessibilityLabel={`${c.label}: ${c.value}, ${c.sub}`}>
-          <Text style={styles.scoreValue}>{c.value}</Text>
-          <Text style={styles.scoreLabel}>{c.label}</Text>
-          <Text style={styles.scoreSub} numberOfLines={1}>{c.sub}</Text>
-        </View>
-      ))}
-    </Pressable>
+    <View>
+      <SectionTitle title="Academic strength" action="Grades" onAction={() => router.navigate('/progress')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+        {cells.map((c) => (
+          <Tap scaleTo={0.97}
+            key={c.label}
+            onPress={() => router.navigate('/progress')}
+            accessibilityRole="button"
+            accessibilityLabel={`${c.label}: ${c.value}, ${c.sub}. Open Progress`}
+            style={({ pressed }) => [styles.scoreCard]}
+          >
+            <View style={[styles.scoreIcon, { backgroundColor: c.bg }]}>
+              <Icon name={c.icon} size={19} color={c.fg} stroke={2} />
+            </View>
+            <Text style={styles.scoreValue} numberOfLines={1}>{c.value}</Text>
+            <Text style={styles.scoreLabel}>{c.label}</Text>
+            <Text style={styles.scoreSub} numberOfLines={1}>{c.sub}</Text>
+          </Tap>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -575,7 +719,7 @@ function RecentActivity({ items, email }: { items: Record<string, string | null>
   );
 }
 
-type Ev = { title: string; time: string; completed: boolean; missed: boolean; dateKey: string };
+type Ev = { title: string; time: string; completed: boolean; missed: boolean; dateKey: string; color?: string; kind?: string; range?: string; place?: string };
 /** loadScheduleEvents(): the events the Schedule page saved. */
 function scheduleEvents(items: Record<string, string | null>, email: string): Ev[] {
   try {
@@ -617,14 +761,25 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const byDay: Record<number, Ev[]> = {};
   // the events in the account (where the Schedule keeps them), and any still only in old saved storage
-  const fromAccount: Ev[] = (schedule?.items ?? []).map((i) => ({ title: i.title, time: i.time ?? '', completed: i.status === 'done', missed: i.status === 'missed', dateKey: i.day }));
+  const fromAccount: Ev[] = (schedule?.items ?? []).map((i) => ({
+    title: i.title, time: i.time ?? '', completed: i.status === 'done', missed: i.status === 'missed', dateKey: i.day,
+    color: i.color, kind: i.kind_label, range: timeRange(i), place: i.location || i.teacher || '',
+  }));
+  // marked days (holidays, exams...) from the Schedule
+  const marks: Record<number, { label: string; color: string }[]> = {};
+  for (const mk of schedule?.marks ?? []) {
+    const [ky, km, kd] = mk.day.split('-').map(Number);
+    if ((ky === y || mk.yearly) && km === m) (marks[kd] ??= []).push({ label: mk.label, color: mk.color });
+  }
   for (const e of [...fromAccount, ...scheduleEvents(items, email)]) {
     const [ey, em, ed] = e.dateKey.split('-').map(Number);
     if (ey === y && em === m) (byDay[ed] ??= []).push(e);
   }
   const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
-  const list = picked ? byDay[picked] ?? [] : [];
+  const list = picked ? [...(byDay[picked] ?? [])].sort((a, b) => a.time.localeCompare(b.time)) : [];
+  const dayKey = picked ? `${y}-${String(m).padStart(2, '0')}-${String(picked).padStart(2, '0')}` : '';
+  const weekday = picked ? new Date(Date.UTC(y, m - 1, picked)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : '';
   return (
     <>
       <SectionTitle title={`${MONTHS[m - 1]} ${y}`} action="Full calendar" onAction={() => router.push('/schedule')} />
@@ -646,7 +801,7 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
                   key={i}
                   onPress={() => {
                     tap('select');
-                    setPicked(on ? null : d);
+                    setPicked(d);
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
@@ -654,31 +809,66 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
                   style={styles.calCell}
                 >
                   <View style={[styles.calDay, isToday && styles.calToday, on && styles.calPicked]}>
-                    <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: '#fff' }]}>{d}</Text>
+                    <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: fgc('#fff') }]}>{d}</Text>
                   </View>
-                  {ev ? <View style={[styles.calDot, ev.some((e) => e.missed) && { backgroundColor: palette.danger }]} /> : null}
+                  {ev || marks[d] ? (
+                    <View style={[styles.calDot, ev?.some((e) => e.missed) && { backgroundColor: palette.danger }, !ev && marks[d] && { backgroundColor: marks[d][0].color }]} />
+                  ) : null}
                 </Pressable>
               );
             })}
           </View>
         ))}
-        {picked ? (
-          <View style={styles.dayCard}>
-            <Text style={styles.dayCardTitle}>{MONTHS[m - 1]} {picked}</Text>
-            {list.length ? (
-              list.map((e, i) => (
-                <View key={i} style={styles.dayEvent}>
-                  <Icon name={e.completed ? 'checkCircle' : e.missed ? 'alert' : 'calendar'} size={16} color={e.completed ? palette.teal : e.missed ? palette.danger : palette.blue} />
-                  <Text style={styles.actText} numberOfLines={1}>{e.title}</Text>
-                  {e.time ? <Text style={styles.meta}>{e.time}</Text> : null}
-                </View>
-              ))
-            ) : (
-              <Text style={styles.meta}>Nothing planned for this day.</Text>
-            )}
-          </View>
-        ) : null}
       </Surface>
+
+      {/* the day you tapped: what you planned, in a pop-up */}
+      <Sheet visible={!!picked} onClose={() => setPicked(null)} title={picked ? `${weekday}, ${picked} ${MONTHS[m - 1]}` : ''}>
+        <View testID="day-plans">
+          {picked && marks[picked]?.length ? (
+            <View style={styles.dayMarks}>
+              {marks[picked].map((mk, i) => (
+                <View key={i} style={[styles.dayMark, { backgroundColor: `${mk.color}1F` }]}>
+                  <View style={[styles.dayMarkDot, { backgroundColor: mk.color }]} />
+                  <Text style={[styles.dayMarkText, { color: mk.color }]}>{mk.label}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {list.length ? (
+            list.map((e, i) => (
+              <View key={i} style={[styles.plan, i > 0 && { marginTop: 10 }]}>
+                <View style={[styles.planBar, { backgroundColor: e.missed ? palette.danger : e.completed ? palette.teal : e.color || palette.blue }]} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={[styles.planTitle, e.completed && { textDecorationLine: 'line-through', color: palette.inkMuted }]} numberOfLines={2}>{e.title}</Text>
+                  <Text style={styles.planMeta} numberOfLines={1}>
+                    {[e.range || e.time, e.kind, e.place].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+                {e.completed ? (
+                  <View style={[styles.planTag, { backgroundColor: palette.mint }]}><Text style={[styles.planTagText, { color: palette.teal }]}>Done</Text></View>
+                ) : e.missed ? (
+                  <View style={[styles.planTag, { backgroundColor: palette.dangerSoft }]}><Text style={[styles.planTagText, { color: palette.danger }]}>Missed</Text></View>
+                ) : null}
+              </View>
+            ))
+          ) : (
+            <View style={styles.dayEmpty}>
+              <IconBadge name="calendar" size={48} />
+              <Text style={styles.emptyTitle}>Nothing planned</Text>
+              <Text style={styles.emptyText}>You have nothing on this day yet.</Text>
+            </View>
+          )}
+          <View style={{ marginTop: 18, gap: 10 }}>
+            <PillButton
+              label={list.length ? 'Open in Schedule' : 'Plan something for this day'}
+              onPress={() => {
+                setPicked(null);
+                setTimeout(() => router.push({ pathname: '/schedule', params: { day: dayKey } }), 120);
+              }}
+            />
+          </View>
+        </View>
+      </Sheet>
     </>
   );
 }
@@ -687,35 +877,60 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
   heroInner: { paddingHorizontal: 20, paddingBottom: 8 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  me: { width: 46, height: 46 },
+  me: { width: 46, height: 46, marginLeft: 6 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, marginBottom: 6 },
+  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 16, borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, paddingVertical: 0 },
+  filter: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  prog: { padding: 0, overflow: 'hidden' },
+  progTop: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 },
+  progFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 13, borderTopWidth: 1, borderTopColor: palette.line },
+  ringValue: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink, letterSpacing: -0.5 },
+  ringLabel: { fontFamily: font.textSemi, fontSize: 10.5, color: palette.inkMuted, marginTop: -2 },
+  mini: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  miniIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  miniValue: { fontFamily: font.textHeavy, fontSize: 19, color: palette.ink, letterSpacing: -0.3 },
+  miniLabel: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted },
   progressLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 },
   progressLinkText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
-  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
-    top: 6,
-    right: 5,
-    minWidth: 18,
-    height: 18,
+    top: 2,
+    right: 1,
+    minWidth: 20,
+    height: 20,
     paddingHorizontal: 4,
-    borderRadius: 9,
-    backgroundColor: '#FF5A4E',
+    borderRadius: 10,
+    backgroundColor: palette.blue,
     borderWidth: 2,
-    borderColor: palette.surface,
+    borderColor: palette.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeText: { fontFamily: font.textHeavy, fontSize: 10, color: '#fff' },
-  hello: { fontFamily: font.textSemi, fontSize: 15, color: palette.inkMuted, marginTop: 22 },
+  hello: { fontFamily: font.textSemi, fontSize: 15, color: palette.inkMuted, marginTop: 14 },
   name: { ...type.hero, fontSize: 30, lineHeight: 36, marginTop: 2 },
+  gsStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surface, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, marginTop: 16, borderWidth: 1, borderColor: palette.line },
+  gsStripIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  gsStripTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
+  gsStripCount: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkMuted },
   quoteCard: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 18, padding: 14, marginTop: 16 },
   quote: { flex: 1, fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
   quoteBy: { fontFamily: font.textBold, fontSize: 13, color: palette.inkMuted },
   sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quick: { width: '31.5%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  quickIcon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontFamily: font.textSemi, fontSize: 13, color: palette.ink },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  quick: {
+    width: '31.5%', alignItems: 'center', gap: 9, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 4, borderRadius: 20,
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, boxShadow: '0px 6px 18px -14px rgba(13, 23, 48, 0.25)',
+  },
+  quickIcon: { width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { fontFamily: font.textSemi, fontSize: 12.5, lineHeight: 16, color: palette.inkSoft, textAlign: 'center' },
+  scoreCard: {
+    width: 150, padding: 14, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    boxShadow: '0px 6px 18px -14px rgba(13, 23, 48, 0.25)',
+  },
+  scoreIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   scoreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
   scoreCell: { width: '48%', flexGrow: 1, borderRadius: 18, padding: 14 },
   scoreValue: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink },
@@ -734,6 +949,17 @@ const styles = StyleSheet.create({
   calPicked: { backgroundColor: palette.blue, borderColor: palette.blue },
   calNum: { fontFamily: font.textMedium, fontSize: 14, color: palette.ink },
   calDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.amber, marginTop: 1 },
+  dayMarks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  dayMark: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  dayMarkDot: { width: 7, height: 7, borderRadius: 4 },
+  dayMarkText: { fontFamily: font.textBold, fontSize: 12.5 },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  planBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
+  planTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
+  planMeta: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
+  planTag: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10 },
+  planTagText: { fontFamily: font.textBold, fontSize: 11.5 },
+  dayEmpty: { alignItems: 'center', paddingVertical: 14, gap: 4 },
   dayCard: { marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: palette.paper, gap: 8 },
   dayCardTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   dayEvent: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -12,11 +12,12 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { FormField, Pill, Sheet, ToggleRow, styles as kit, useToast } from '@/components/settings/kit';
 import { BadgeCard, LegendCard, Medal, type Badge, type Legend, type Level, type Tier } from '@/components/teacher/badges';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 import { LESSON_MAX, LESSON_MIN, listOf, money, type Profile } from '@/lib/teacher';
+import { fgc } from '@/lib/appearance';
 
 type Tab = 'overview' | 'badges' | 'rankings' | 'reviews';
 type Overview = {
@@ -92,7 +93,7 @@ export default function TeacherProfile() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Profile" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -125,9 +126,9 @@ export default function TeacherProfile() {
               </View>
               <View style={styles.pills}>
                 <Text style={[styles.pill, { backgroundColor: palette.blueSoft, color: palette.blueInk }]}>Teacher</Text>
-                <Text style={[styles.pill, { backgroundColor: palette.lilac, color: '#6550C4' }]}>{bd.level.name}</Text>
-                {bd.rank ? <Text style={[styles.pill, { backgroundColor: palette.peach, color: '#C8602D' }]}>#{bd.rank} of {bd.of} teachers</Text> : null}
-                {a.has_profile && a.accepting ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: '#1F8A6A' }]}>Taking private learners</Text> : null}
+                <Text style={[styles.pill, { backgroundColor: palette.lilac, color: fgc('#6550C4') }]}>{bd.level.name}</Text>
+                {bd.rank ? <Text style={[styles.pill, { backgroundColor: palette.peach, color: fgc('#C8602D') }]}>#{bd.rank} of {bd.of} teachers</Text> : null}
+                {a.has_profile && a.accepting ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: fgc('#1F8A6A') }]}>Taking private learners</Text> : null}
               </View>
               <Text style={styles.body}>
                 {a.headline ? <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{a.headline}</Text> : null}
@@ -148,8 +149,8 @@ export default function TeacherProfile() {
                 const n = k === 'badges' ? got.length + bd.legends.filter((g) => g.earned).length : k === 'rankings' ? (bd.rank ? `#${bd.rank}` : '') : k === 'reviews' ? s.rating_count : 0;
                 return (
                   <Pressable key={k} testID={`ptab-${k}`} onPress={() => open(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[styles.tab, tab === k && styles.tabOn]}>
-                    <Text style={[styles.tabText, tab === k && { color: '#fff' }]}>{l}</Text>
-                    {n ? <Text style={[styles.tabN, tab === k && { color: '#fff' }]}>{n}</Text> : null}
+                    <Text style={[styles.tabText, tab === k && { color: fgc('#fff') }]}>{l}</Text>
+                    {n ? <Text style={[styles.tabN, tab === k && { color: fgc('#fff') }]}>{n}</Text> : null}
                   </Pressable>
                 );
               })}
@@ -282,7 +283,7 @@ function OverviewTab({ ov, bd, rt, onTab, onEdit }: { ov: Overview; bd: Badges; 
             {a.rate ? <Fact icon="coins" t="Price" v={`${money(a.rate)} a lesson`} /> : null}
             <Fact icon="checkCircle" t="Lessons taught" v={s.lessons_done ? `${count(s.lessons_done)}${s.attendance_rate != null ? ` · ${s.attendance_rate}% of booked lessons held` : ''}` : 'None yet'} />
             <Fact icon="user" t="Private learners now" v={count(s.private_students)} />
-            <Text style={[styles.pill, a.accepting ? { backgroundColor: palette.mint, color: '#1F8A6A' } : { backgroundColor: palette.butter, color: '#9A6A10' }]}>
+            <Text style={[styles.pill, a.accepting ? { backgroundColor: palette.mint, color: fgc('#1F8A6A') } : { backgroundColor: palette.butter, color: fgc('#9A6A10') }]}>
               {a.accepting ? 'Taking new private learners' : 'Not taking new private learners right now'}
             </Text>
             <Text style={styles.meta}>Lessons count as taught when the Eschool call shows they happened. Families pay through Eschool.</Text>
@@ -348,7 +349,7 @@ function BadgesTab({ bd, uid }: { bd: Badges; uid: number }) {
         <View style={{ gap: 10 }}>
           {L.map((g) => <LegendCard key={g.key} g={g} compact />)}
         </View>
-        <Text style={[styles.vaultText, { marginTop: 10 }]}>See what each one needs on <Text style={{ color: '#FDE68A', fontFamily: font.textBold }} onPress={() => go(pageByKey('teacher-rankings')?.to ?? '/')}>Rankings</Text>.</Text>
+        <Text style={[styles.vaultText, { marginTop: 10 }]}>See what each one needs on <Text style={{ color: fgc('#FDE68A'), fontFamily: font.textBold }} onPress={() => go(pageByKey('teacher-rankings')?.to ?? '/')}>Rankings</Text>.</Text>
       </View>
       <SectionTitle title="Badges earned" />
       <Text style={[styles.meta, { marginBottom: 10 }]}>{got.length} of {bd.badges.length}</Text>
@@ -397,7 +398,7 @@ function RankTab({ bd }: { bd: Badges }) {
 // ---------------------------------------------------------------- reviews
 
 const Stars = ({ n, size = 14 }: { n: number; size?: number }) => (
-  <Text style={{ fontSize: size, color: '#f59e0b', letterSpacing: 1 }} accessibilityLabel={`${Math.round(n || 0)} out of 5 stars`}>
+  <Text style={{ fontSize: size, color: fgc('#f59e0b'), letterSpacing: 1 }} accessibilityLabel={`${Math.round(n || 0)} out of 5 stars`}>
     {[0, 1, 2, 3, 4].map((i) => <Text key={i} style={i < Math.round(n || 0) ? null : { color: palette.line }}>★</Text>)}
   </Text>
 );

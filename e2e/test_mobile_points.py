@@ -35,12 +35,16 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(t['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(t['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(t['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(t['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(t['user']))}); localStorage.setItem('eschool.gs.seen.{t['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(APP + "/")
     pg.wait_for_timeout(5000)
+    # a new learner's Getting started pops up first: "Maybe later" puts it away
+    if pg.get_by_test_id("gs-sheet").count():
+        pg.get_by_role("button", name="Maybe later").click()
+        pg.wait_for_timeout(600)
     pg.get_by_test_id("quick-points").click()
     expect(pg.get_by_test_id("points-hero")).to_be_visible(timeout=20000)
     pg.wait_for_timeout(1500)

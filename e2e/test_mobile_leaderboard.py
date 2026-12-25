@@ -41,13 +41,17 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(me['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(me['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(me['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(me['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(me['user']))}); localStorage.setItem('eschool.gs.seen.{me['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(APP + "/")
     pg.wait_for_timeout(5000)
 
+    # a new learner's Getting started pops up first: "Maybe later" puts it away
+    if pg.get_by_test_id("gs-sheet").count():
+        pg.get_by_role("button", name="Maybe later").click()
+        pg.wait_for_timeout(600)
     pg.get_by_test_id("quick-leaderboard").click()
     expect(pg.get_by_test_id("lb-me")).to_be_visible(timeout=20000)
     expect(pg.get_by_test_id("lb-me")).to_contain_text(f"You're #{my_rank} of {board['total']}")
@@ -69,6 +73,10 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Back", exact=True).last.click()
     pg.wait_for_timeout(800)
 
+    # a new learner's Getting started pops up first: "Maybe later" puts it away
+    if pg.get_by_test_id("gs-sheet").count():
+        pg.get_by_role("button", name="Maybe later").click()
+        pg.wait_for_timeout(600)
     pg.get_by_test_id("quick-achievements").click()
     expect(pg.get_by_text(re.compile(r"^\d+ of \d+ unlocked$"))).to_be_visible(timeout=20000)
     total = requests.get(API + "/api/achievements", headers=hm).json()

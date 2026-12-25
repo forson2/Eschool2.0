@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 
@@ -8,16 +8,19 @@ import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
-import { Chip, CourseGlyph, Facts, ProgressRing, Segmented, tint } from '@/components/courses/parts';
+import { Chip, CourseGlyph, Facts, ProgressRing, Segmented, tint, toneOf } from '@/components/courses/parts';
 import { Bar, IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
-import { Icon } from '@/components/Icon';
-import { font, palette, radii, type } from '@/constants/theme';
+import { fromFa, Icon } from '@/components/Icon';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   dailyDone, dailyMatches, gradeChoices, isCompleted, matches, moduleTitle, quizMatches, quizStreak, quizToday,
   type CourseSummary, type Enrollment, type SavedState,
 } from '@/lib/courses';
 import { useCourseList } from '@/lib/use-courses';
+import { Tap, PopIn } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Sort = 'newest' | 'oldest' | 'name' | 'progress';
 const SORTS: { value: Sort; label: string }[] = [
@@ -33,10 +36,19 @@ const SORTS: { value: Sort; label: string }[] = [
  */
 export default function Courses() {
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const reduce = useReducedMotion();
   const { list, state, error, reload } = useCourseList();
   const [tab, setTab] = useState<'browse' | 'mine' | 'quizzes' | 'activities'>('browse');
   const [q, setQ] = useState('');
+  // a search typed on the Dashboard arrives as ?q=
+  const { q: sent } = useLocalSearchParams<{ q?: string }>();
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  if (sent !== undefined && sent !== seen) {
+    setSeen(sent);
+    setQ(sent);
+    setTab('browse');
+  }
   const [level, setLevel] = useState<string | null>(null);   // null: the learner's own grade, as the website starts
   const [sort, setSort] = useState<Sort>('newest');
   const [sortOpen, setSortOpen] = useState(false);
@@ -132,7 +144,7 @@ export default function Courses() {
           {tab === 'quizzes' && state && dailyMatches(q, chosen) ? <DailyCard state={state} /> : null}
           <View style={styles.listHead}>
             <Text style={type.overline}>
-              {shown.length} {tab === 'quizzes' ? (shown.length === 1 ? 'COURSE QUIZ' : 'COURSE QUIZZES') : shown.length === 1 ? 'COURSE' : 'COURSES'}
+              {shown.length} {tab === 'quizzes' ? (shown.length === 1 ? 'course quiz' : 'course quizzes') : shown.length === 1 ? 'course' : 'courses'}
             </Text>
             <Pressable onPress={() => setSortOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Sort: ${SORTS.find((s) => s.value === sort)?.label}`} style={styles.sortBtn}>
               <Icon name="list" size={16} color={palette.inkSoft} />
@@ -146,7 +158,7 @@ export default function Courses() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Courses" />
       {error && !list ? (
         <View style={styles.center}>
@@ -161,7 +173,7 @@ export default function Courses() {
           keyExtractor={(c) => c.id}
           ListHeaderComponent={header}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.blue} />}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 32 + fabRoom }}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           initialNumToRender={8}
@@ -186,8 +198,8 @@ export default function Courses() {
 
       <Modal visible={sortOpen} transparent animationType="fade" onRequestClose={() => setSortOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => setSortOpen(false)} accessibilityLabel="Close">
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-            <Text style={[type.overline, { marginBottom: 6 }]}>SORT COURSES</Text>
+          <PopIn from="bottom" style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} onStartShouldSetResponder={() => true}>
+            <Text style={[type.overline, { marginBottom: 6 }]}>Sort courses</Text>
             {SORTS.map((s) => (
               <Pressable
                 key={s.value}
@@ -204,16 +216,18 @@ export default function Courses() {
                 {s.value === sort ? <Icon name="check" size={20} color={palette.blue} stroke={2.4} /> : null}
               </Pressable>
             ))}
-          </View>
+          </PopIn>
         </Pressable>
       </Modal>
     </View>
   );
 }
 
+
 /** One course in the list: subject icon, grade and subject, name, size, and progress once started. */
 function CourseRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
   const done = isCompleted(e, c.modules.length);
+  const tone = toneOf(c.category);
   return (
     <Pressable
       onPress={() => {
@@ -224,14 +238,20 @@ function CourseRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
       accessibilityLabel={`${c.name}. ${c.stats.lessons} lessons.${e ? ` ${done ? 'Completed' : `${e.progress}% done`}.` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <CourseGlyph icon={c.icon} color={c.color} />
+      <View style={[styles.glyph, { backgroundColor: tone.bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name={fromFa(c.icon)} size={22} color={tone.fg} stroke={1.9} />
+      </View>
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[type.overline, { color: c.color, letterSpacing: 1 }]} numberOfLines={1}>
-            {[c.grade, c.category].filter(Boolean).join(' · ').toUpperCase()}
+          <Text style={styles.rowKicker} numberOfLines={1}>
+            {[c.grade, c.category].filter(Boolean).join(' · ')}
           </Text>
           {/* nearly every course is marked new, so only Completed and Popular are shown */}
-          {done ? <Tag label="Completed" color={palette.teal} /> : c.popular ? <Tag label="Popular" color={palette.amber} /> : null}
+          {done ? (
+            <View style={[styles.pill, { backgroundColor: bgc('#E7F6EC') }]}><Text style={[styles.pillText, { color: fgc('#166534') }]}>Completed</Text></View>
+          ) : c.popular ? (
+            <View style={[styles.pill, { backgroundColor: bgc('#FEF3C7') }]}><Text style={[styles.pillText, { color: fgc('#8A5300') }]}>Popular</Text></View>
+          ) : null}
         </View>
         <Text style={styles.rowTitle} numberOfLines={2}>
           {c.subject}
@@ -239,7 +259,7 @@ function CourseRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
         {e && !done ? (
           <View style={styles.rowProgress}>
             <View style={{ flex: 1 }}>
-              <Bar value={e.progress} color={c.color} track={tint(c.color, 0.14)} height={5} />
+              <Bar value={e.progress} color={palette.blue} track={palette.blueSoft} height={5} />
             </View>
             <Text style={styles.rowPct}>{e.progress}%</Text>
           </View>
@@ -287,7 +307,7 @@ function Activities({ state }: { state: SavedState }) {
       </View>
       <View style={{ gap: 12, marginTop: 14 }}>
         {shown.map((a) => (
-          <Pressable
+          <Tap scaleTo={0.985}
             key={a.id}
             onPress={() => {
               tap('light');
@@ -295,7 +315,7 @@ function Activities({ state }: { state: SavedState }) {
             }}
             accessibilityRole="button"
             accessibilityLabel={`${a.title}. ${WHO[a.who]}, about ${a.time}. ${a.desc}`}
-            style={({ pressed }) => [styles.act, pressed && { transform: [{ scale: 0.985 }] }]}
+            style={({ pressed }) => [styles.act]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <View style={[styles.actIcon, { backgroundColor: a.color }]}>
@@ -310,10 +330,10 @@ function Activities({ state }: { state: SavedState }) {
               </View>
             </View>
             <Text style={styles.actDesc}>{a.desc}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
-      <Text style={[type.overline, { marginTop: 26, marginBottom: 10 }]}>YOUR RECENT RESULTS</Text>
+      <Text style={[type.overline, { marginTop: 26, marginBottom: 10 }]}>Your recent results</Text>
       {Array.isArray(log) && log.length ? (
         <Surface style={{ paddingHorizontal: 14 }}>
           {log.slice(0, 6).map((x, i) => {
@@ -346,14 +366,14 @@ function DailyCard({ state }: { state: SavedState }) {
   const done = dailyDone(state, null);
   const streak = quizStreak(state);
   return (
-    <Pressable
+    <Tap scaleTo={0.985}
       onPress={() => {
         tap('select');
         router.push({ pathname: '/quiz/[id]', params: { id: 'daily' } });
       }}
       accessibilityRole="button"
       accessibilityLabel={`Daily Quiz Test. ${streak.current}-day streak. ${done ? 'Done today' : '5 questions'}`}
-      style={({ pressed }) => [styles.daily, pressed && { transform: [{ scale: 0.985 }] }]}
+      style={({ pressed }) => [styles.daily]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={styles.dailyIcon}>
@@ -368,13 +388,13 @@ function DailyCard({ state }: { state: SavedState }) {
         </View>
       </View>
       <Text style={styles.dailyText}>Finish it to keep your quiz streak alive. It’s the only quiz that counts toward your streak.</Text>
-      <View style={[styles.dailyBtn, done && { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+      <View style={[styles.dailyBtn, done && { backgroundColor: bgc('rgba(255,255,255,0.18)') }]}>
         {done ? <Icon name="checkCircle" size={18} color="#fff" stroke={2.2} /> : null}
-        <Text style={[styles.dailyBtnText, done && { color: '#fff' }]}>
+        <Text style={[styles.dailyBtnText, done && { color: fgc('#fff') }]}>
           {done ? `Done today · ${done.passed ? 'passed' : 'not passed'} ${done.score}/${done.total}` : 'Start Daily Quiz · 5 questions'}
         </Text>
       </View>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -397,7 +417,7 @@ function QuizRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
       <CourseGlyph icon={c.icon} color={c.color} />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[type.overline, { color: c.color, letterSpacing: 1 }]} numberOfLines={1}>
+          <Text style={[type.overline, { color: c.color }]} numberOfLines={1}>
             {[c.grade, 'QUIZ'].filter(Boolean).join(' · ').toUpperCase()}
           </Text>
           {today.locked ? <Tag label={today.passed ? 'Passed today' : 'Not passed today'} color={today.passed ? palette.teal : palette.danger} /> : null}
@@ -424,20 +444,20 @@ function Tag({ label, color }: { label: string; color: string }) {
 function ResumeCard({ e, c }: { e: Enrollment; c: CourseSummary }) {
   const next = c.modules[e.currentModule];
   return (
-    <Pressable
+    <Tap scaleTo={0.985}
       onPress={() => {
         tap('select');
         router.push({ pathname: '/lesson/[id]/[module]', params: { id: c.id, module: String(e.currentModule) } });
       }}
       accessibilityRole="button"
       accessibilityLabel={`Continue ${c.subject}, module ${e.currentModule + 1}: ${next ? moduleTitle(next.name) : ''}`}
-      style={({ pressed }) => [styles.resume, { backgroundColor: palette.blue }, pressed && { transform: [{ scale: 0.985 }] }]}
+      style={({ pressed }) => [styles.resume, { backgroundColor: palette.blue }]}
     >
       <View style={[styles.resumeGlow, { backgroundColor: tint(c.color, 0.55) }]} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <ProgressRing value={e.progress} size={58} stroke={5} color="#fff" track="rgba(255,255,255,0.16)" textColor="#fff" />
         <View style={{ flex: 1 }}>
-          <Text style={styles.resumeOver}>PICK UP WHERE YOU LEFT OFF</Text>
+          <Text style={styles.resumeOver}>Pick up where you left off</Text>
           <Text style={styles.resumeTitle} numberOfLines={1}>
             {c.subject}
           </Text>
@@ -451,7 +471,7 @@ function ResumeCard({ e, c }: { e: Enrollment; c: CourseSummary }) {
         <Text style={styles.resumeBtnText}>Continue</Text>
         <Icon name="arrowRight" size={18} color={palette.ink} stroke={2.2} />
       </View>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -474,7 +494,7 @@ function MyLearning({ items, onBrowse }: { items: { e: Enrollment; c: CourseSumm
       {items.map(({ e, c }) => {
         const done = isCompleted(e, c.modules.length);
         return (
-          <Pressable
+          <Tap scaleTo={0.985}
             key={c.id}
             onPress={() => {
               tap('light');
@@ -482,7 +502,7 @@ function MyLearning({ items, onBrowse }: { items: { e: Enrollment; c: CourseSumm
             }}
             accessibilityRole="button"
             accessibilityLabel={`${c.name}, ${done ? 'completed' : `${e.progress}% done`}`}
-            style={({ pressed }) => [styles.mine, pressed && { transform: [{ scale: 0.985 }] }]}
+            style={({ pressed }) => [styles.mine]}
           >
             <ProgressRing value={done ? 100 : e.progress} size={60} color={done ? palette.teal : c.color} track={tint(done ? palette.teal : c.color, 0.14)} />
             <View style={{ flex: 1, gap: 4 }}>
@@ -493,7 +513,7 @@ function MyLearning({ items, onBrowse }: { items: { e: Enrollment; c: CourseSumm
               <Text style={[styles.mineAction, { color: done ? palette.teal : palette.blue }]}>{done ? 'Completed · Review' : 'Continue'}</Text>
             </View>
             <Icon name="chevronRight" size={18} color={palette.inkFaint} stroke={2} />
-          </Pressable>
+          </Tap>
         );
       })}
     </View>
@@ -509,7 +529,7 @@ function NotReady({ list }: { list: { country: string; country_name: string; com
       : (['clock', `Courses for ${list.country_name} are coming soon`, `We’re building lessons, exercises and quizzes that follow the school curriculum in ${list.country_name}. They’ll show up here as soon as they’re ready.`] as const);
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Courses" />
       <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
         <Surface style={[styles.empty, { marginTop: 24 }]}>
@@ -540,17 +560,20 @@ const styles = StyleSheet.create({
   sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   sortText: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 10, padding: 14,
-    backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.line,
-    boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.04), 0px 10px 24px -18px rgba(13, 23, 48, 0.22)',
+    flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 10, paddingVertical: 14, paddingHorizontal: 14,
+    backgroundColor: palette.surface, borderRadius: 18, borderWidth: 1, borderColor: palette.line,
   },
-  rowPressed: { transform: [{ scale: 0.985 }], backgroundColor: '#FBFAF7' },
-  rowTitle: { fontFamily: font.display, fontSize: 19, lineHeight: 23, letterSpacing: -0.2, color: palette.ink },
+  rowPressed: { backgroundColor: '#F7F9FC' },
+  glyph: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rowKicker: { flexShrink: 1, fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
+  pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  pillText: { fontFamily: font.textBold, fontSize: 11 },
+  rowTitle: { fontFamily: font.textBold, fontSize: 16.5, lineHeight: 21, color: palette.ink },
   rowProgress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   rowPct: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft, minWidth: 34, textAlign: 'right' },
   resume: { marginHorizontal: 20, marginTop: 18, borderRadius: 24, padding: 18, overflow: 'hidden', gap: 16 },
   resumeGlow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -70, top: -90, opacity: 0.55 },
-  resumeOver: { fontFamily: font.textBold, fontSize: 11, letterSpacing: 1.3, color: 'rgba(255,255,255,0.62)' },
+  resumeOver: { fontFamily: font.textSemi, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   resumeTitle: { fontFamily: font.display, fontSize: 24, lineHeight: 29, letterSpacing: -0.3, color: '#fff', marginTop: 3 },
   resumeSub: { fontFamily: font.textMedium, fontSize: 13.5, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
   resumeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14, backgroundColor: '#fff' },

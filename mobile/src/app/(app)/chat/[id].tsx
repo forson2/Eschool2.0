@@ -13,13 +13,15 @@ import { AdminPersonStrip, SavedReplies } from '@/components/admin/ChatExtras';
 import { tap } from '@/components/auth/Buttons';
 import { Avatar, PillButton } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   chatUser, clock, dayLabel, openFile, report, REPORT_REASONS, send, sendFile, setBlock, setMute, thread,
   type ChatMessage, type ChatUser,
 } from '@/lib/messages';
 import { useCalls } from '@/lib/calls';
 import { useSession } from '@/lib/session';
+import { Tap, PopIn } from '@/components/motion';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Row = { kind: 'msg'; m: ChatMessage; first: boolean; last: boolean } | { kind: 'day'; label: string; key: string };
 
@@ -157,7 +159,7 @@ export default function Chat() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <View style={[styles.head, { paddingTop: insets.top + 6 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back" style={styles.iconBtn}>
           <Icon name="chevronLeft" size={22} color={palette.ink} stroke={2.2} />
@@ -279,21 +281,21 @@ export default function Chat() {
             style={styles.input}
             accessibilityLabel="Message"
           />
-          <Pressable
+          <Tap scaleTo={0.92}
             onPress={submit}
             disabled={!text.trim()}
             accessibilityRole="button"
             accessibilityLabel="Send"
-            style={({ pressed }) => [styles.send, !text.trim() && { backgroundColor: palette.lineStrong }, pressed && { transform: [{ scale: 0.92 }] }]}
+            style={({ pressed }) => [styles.send, !text.trim() && { backgroundColor: palette.lineStrong }]}
           >
             <Icon name="arrowRight" size={20} color="#fff" stroke={2.4} />
-          </Pressable>
+          </Tap>
         </View>
         </>
       )}
 
       <Sheet visible={menu} onClose={() => setMenu(false)} bottom={insets.bottom}>
-        <Text style={[type.overline, { marginBottom: 6 }]}>{name.toUpperCase()}</Text>
+        <Text style={[type.overline, { marginBottom: 6 }]}>{name}</Text>
         <SheetRow icon="user" label="View profile" onPress={() => { setMenu(false); router.push({ pathname: '/profile/[id]', params: { id: String(other) } }); }} />
         <SheetRow icon="bell" label={info?.muted ? 'Unmute' : 'Mute notifications'} onPress={() => toggle('mute')} />
         <SheetRow icon="xCircle" label={info?.blocked ? 'Unblock' : 'Block'} onPress={() => toggle('block')} danger={!info?.blocked} />
@@ -325,27 +327,27 @@ function Bubble({ r, mine, animate, onRetry, onFile }: { r: Extract<Row, { kind:
   if (m.kind === 'call') {
     return (
       <View style={styles.sys}>
-        <Icon name="phone" size={14} color={palette.inkMuted} stroke={2} />
+        <Icon name={/video/i.test(m.text) ? 'video' : 'phone'} size={14} color={palette.inkMuted} stroke={2} />
         <Text style={styles.sysText}>
-          {m.text} · {clock(m.timestamp)}
+          {m.text.replace(/^\s*(📞|📹|🎥)\s*/u, '')} · {clock(m.timestamp)}
         </Text>
       </View>
     );
   }
   const body = m.kind === 'file' && m.file ? (
-    <Pressable onPress={onFile} accessibilityRole="button" accessibilityLabel={`File ${m.file.name}, ${m.file.size_text}. Open`} style={[styles.file, mine && { backgroundColor: 'rgba(255,255,255,0.16)' }]}>
-      <View style={[styles.fileIcon, mine && { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-        <Text style={[styles.fileExt, mine && { color: '#fff' }]}>{(m.file.ext || 'file').slice(0, 4).toUpperCase()}</Text>
+    <Pressable onPress={onFile} accessibilityRole="button" accessibilityLabel={`File ${m.file.name}, ${m.file.size_text}. Open`} style={[styles.file, mine && { backgroundColor: bgc('rgba(255,255,255,0.16)') }]}>
+      <View style={[styles.fileIcon, mine && { backgroundColor: bgc('rgba(255,255,255,0.22)') }]}>
+        <Text style={[styles.fileExt, mine && { color: fgc('#fff') }]}>{(m.file.ext || 'file').slice(0, 4).toUpperCase()}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[styles.fileName, mine && { color: '#fff' }]} numberOfLines={2}>
+        <Text style={[styles.fileName, mine && { color: fgc('#fff') }]} numberOfLines={2}>
           {m.file.name}
         </Text>
-        <Text style={[styles.meta, mine && { color: 'rgba(255,255,255,0.75)' }]}>{m.file.size_text} · Tap to open</Text>
+        <Text style={[styles.meta, mine && { color: fgc('rgba(255,255,255,0.75)') }]}>{m.file.size_text} · Tap to open</Text>
       </View>
     </Pressable>
   ) : (
-    <Text style={[styles.text, mine && { color: '#fff' }]}>{m.text}</Text>
+    <Text style={[styles.text, mine && { color: fgc('#fff') }]}>{m.text}</Text>
   );
   return (
     <Animated.View
@@ -365,7 +367,7 @@ function Bubble({ r, mine, animate, onRetry, onFile }: { r: Extract<Row, { kind:
       >
         {body}
         {r.last ? (
-          <Text style={[styles.meta, mine && { color: 'rgba(255,255,255,0.75)', textAlign: 'right' }]}>
+          <Text style={[styles.meta, mine && { color: fgc('rgba(255,255,255,0.75)'), textAlign: 'right' }]}>
             {m.failed ? 'Not sent · tap to retry' : m.pending ? 'Sending…' : `${clock(m.timestamp)}${mine && m.read ? ' · Read' : ''}`}
           </Text>
         ) : null}
@@ -397,9 +399,11 @@ function Sheet({ visible, onClose, bottom, children }: { visible: boolean; onClo
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close">
-        <Pressable style={[styles.sheet, { paddingBottom: bottom + 16 }]} onPress={() => {}}>
-          {children}
-        </Pressable>
+        <PopIn from="bottom">
+          <Pressable style={[styles.sheet, { paddingBottom: bottom + 16 }]} onPress={() => {}}>
+            {children}
+          </Pressable>
+        </PopIn>
       </Pressable>
     </Modal>
   );
@@ -424,7 +428,7 @@ function ReportSheet({ visible, name, bottom, onClose, onSend }: { visible: bool
     <Sheet visible={visible} onClose={onClose} bottom={bottom}>
       <Text style={styles.sheetTitle}>Report {name}</Text>
       <Text style={[styles.meta, { marginBottom: 10 }]}>The last 20 messages are sent to Eschool staff, who will look at them. {name} isn’t told who reported them.</Text>
-      <Text style={[type.overline, { marginBottom: 6 }]}>WHAT HAPPENED?</Text>
+      <Text style={[type.overline, { marginBottom: 6 }]}>What happened?</Text>
       {REPORT_REASONS.map((r) => (
         <Pressable key={r} onPress={() => setWhy(r)} accessibilityRole="radio" accessibilityState={{ checked: why === r }} style={styles.reason}>
           <View style={[styles.radio, why === r && { borderColor: palette.danger }]}>{why === r ? <View style={styles.dot} /> : null}</View>

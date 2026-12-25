@@ -9,10 +9,12 @@ import { GroupCallSheet } from '@/components/calls/GroupCallSheet';
 import { tap } from '@/components/auth/Buttons';
 import { Avatar, IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
-import { Icon } from '@/components/Icon';
-import { font, palette, radii, type } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { conversations, searchPeople, shortTime, type Conversation, type Person } from '@/lib/messages';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc } from '@/lib/appearance';
 
 type Quick = { id: number; name: string; group: 'child' | 'teacher' | string; note: string; avatar_url: string | null };
 
@@ -28,6 +30,7 @@ export default function MessagesTab() {
 }
 
 function Messages() {
+  const fabRoom = useFabRoom();
   const { api, user } = useSession();
   const [quick, setQuick] = useState<Quick[]>([]);
   const reduce = useReducedMotion();
@@ -101,10 +104,10 @@ function Messages() {
           </Pressable>
         ) : null}
       </View>
-      <Text style={styles.hint}>You can find people who are allowed to message you: friends, teachers and family.</Text>
+      <Text style={styles.hint}>Friends, teachers and family who can message you.</Text>
       {isParent && quick.length && !found ? (
         <>
-          <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 8 }]}>QUICK CONTACTS</Text>
+          <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 8 }]}>Quick contacts</Text>
           <View style={styles.quick}>
             {quick.map((c) => (
               <Pressable
@@ -123,7 +126,7 @@ function Messages() {
           </View>
         </>
       ) : null}
-      <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 6 }]}>{found ? 'PEOPLE' : 'RECENT CHATS'}</Text>
+      <Text style={styles.listHead}>{found ? 'People' : 'Recent chats'}</Text>
     </View>
   );
 
@@ -131,14 +134,27 @@ function Messages() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader
         back={false}
         title="Messages"
         right={
           // learners and teachers can start a group call here, as on their old Messages pages
           user?.role === 'student' || user?.role === 'teacher' ? (
-            <PillButton testID="group-call" label="Group call" tone="soft" onPress={() => setGroupCall(true)} />
+            <Pressable
+              testID="group-call"
+              onPress={() => {
+                tap('light');
+                setGroupCall(true);
+              }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Group call"
+              style={({ pressed }) => [styles.callBtn, pressed && { backgroundColor: palette.blueSoft }]}
+            >
+              <Icon name="users" size={18} color={palette.blue} stroke={2.1} />
+              <Text style={styles.callText}>Group call</Text>
+            </Pressable>
           ) : undefined
         }
       />
@@ -166,7 +182,7 @@ function Messages() {
               }}
             />
           }
-          contentContainerStyle={{ paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: 32 + fabRoom }}
           renderItem={({ item, index }) => {
             const c = item as Conversation;
             const isChat = !found;
@@ -176,9 +192,9 @@ function Messages() {
                   onPress={() => open(item.id)}
                   accessibilityRole="button"
                   accessibilityLabel={isChat ? `${c.name}. ${c.unread ? `${c.unread} unread. ` : ''}${c.lastMessage ?? ''}` : `Message ${item.name}`}
-                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#EFECE4' }]}
+                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: bgc('#F7F9FC') }]}
                 >
-                  <Avatar url={item.avatar_url} initials={item.avatar} id={item.id} size={50} />
+                  <Avatar url={item.avatar_url} initials={item.avatar} id={item.id} size={48} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={styles.between}>
                       <Text style={[styles.name, isChat && c.unread ? { fontFamily: font.textHeavy } : null]} numberOfLines={1}>
@@ -187,9 +203,11 @@ function Messages() {
                       {isChat ? <Text style={[styles.time, c.unread ? { color: palette.blue, fontFamily: font.textBold } : null]}>{shortTime(c.lastTimestamp)}</Text> : null}
                     </View>
                     <View style={styles.between}>
-                      <Text style={[styles.last, isChat && c.unread ? { color: palette.ink, fontFamily: font.textSemi } : null]} numberOfLines={1}>
-                        {isChat ? (c.lastMessage ?? '') : capitalise((item as Person).role ?? '')}
-                      </Text>
+                      {isChat ? (
+                        <LastLine text={c.lastMessage ?? ''} bold={!!c.unread} />
+                      ) : (
+                        <Text style={styles.last} numberOfLines={1}>{capitalise((item as Person).role ?? '')}</Text>
+                      )}
                       {isChat && c.unread ? (
                         <View style={styles.badge}>
                           <Text style={styles.badgeText}>{c.unread > 99 ? '99+' : c.unread}</Text>
@@ -219,22 +237,51 @@ function Messages() {
   );
 }
 
+/** The last message, with a small icon in place of a leading 📞 / 📎 / 🎤 / 📷. */
+const LEAD: [string, IconName][] = [['📞', 'phone'], ['📹', 'video'], ['📎', 'paperclip'], ['🎤', 'mic'], ['📷', 'image'], ['🖼️', 'image']];
+function LastLine({ text, bold }: { text: string; bold: boolean }) {
+  let t = text;
+  let icon: IconName | null = null;
+  for (const [e, ic] of LEAD) {
+    const i = t.indexOf(e);
+    if (i !== -1 && i < 8) {
+      icon = ic;
+      t = (t.slice(0, i) + t.slice(i + e.length)).replace(/\s{2,}/g, ' ').replace(/:\s+/, ': ');
+      break;
+    }
+  }
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      {icon ? <Icon name={icon} size={14} color={bold ? palette.ink : palette.inkMuted} stroke={2} /> : null}
+      <Text style={[styles.last, bold && { color: palette.ink, fontFamily: font.textSemi }]} numberOfLines={1}>
+        {t.trim()}
+      </Text>
+    </View>
+  );
+}
+
 const capitalise = (s: string) => (s === 'student' ? 'Learner' : s ? s[0].toUpperCase() + s.slice(1) : '');
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 14, padding: 32 },
   muted: { ...type.body, textAlign: 'center' },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, height: 50, paddingHorizontal: 16,
-    borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, height: 52, paddingHorizontal: 16,
+    borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
   },
+  callBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  callText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
+  listHead: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, paddingHorizontal: 20, marginTop: 22, marginBottom: 2 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, height: '100%', outlineStyle: 'none' } as object,
-  hint: { ...type.small, paddingHorizontal: 20, marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingVertical: 12 },
+  hint: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, paddingHorizontal: 24, marginTop: 8 },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 10, paddingHorizontal: 14, paddingVertical: 13,
+    borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+  },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  name: { flex: 1, fontFamily: font.textBold, fontSize: 16, color: palette.ink },
+  name: { flex: 1, fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   time: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
-  last: { flex: 1, fontFamily: font.text, fontSize: 14.5, color: palette.inkMuted },
+  last: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkMuted },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: font.textBold, fontSize: 12, color: '#fff' },
   empty: { marginHorizontal: 20, marginTop: 10, alignItems: 'center', padding: 28, gap: 6 },

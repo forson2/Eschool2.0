@@ -12,6 +12,7 @@ import { useEntrance } from '@/components/auth/useEntrance';
 import { Icon } from '@/components/Icon';
 import { font, palette, radii, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
+import { useShake } from '@/components/motion';
 
 /**
  * Forgot your password: the old site's /forgot-password, in the app. It sends the reset email the old way (the same
@@ -27,11 +28,16 @@ export default function ForgotPassword() {
   const [sent, setSent] = useState('');
   const head = useEntrance(0);
   const form = useEntrance(1, 24);
+  const wrong = useShake();
+  const fail = (msg: string) => {
+    setError(msg);
+    wrong.shake();
+  };
 
   async function submit() {
     const e = email.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) {
-      setError('Please enter a valid email address.');
+      fail('Please enter a valid email address.');
       return;
     }
     setBusy(true);
@@ -48,10 +54,10 @@ export default function ForgotPassword() {
         tap('success');
         setSent(e);
       } else {
-        setError(d.context?.error || 'Something went wrong. Please try again.');
+        fail(d.context?.error || 'Something went wrong. Please try again.');
       }
     } catch {
-      setError('Couldn’t reach Eschool. Check your connection and try again.');
+      fail('Couldn’t reach Eschool. Check your connection and try again.');
     }
     setBusy(false);
   }
@@ -76,6 +82,7 @@ export default function ForgotPassword() {
           </View>
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
             <Animated.View style={form}>
+              <Animated.View style={wrong.style}>
               {sent ? (
                 <View style={styles.done} accessibilityRole="alert">
                   <View style={styles.doneIcon}><Icon name="mail" size={24} color={palette.teal} /></View>
@@ -111,6 +118,7 @@ export default function ForgotPassword() {
                   <PrimaryButton title="Send reset link" busyTitle="Sending…" busy={busy} onPress={submit} style={{ marginTop: 18 }} />
                 </>
               )}
+              </Animated.View>
             </Animated.View>
             <View style={{ flex: 1, minHeight: 32 }} />
             <SecondaryButton title="Back to sign in" onPress={() => router.back()} />

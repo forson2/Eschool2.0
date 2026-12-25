@@ -19,10 +19,11 @@ import {
   useConfirm,
   useToast,
 } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
 import { deviceIcon, eventText, when, whenLower, type Security } from '@/lib/settings';
+import { bgc, fgc } from '@/lib/appearance';
 
 type SheetKind = 'password' | 'email' | 'backup' | 'code' | null;
 
@@ -65,7 +66,7 @@ export default function SecuritySettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Account & security" refreshing={q.loading && !!s} onRefresh={q.reload}>
         {!s ? (
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
@@ -288,8 +289,8 @@ export default function SecuritySettings() {
 
 function Tag({ text, warn }: { text: string; warn?: boolean }) {
   return (
-    <View style={[styles.tag, warn && { backgroundColor: '#FDF4DF' }]}>
-      <Text style={[styles.tagText, warn && { color: '#8A5A0B' }]}>{text}</Text>
+    <View style={[styles.tag, warn && { backgroundColor: bgc('#FDF4DF') }]}>
+      <Text style={[styles.tagText, warn && { color: fgc('#8A5A0B') }]}>{text}</Text>
     </View>
   );
 }

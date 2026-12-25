@@ -10,24 +10,27 @@ import { tap } from '@/components/auth/Buttons';
 import { IconBadge, PillButton, timeAgo } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { fromFa } from '@/components/Icon';
-import { font, palette } from '@/constants/theme';
+import { font, palette, statusBar } from '@/constants/theme';
 import type { Notification } from '@/lib/learner';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 /** The old app's notification colours, as a soft background and a strong icon colour. */
 const TONES: Record<string, [string, string]> = {
-  blue: ['#E8EFFE', '#2563EB'],
-  green: ['#E3F5F2', '#0F9F8F'],
-  red: ['#FCECEA', '#C8372D'],
-  purple: ['#F0EBFE', '#7C3AED'],
-  orange: ['#FFF1E2', '#D9730D'],
-  yellow: ['#FEF6DC', '#B7791F'],
-  amber: ['#FEF6DC', '#B7791F'],
+  blue: [bgc('#E8EFFE'), fgc('#2563EB')],
+  green: [bgc('#E3F5F2'), fgc('#0F9F8F')],
+  red: [bgc('#FCECEA'), fgc('#C8372D')],
+  purple: [bgc('#F0EBFE'), fgc('#7C3AED')],
+  orange: [bgc('#FFF1E2'), fgc('#D9730D')],
+  yellow: [bgc('#FEF6DC'), fgc('#B7791F')],
+  amber: [bgc('#FEF6DC'), fgc('#B7791F')],
 };
 
 /** Notifications, newest first (the old bell's list): tap to mark read; friend requests can be answered here. */
 export default function Notifications() {
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { api } = useSession();
   const [list, setList] = useState<Notification[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +83,7 @@ export default function Notifications() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader
         title="Notifications"
         right={unread ? <PillButton label="Mark all as read" tone="soft" onPress={readAll} /> : undefined}
@@ -95,7 +98,7 @@ export default function Notifications() {
         <FlatList
           data={list}
           keyExtractor={(n) => String(n.id)}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

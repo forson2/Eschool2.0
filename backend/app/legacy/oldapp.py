@@ -1307,9 +1307,11 @@ def _learner_crown(user_id):
                 ranked = _lb_ranked(conn, 'month', hidden)
             finally:
                 conn.close()
-            for t in ranked:
-                if t[5]['score'] > 0 and t[0] <= 3:
-                    top[t[1]] = t[0]          # equal EP share a place, so there can be two 2nds
+            place = 0
+            for t in ranked:                  # one crown per place (gold, silver, bronze): equal EP goes by the board's order
+                if t[5]['score'] > 0 and place < 3:
+                    place += 1
+                    top[t[1]] = place
         except Exception:
             top = {}
         g._top3_crowns = top

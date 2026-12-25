@@ -9,11 +9,14 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ResourceCard } from '@/components/resources/ResourceCard';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, motion, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   GRADES, SORTS, TABS, type Resource, type ResourceList, type Sort, type Tab, listQuery, onResourceChange, toggleLike, toggleSave,
 } from '@/lib/resources';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Filters = { tab: Tab; search: string; grade: string; sort: Sort };
 type State = { key: string; items: Resource[]; total: number; hasMore: boolean };
@@ -24,6 +27,7 @@ const keyOf = (f: Filters) => JSON.stringify(f);
 export default function ResourcesScreen() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const [f, setF] = useState<Filters>({ tab: 'all', search: '', grade: '', sort: 'newest' });
   const [typed, setTyped] = useState('');
@@ -123,17 +127,10 @@ export default function ResourcesScreen() {
 
   const header = (
     <View>
+      <Text style={styles.heroText}>Videos, notes and past papers from Eschool. Save the ones you need for later.</Text>
       <View style={styles.hero} testID="resources-hero">
-        <View style={styles.heroIcon}>
-          <Icon name="book" size={24} color={palette.blue} />
-        </View>
-        <Text style={styles.heroTitle}>Educational Resources</Text>
-        <Text style={styles.heroText}>Videos, notes, past papers and more, prepared by Eschool. Save the ones you need for later.</Text>
-        <View style={styles.heroStats}>
-          <Stat value={counts?.all} label="resources" />
-          <View style={styles.statLine} />
-          <Stat value={counts?.saved} label="saved" />
-        </View>
+        <Stat icon="layers" bg={palette.sky} fg="#2F6FC2" value={counts?.all} label="Resources" />
+        <Stat icon="bookmark" bg={palette.lilac} fg="#6550C4" value={counts?.saved} label="Saved" />
       </View>
 
       <View style={styles.search}>
@@ -199,7 +196,7 @@ export default function ResourcesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Resources" />
       <FlatList
         data={current?.items ?? []}
@@ -207,7 +204,7 @@ export default function ResourcesScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         renderItem={({ item, index }) => (
-          <Animated.View entering={index < 6 ? FadeIn.duration(motion.fadeMs * 1.5).delay(index * 40) : undefined} style={{ marginBottom: 14 }}>
+          <Animated.View entering={index < 6 ? FadeIn.duration(motion.fadeMs * 1.5).delay(index * 40) : undefined} style={{ marginBottom: 10 }}>
             <ResourceCard r={item} onLike={() => onLike(item)} onSave={() => onSave(item)} />
           </Animated.View>
         )}
@@ -218,7 +215,7 @@ export default function ResourcesScreen() {
             </Pressable>
           ) : undefined
         }
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -243,18 +240,23 @@ export default function ResourcesScreen() {
   );
 }
 
-function Stat({ value, label }: { value?: number; label: string }) {
+function Stat({ icon, bg, fg, value, label }: { icon: IconName; bg: string; fg: string; value?: number; label: string }) {
   return (
-    <View style={{ alignItems: 'center', minWidth: 70 }}>
-      <Text style={styles.statValue}>{value ?? '–'}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={styles.stat} accessible accessibilityLabel={`${value ?? 0} ${label}`}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={18} color={fg} stroke={2} />
+      </View>
+      <View>
+        <Text style={styles.statValue}>{value ?? '–'}</Text>
+        <Text style={styles.statLabel}>{label}</Text>
+      </View>
     </View>
   );
 }
 
 function TabChip({ icon, label, count, selected, onPress }: { icon: IconName; label: string; count?: number; selected: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         if (!selected) tap('select');
         onPress();
@@ -263,33 +265,33 @@ function TabChip({ icon, label, count, selected, onPress }: { icon: IconName; la
       accessibilityState={{ selected }}
       aria-selected={selected}
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.tab, selected && styles.tabOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.tab, selected && styles.tabOn]}
     >
       <Icon name={icon} size={16} color={selected ? '#fff' : palette.inkSoft} stroke={2} />
-      <Text style={[styles.tabText, selected && { color: '#fff' }]}>{label}</Text>
+      <Text style={[styles.tabText, selected && { color: fgc('#fff') }]}>{label}</Text>
       {count ? (
-        <View style={[styles.tabCount, selected && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-          <Text style={[styles.tabCountText, selected && { color: '#fff' }]}>{count}</Text>
+        <View style={[styles.tabCount, selected && { backgroundColor: bgc('rgba(255,255,255,0.25)') }]}>
+          <Text style={[styles.tabCountText, selected && { color: fgc('#fff') }]}>{count}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </Tap>
   );
 }
 
 function FilterPill({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.pill, on && { backgroundColor: palette.blueSoft, borderColor: 'transparent' }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.pill, on && { backgroundColor: palette.blueSoft, borderColor: 'transparent' }]}
     >
       <Icon name={icon} size={15} color={on ? palette.blue : palette.inkSoft} />
       <Text style={[styles.pillText, on && { color: palette.blue }]}>{label}</Text>
       <Icon name="chevronRight" size={14} color={palette.inkFaint} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -311,15 +313,13 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.sky, borderRadius: 26, padding: 20, marginTop: 4 },
-  heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.blueInk, marginTop: 14 },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 4 },
-  heroStats: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 8, marginTop: 16 },
-  statLine: { width: 1, height: 28, backgroundColor: palette.lineStrong },
-  statValue: { fontFamily: font.display, fontSize: 20, color: palette.blueInk },
+  hero: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  statIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginTop: 2 },
+  statValue: { fontFamily: font.textHeavy, fontSize: 20, lineHeight: 24, color: palette.ink },
   statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: radii.field, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50, marginTop: 16 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 16, height: 52, marginTop: 16 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
   tabs: { gap: 8, paddingVertical: 14 },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },

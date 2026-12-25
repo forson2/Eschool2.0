@@ -41,7 +41,12 @@ with sync_playwright() as p:
     pg.goto(APP + "/")
     pg.wait_for_timeout(5000)
 
-    # Getting started "Set a goal" opens the Schedule's goals
+    # Getting started pops up by itself the first time; "Maybe later" leaves it as a strip in the quote's place
+    expect(pg.get_by_test_id("gs-sheet")).to_be_visible(timeout=20000)
+    pg.get_by_role("button", name="Maybe later").click()
+    expect(pg.get_by_test_id("gs-sheet")).to_have_count(0, timeout=5000)
+    # the strip opens it again; "Set a goal" opens the Schedule's goals
+    pg.get_by_test_id("gs-strip").click()
     pg.get_by_test_id("step-goal").click()
     expect(pg.get_by_role("button", name="Set a goal").last).to_be_visible(timeout=20000)
     pg.get_by_role("button", name="Set a goal").last.click()

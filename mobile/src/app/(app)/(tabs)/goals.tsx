@@ -9,9 +9,10 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { Kid } from '@/components/parent/parts';
 import { Sheet, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
+import { bgc, fgc } from '@/lib/appearance';
 
 type GoalType = { key: string; label: string; help: string; icon: string; unit: string; min: number; max: number; default: number; course: 'none' | 'optional' | 'required' };
 type Child = { id: number; name: string; first_name: string; avatar_url?: string | null; stats: { active: number; waiting: number } };
@@ -205,7 +206,7 @@ export default function GoalsTab() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Goals & rewards" right={d?.children.length ? <PillButton testID="goals-new" label="Set a goal" onPress={() => openForm(d)} /> : undefined} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -285,9 +286,9 @@ export default function GoalsTab() {
                 return (
                   <Pressable key={k} onPress={() => { tap('select'); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
                     <Icon name={icon} size={15} color={on ? '#fff' : palette.inkSoft} />
-                    <Text style={[styles.tabText, on && { color: '#fff' }]}>{label}</Text>
+                    <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{label}</Text>
                     {count != null ? (
-                      <Text style={[styles.count, on && { backgroundColor: 'rgba(255,255,255,0.22)', color: '#fff' }, !on && k === 'reward' && count ? { backgroundColor: palette.rose, color: '#C24A6E' } : null]}>{count}</Text>
+                      <Text style={[styles.count, on && { backgroundColor: bgc('rgba(255,255,255,0.22)'), color: fgc('#fff') }, !on && k === 'reward' && count ? { backgroundColor: palette.rose, color: fgc('#C24A6E') } : null]}>{count}</Text>
                     ) : null}
                   </Pressable>
                 );
@@ -798,7 +799,7 @@ function GoalForm({ d, start, edit, titleFor, onClose, onSaved }: {
           <Text style={[type.small, { flex: 1, color: palette.inkSoft }]}>
             <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{kid?.first_name || 'Your child'} will see: </Text>
             &quot;{title}&quot;{f.due ? ` by ${fDate(f.due)}` : ''}.{' '}
-            {f.reward.trim() ? `Reward: ${f.reward.trim()}.` : <Text style={{ color: '#9A6A10' }}>Add a reward so they know what they are working for.</Text>}
+            {f.reward.trim() ? `Reward: ${f.reward.trim()}.` : <Text style={{ color: fgc('#9A6A10') }}>Add a reward so they know what they are working for.</Text>}
           </Text>
         </View>
         {note ? <Text style={[styles.note, note.bad && { color: palette.danger }]} accessibilityLiveRegion="polite">{note.text}</Text> : null}
@@ -909,7 +910,7 @@ function Btn({ title, onPress, quiet, danger, busy }: { title: string; onPress: 
       accessibilityState={{ busy }}
       style={({ pressed }) => [styles.btn, quiet && { backgroundColor: palette.paper }, danger && { backgroundColor: palette.danger }, (pressed || busy) && { opacity: 0.8 }]}
     >
-      {busy ? <ActivityIndicator size="small" color={quiet ? palette.ink : '#fff'} /> : null}
+      {busy ? <ActivityIndicator size="small" color={quiet ? palette.ink: fgc('#fff')} /> : null}
       <Text style={[styles.btnText, quiet && { color: palette.ink }]}>{title}</Text>
     </Pressable>
   );

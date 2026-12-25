@@ -10,9 +10,10 @@ import { Bar, PillButton, SectionTitle, Surface } from '@/components/home/parts'
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { Toggle } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Range = '7' | '30' | '90' | '365' | 'all';
 type Metric = 'earnings' | 'lessons' | 'hours' | 'requests' | 'lessons_paid' | 'live_viewers';
@@ -73,7 +74,7 @@ const when = (iso?: string) => {
   const d = iso ? new Date(iso) : null;
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 };
-const TONE = { up: { color: '#047857', backgroundColor: '#ECFDF5' }, down: { color: '#B91C1C', backgroundColor: '#FEF2F2' }, flat: { color: palette.inkSoft, backgroundColor: palette.paper } };
+const TONE = { up: { color: fgc('#047857'), backgroundColor: bgc('#ECFDF5') }, down: { color: fgc('#B91C1C'), backgroundColor: bgc('#FEF2F2') }, flat: { color: palette.inkSoft, backgroundColor: palette.paper } };
 const go = (key: string) => { tap('light'); const to = pageByKey(key)?.to ?? '/'; if (to === '/requests') router.navigate('/requests'); else router.push(to as never); };
 
 /**
@@ -124,7 +125,7 @@ export default function TeacherProgress() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Progress & earnings" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -136,7 +137,7 @@ export default function TeacherProgress() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={styles.chipsRow} accessibilityLabel="Time range">
           {RANGES.map(([k, l]) => (
             <Pressable key={k} testID={`range-${k}`} disabled={loading} onPress={() => { tap('select'); setRange(k); }} accessibilityRole="button" accessibilityState={{ selected: range === k }} style={[styles.chip, range === k && styles.chipOn]}>
-              <Text style={[styles.chipText, range === k && { color: '#fff' }]}>{l}</Text>
+              <Text style={[styles.chipText, range === k && { color: fgc('#fff') }]}>{l}</Text>
             </Pressable>
           ))}
           <Pressable onPress={exportCsv} disabled={!d} accessibilityRole="button" accessibilityLabel="Export as CSV" style={[styles.chip, { flexDirection: 'row', gap: 6, alignItems: 'center' }]}>
@@ -510,7 +511,7 @@ function Reviews({ d }: { d: Data }) {
             </View>
             {r.recent.map((v, i) => (
               <View key={i} style={[styles.rowTight, styles.divider, { flexDirection: 'column', alignItems: 'stretch', gap: 2 }]}>
-                <Text style={styles.title}>{v.name} <Text style={{ color: '#f59e0b' }}>{'★'.repeat(v.stars)}</Text></Text>
+                <Text style={styles.title}>{v.name} <Text style={{ color: fgc('#f59e0b') }}>{'★'.repeat(v.stars)}</Text></Text>
                 <Text style={styles.meta}>{v.role === 'parent' ? 'Parent' : 'Learner'} · {when(v.at)} · {v.replied ? 'Replied' : 'No reply'}</Text>
                 {v.comment ? <Text style={styles.body}>{v.comment}</Text> : null}
               </View>

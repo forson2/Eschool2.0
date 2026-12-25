@@ -47,32 +47,45 @@ with sync_playwright() as p:
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi", accept_downloads=True)
     ctx.add_init_script(f"""if (window === window.top && !sessionStorage.getItem('seeded')) {{ sessionStorage.setItem('seeded', '1');
       localStorage.setItem('eschool.access', {json.dumps(tk['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(tk['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(tk['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(tk['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(tk['user']))}); localStorage.setItem('eschool.gs.seen.{tk['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(APP + "/")
     pg.wait_for_timeout(5000)
 
-    # the tab bar follows the old sidebar (Dashboard, Courses, Progress, Messages, Menu); the bell opens notifications
-    for name in ("Dashboard", "Courses", "Progress", "Messages", "Menu"):
+    # the tab bar: Dashboard, Courses, Progress, Messages and Profile; the bell opens notifications
+    for name in ("Dashboard", "Courses", "Progress", "Messages", "Profile"):
         expect(pg.get_by_role("tab", name=name, exact=True).last).to_be_visible(timeout=20000)
-    assert pg.get_by_role("tab", name=re.compile("^(Notifications|Profile|Friends)")).count() == 0
+    assert pg.get_by_role("tab", name=re.compile("^(Notifications|Menu|Friends)")).count() == 0
     pg.get_by_role("button", name=re.compile("^Notifications")).first.click()
     expect(pg.get_by_role("heading", name="Notifications")).to_be_visible(timeout=15000)
     shot(pg, "00_notifications_from_bell")
     back(pg)
-    # the Menu lists the old sidebar in its order
-    pg.get_by_role("tab", name="Menu", exact=True).click()
+    # the side menu (from the badge picture) lists the old sidebar in its order
+    pg.get_by_test_id("open-menu").click()
     labels = [pg.get_by_test_id(f"menu-{k}").get_attribute("aria-label") for k in
               ("dashboard", "courses", "schedule", "career", "progress", "resources", "live", "strategies", "messages", "settings", "support")]
     assert labels[0] == "Dashboard" and labels[2] == "Schedule" and labels[3] == "Career growth" and labels[5] == "Resources" and labels[6] == "Live classes" and labels[7] == "Strategies" and labels[-1] == "Help & Support" and not any("coming soon" in (x or "") for x in labels), labels
     shot(pg, "00_menu")
-    pg.get_by_role("tab", name="Dashboard", exact=True).click()
-    pg.wait_for_timeout(800)
+    # a swipe to the left closes it
+    box = pg.get_by_test_id("menu-drawer").bounding_box()
+    cdp = ctx.new_cdp_session(pg)  # a finger swipe, across a row (the row must not open)
+    x0, y = box["width"] - 40, 420
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y}]})
+    for k in range(1, 11):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 - k * 28, "y": y}]})
+        pg.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    expect(pg.get_by_test_id("menu-drawer")).to_have_count(0, timeout=5000)
+    # the Profile tab is your profile, with the menu button where Back would be
+    pg.get_by_role("tab", name=re.compile("^Profile")).click()
+    expect(pg.get_by_test_id("profile-name")).to_contain_text("Amina", timeout=20000)
+    shot(pg, "00_profile_tab")
 
-    # Home -> Settings through the badge picture
-    pg.get_by_test_id("open-settings").click()
+    # side menu (from the Profile tab's menu button) -> Settings
+    pg.get_by_test_id("profile-open-menu").click()
+    pg.get_by_test_id("menu-settings").click()
     expect(pg.get_by_text("Account protection")).to_be_visible(timeout=20000)
     expect(pg.get_by_text("2 devices signed in")).to_be_visible(timeout=10000)
     expect(pg.get_by_test_id("identity")).to_contain_text("Amina Otieno")
@@ -129,7 +142,11 @@ with sync_playwright() as p:
     assert pg.get_by_role("radio", name="Everyone", exact=True).count() == 0
     pg.get_by_role("radio", name="Only me (and my linked parents)").click()
     expect(pg.get_by_text('Your profile is set to "Only me"', exact=False)).to_be_visible(timeout=10000)
-    assert requests.get(API + "/api/privacy", headers=hk).json()["privacy"]["profile_visibility"] == "private"
+    for _ in range(20):  # the screen updates as soon as you tap; the save reaches the server a moment later
+        if requests.get(API + "/api/privacy", headers=hk).json()["privacy"]["profile_visibility"] == "private": break
+        time.sleep(0.25)
+    else:
+        raise AssertionError("profile visibility didn't save")
     shot(pg, "06_privacy")
     back(pg)
 

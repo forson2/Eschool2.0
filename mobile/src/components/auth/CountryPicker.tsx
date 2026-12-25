@@ -6,6 +6,7 @@ import { COUNTRIES } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
 import { font, palette, radii, type } from '@/constants/theme';
+import { bgc } from '@/lib/appearance';
 
 /** Countries that already have Eschool courses (the backend's COURSES_READY), shown first. */
 const WITH_COURSES = ['KE'];
@@ -24,7 +25,7 @@ export function CountryField({ value, onChange, error }: { value: string; onChan
           tap('light');
           setOpen(true);
         }}
-        style={({ pressed }) => [styles.field, !!error && styles.fieldError, pressed && { backgroundColor: '#FBFAF7' }]}
+        style={({ pressed }) => [styles.field, !!error && styles.fieldError, pressed && { backgroundColor: bgc('#FBFAF7') }]}
       >
         <View style={{ flex: 1 }}>
           {name ? (

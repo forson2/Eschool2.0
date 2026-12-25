@@ -6,7 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Icon } from '@/components/Icon';
 import { ChoiceRow, Group, NavRow, PageState, SettingsPage, ToggleRow, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette } from '@/constants/theme';
+import { font, palette, statusBar } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
@@ -108,7 +108,7 @@ export default function PrivacySettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title={parent ? 'Privacy & data' : 'Privacy & safety'} refreshing={q.loading && !!q.data} onRefresh={q.reload}>
         {!pv ? (
           <PageState loading={q.loading} error={q.error} onRetry={q.reload} />

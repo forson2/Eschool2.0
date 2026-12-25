@@ -11,6 +11,7 @@ import { font, motion, palette, radii } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { useSession } from '@/lib/session';
 import { getItem, setItem } from '@/lib/storage';
+import { bgc } from '@/lib/appearance';
 
 type Ep = { ep: number; label: string; sub: string };
 type Badge = { key: string; title: string; desc: string; icon: string; color: string };
@@ -147,10 +148,10 @@ function LegendaryMoment({ l, onDone }: { l: Legendary; onDone: () => void }) {
           <Text style={styles.lgEp}>+{l.ep || 500} EP</Text>
           <Text style={styles.motto}>It’s now your profile picture{l.serial ? ` · Learner No. ${Number(l.serial).toLocaleString()} to hold it` : ''}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-            <Pressable onPress={() => { onDone(); router.push('/achievements'); }} accessibilityRole="button" style={[styles.lgBtn, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+            <Pressable onPress={() => { onDone(); router.push('/achievements'); }} accessibilityRole="button" style={[styles.lgBtn, { backgroundColor: bgc('rgba(255,255,255,0.14)') }]}>
               <Text style={styles.lgBtnText}>See it in the vault</Text>
             </Pressable>
-            <Pressable onPress={onDone} accessibilityRole="button" style={[styles.lgBtn, { backgroundColor: '#fff' }]} testID="legendary-continue">
+            <Pressable onPress={onDone} accessibilityRole="button" style={[styles.lgBtn, { backgroundColor: bgc('#fff') }]} testID="legendary-continue">
               <Text style={[styles.lgBtnText, { color: palette.ink }]}>Continue</Text>
             </Pressable>
           </View>

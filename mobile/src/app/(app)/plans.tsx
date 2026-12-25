@@ -9,8 +9,11 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { Tap, PopIn } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 type Plan = { key: string; name: string; tagline: string; features: string[]; missing?: string[]; ads?: boolean; prices?: { days: number; amount: number }[] };
 type Options = {
@@ -32,14 +35,15 @@ const PAY_STATUS: Record<string, [string, string, string]> = {
 };
 const TINT: Record<string, { bg: string; fg: string; icon: IconName }> = {
   free: { bg: palette.paper, fg: palette.inkSoft, icon: 'book' },
-  basic: { bg: palette.sky, fg: '#2F6FC2', icon: 'star' },
-  pro: { bg: palette.lilac, fg: '#6A55C8', icon: 'crown' },
+  basic: { bg: palette.sky, fg: fgc('#2F6FC2'), icon: 'star' },
+  pro: { bg: palette.lilac, fg: fgc('#6A55C8'), icon: 'crown' },
 };
 
 /** Your Eschool plan: Free, Basic and Pro with their prices, buying one, and your payments. */
 export default function PlansScreen() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,19 +87,18 @@ export default function PlansScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Plans" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40, gap: 14 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
         <View style={styles.hero} testID="plans-hero">
-          <Text style={styles.kicker}>Plans</Text>
           <Text style={styles.heroTitle}>Your Eschool plan</Text>
           <Text style={styles.heroText}>{heroText}</Text>
           <Pressable onPress={() => router.push('/teachers')} accessibilityRole="button" style={styles.heroBtn}>
-            <Icon name="users" size={15} color={palette.ink} />
+            <Icon name="users" size={15} color={palette.blue} />
             <Text style={styles.heroBtnText}>Private teachers</Text>
           </Pressable>
         </View>
@@ -146,17 +149,17 @@ export default function PlansScreen() {
                           </Pressable>
                         ))}
                       </View>
-                      <Pressable
+                      <Tap
                         onPress={() => { tap('light'); setBuying({ plan: p, days: sel! }); }}
                         disabled={!o.any_ready}
                         accessibilityRole="button"
-                        style={({ pressed }) => [styles.buy, !o.any_ready && { backgroundColor: palette.paper }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+                        style={({ pressed }) => [styles.buy, !o.any_ready && { backgroundColor: palette.paper }]}
                       >
                         <Icon name={o.any_ready ? 'bolt' : 'clock'} size={16} color={o.any_ready ? '#fff' : palette.inkMuted} />
                         <Text style={[styles.buyText, !o.any_ready && { color: palette.inkMuted }]}>
                           {o.any_ready ? `${mine ? 'Renew' : c.key === 'basic' && p.key === 'pro' ? 'Upgrade to' : 'Get'} ${p.name}` : 'Coming soon'}
                         </Text>
-                      </Pressable>
+                      </Tap>
                       {!o.any_ready ? (
                         <Text style={type.small}>
                           Buying plans opens soon. Until then you can get plan days with EP on the{' '}
@@ -188,7 +191,7 @@ export default function PlansScreen() {
                         <View style={[styles.pill, { backgroundColor: st[1] }]}><Text style={[styles.pillText, { color: st[2] }]}>{st[0]}</Text></View>
                         {p.parent_id === p.student_id && p.status === 'pending' ? (
                           <Pressable onPress={() => (sure === p.id ? void withdraw(p.id) : setSure(p.id))} accessibilityRole="button" style={[styles.small, sure === p.id && { backgroundColor: palette.danger }]}>
-                            <Text style={[styles.smallText, sure === p.id && { color: '#fff' }]}>{sure === p.id ? 'Sure?' : 'Withdraw'}</Text>
+                            <Text style={[styles.smallText, sure === p.id && { color: fgc('#fff') }]}>{sure === p.id ? 'Sure?' : 'Withdraw'}</Text>
                           </Pressable>
                         ) : null}
                       </View>
@@ -261,7 +264,7 @@ function Buy({ plan, days, o, onClose, onDone }: { plan: Plan; days: number; o: 
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        <View style={[styles.panel, { paddingBottom: insets.bottom + 16 }]}>
+        <PopIn from="bottom" style={[styles.panel, { paddingBottom: insets.bottom + 16 }]}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
@@ -296,24 +299,24 @@ function Buy({ plan, days, o, onClose, onDone }: { plan: Plan; days: number; o: 
               <Pressable onPress={onClose} accessibilityRole="button" style={styles.small}><Text style={styles.smallText}>Cancel</Text></Pressable>
               {o.ready ? (
                 <Pressable onPress={() => void mpesa()} disabled={busy} accessibilityRole="button" style={[styles.small, { backgroundColor: palette.blue }]}>
-                  <Text style={[styles.smallText, { color: '#fff' }]}>Send M-Pesa code</Text>
+                  <Text style={[styles.smallText, { color: fgc('#fff') }]}>Send M-Pesa code</Text>
                 </Pressable>
               ) : null}
             </View>
           </ScrollView>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.lilac, borderRadius: 26, padding: 20, gap: 6, marginTop: 4 },
-  kicker: { ...type.overline, textTransform: 'uppercase', color: '#6A55C8' },
-  heroTitle: { fontFamily: font.display, fontSize: 24, lineHeight: 30, color: palette.ink },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22 },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: '#fff', marginTop: 6 },
-  heroBtnText: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
+  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 22, padding: 18, gap: 6, marginTop: 4 },
+  kicker: { ...type.overline, color: '#6A55C8' },
+  heroTitle: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 24, color: palette.ink },
+  heroText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: palette.blueSoft, marginTop: 6 },
+  heroBtnText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
   info: { flexDirection: 'row', gap: 10, backgroundColor: palette.sky, borderRadius: 16, padding: 12 },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 12, borderWidth: 1, borderColor: palette.line },
@@ -330,7 +333,7 @@ const styles = StyleSheet.create({
   buy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: radii.button, backgroundColor: palette.blue },
   buyText: { fontFamily: font.textBold, fontSize: 15, color: '#fff' },
   link: { fontFamily: font.textBold, color: palette.blue },
-  sec: { ...type.overline, textTransform: 'uppercase', marginTop: 4 },
+  sec: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 4 },
   payRow: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.line },
   payTitle: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
   pill: { borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 3 },

@@ -9,9 +9,10 @@ import { Bar, IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { ChildChips, Kid } from '@/components/parent/parts';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Child = { id: number; first_name: string; name: string; avatar_url?: string | null; grade?: string };
 type Course = {
@@ -74,7 +75,7 @@ function status(d: Progress) {
   if ((s.overall_progress || 0) < 25 && s.courses_enrolled) risk += 1;
   if (!s.done_in_period) risk += 1;
   if (s.avg_score_change != null && s.avg_score_change <= -10) risk += 1;
-  return risk >= 3 ? { label: 'Needs support', bg: palette.dangerSoft, fg: palette.danger } : risk >= 1 ? { label: 'Keep an eye on it', bg: palette.butter, fg: '#9A6A10' } : { label: 'On track', bg: palette.mint, fg: '#1F8A6A' };
+  return risk >= 3 ? { label: 'Needs support', bg: palette.dangerSoft, fg: palette.danger } : risk >= 1 ? { label: 'Keep an eye on it', bg: palette.butter, fg: fgc('#9A6A10') } : { label: 'On track', bg: palette.mint, fg: fgc('#1F8A6A') };
 }
 
 /** What stands out, in the old page's words (up to four). */
@@ -189,7 +190,7 @@ export default function LearnerProgress() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Learner progress" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -276,7 +277,7 @@ export default function LearnerProgress() {
                 return (
                   <Pressable key={k} onPress={() => { tap('select'); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
                     <Icon name={icon} size={15} color={on ? '#fff' : palette.inkSoft} />
-                    <Text style={[styles.tabText, on && { color: '#fff' }]}>{label}</Text>
+                    <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -347,7 +348,7 @@ function Kpis({ d, first }: { d: Progress; first: string }) {
       </K>
       <K icon="target" color="#6550C4" bg={palette.lilac} v={s?.avg_score != null ? `${s.avg_score}%` : '-'} l="Average test score">
         {s ? (
-          <Text style={[styles.kpiT, s.avg_score_change != null && s.avg_score_change > 0 && { color: '#1F8A6A' }, s.avg_score_change != null && s.avg_score_change < 0 && { color: palette.danger }]}>
+          <Text style={[styles.kpiT, s.avg_score_change != null && s.avg_score_change > 0 && { color: fgc('#1F8A6A') }, s.avg_score_change != null && s.avg_score_change < 0 && { color: palette.danger }]}>
             {s.avg_score_change != null ? `${s.avg_score_change >= 0 ? '↑' : '↓'} ${Math.abs(s.avg_score_change)} pts vs before` : `In ${range}`}
           </Text>
         ) : <Lock />}
@@ -725,7 +726,7 @@ function Achievements({ d, first, filter, setFilter }: { d: Progress; first: str
             <Text style={styles.rowName}>{x.title}</Text>
             <Text style={type.small}>{x.description}</Text>
             {x.unlocked ? (
-              <Text style={[type.small, { color: '#1F8A6A' }]}>✓ Unlocked {fmtDate(x.unlocked_at)}</Text>
+              <Text style={[type.small, { color: fgc('#1F8A6A') }]}>✓ Unlocked {fmtDate(x.unlocked_at)}</Text>
             ) : (
               <>
                 <View style={{ marginTop: 4 }}><Bar value={x.percent} color={x.color} /></View>

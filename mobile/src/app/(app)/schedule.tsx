@@ -10,7 +10,7 @@ import { Segmented, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { FormField, PageState, Pill, Sheet, styles as kit, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { ApiError } from '@eschool/shared';
 import { nairobiDateKey } from '@/lib/learner';
 import {
@@ -34,6 +34,9 @@ import {
   type Schedule,
 } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Tab = 'calendar' | 'goals';
 
@@ -46,11 +49,13 @@ export default function ScheduleScreen() {
   const { api, user } = useSession();
   const teacher = user?.role === 'teacher';
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const today = nairobiDateKey();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; day?: string }>();
   const [tab, setTab] = useState<Tab>(params.tab === 'goals' ? 'goals' : 'calendar');
   const [view, setView] = useState<'week' | 'month'>('week');
-  const [picked, setPicked] = useState(today);
+  // a day tapped on the Dashboard's calendar opens here
+  const [picked, setPicked] = useState(params.day && /^\d{4}-\d{2}-\d{2}$/.test(params.day) ? params.day : today);
   const [data, setData] = useState<Schedule | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,7 +146,7 @@ export default function ScheduleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader
         title="Schedule"
         right={
@@ -164,7 +169,7 @@ export default function ScheduleScreen() {
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -308,7 +313,7 @@ export default function ScheduleScreen() {
                   >
                     <Text style={[kit.sheetBtnText, { color: palette.ink }]}>Edit</Text>
                   </Pressable>
-                  <Pressable onPress={() => remove(open)} accessibilityRole="button" style={[kit.sheetBtn, kit.sheetBtnQuiet, { flex: 1, borderColor: 'rgba(217,83,74,0.3)' }]}>
+                  <Pressable onPress={() => remove(open)} accessibilityRole="button" style={[kit.sheetBtn, kit.sheetBtnQuiet, { flex: 1, borderColor: bgc('rgba(217,83,74,0.3)') }]}>
                     <Text style={[kit.sheetBtnText, { color: palette.danger }]}>{(open.repeat ?? 'none') !== 'none' ? 'Remove this day' : 'Delete'}</Text>
                   </Pressable>
                 </View>
@@ -434,7 +439,7 @@ function Calendar({ view, setView, picked, setPicked, today, byDay, marksOn }: {
                 style={[styles.calCell, view === 'week' && { height: 64 }]}
               >
                 <View style={[styles.calDay, isToday && styles.calToday, on && styles.calPicked, marks.length && !on ? { backgroundColor: tint(marks[0].color, 0.16) } : null]}>
-                  <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: '#fff' }, key < today && !on && { color: palette.inkFaint }]}>{dayNum(key)}</Text>
+                  <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: fgc('#fff') }, key < today && !on && { color: palette.inkFaint }]}>{dayNum(key)}</Text>
                 </View>
                 <View style={styles.dots}>
                   {its.slice(0, 3).map((it, k) => (
@@ -484,7 +489,7 @@ function EventCard({ it, onPress }: { it: Item; onPress: () => void }) {
   const done = it.status === 'done';
   const missed = it.status === 'missed';
   return (
-    <Pressable
+    <Tap scaleTo={0.99}
       testID="event"
       onPress={() => {
         tap('light');
@@ -492,7 +497,7 @@ function EventCard({ it, onPress }: { it: Item; onPress: () => void }) {
       }}
       accessibilityRole="button"
       accessibilityLabel={`${it.title}, ${timeRange(it)}, ${it.kind_label}${done ? ', done' : missed ? ', missed' : ''}`}
-      style={({ pressed }) => [styles.event, pressed && { transform: [{ scale: 0.99 }] }]}
+      style={({ pressed }) => [styles.event]}
     >
       <View style={[styles.eventBar, { backgroundColor: it.color }]} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -502,7 +507,7 @@ function EventCard({ it, onPress }: { it: Item; onPress: () => void }) {
         </Text>
       </View>
       {done ? <Icon name="checkCircle" size={20} color={palette.teal} /> : missed ? <Icon name="xCircle" size={20} color={palette.danger} /> : null}
-    </Pressable>
+    </Tap>
   );
 }
 

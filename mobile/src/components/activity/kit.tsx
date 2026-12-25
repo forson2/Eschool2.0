@@ -7,9 +7,11 @@ import { tap } from '@/components/auth/Buttons';
 import { tint } from '@/components/courses/parts';
 import { Avatar } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import { getFriends, type Friend } from '@/lib/activities';
 import { useSession } from '@/lib/session';
+import { Tap, PopIn } from '@/components/motion';
+import { bgc } from '@/lib/appearance';
 
 /** A countdown that calls onEnd once at 0 (startTimer() on the page: it ticks from the clock, so it stays right). */
 export function useCountdown(seconds: number, onEnd: () => void, running = true) {
@@ -77,7 +79,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
         }}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${cur?.label ?? ''}`}
-        style={({ pressed }) => [styles.select, pressed && { backgroundColor: '#FBFAF7' }]}
+        style={({ pressed }) => [styles.select, pressed && { backgroundColor: bgc('#FBFAF7') }]}
       >
         <Text style={styles.selectText} numberOfLines={1}>
           {cur?.label ?? 'Choose'}
@@ -86,8 +88,8 @@ export function Select<T extends string | number>({ value, options, onChange, la
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close">
-          <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]} onPress={() => {}}>
-            <Text style={[type.overline, { marginBottom: 8 }]}>{label.toUpperCase()}</Text>
+          <PopIn from="bottom" style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]} onStartShouldSetResponder={() => true}>
+            <Text style={[type.overline, { marginBottom: 8 }]}>{label}</Text>
             <FlatList
               data={options}
               keyExtractor={(o) => String(o.value)}
@@ -112,7 +114,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
                 </Pressable>
               )}
             />
-          </Pressable>
+          </PopIn>
         </Pressable>
       </Modal>
     </>
@@ -154,7 +156,7 @@ export function Btn({ title, onPress, tone = 'primary', icon, disabled, color = 
 }) {
   const primary = tone === 'primary';
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
@@ -167,12 +169,11 @@ export function Btn({ title, onPress, tone = 'primary', icon, disabled, color = 
         primary ? { backgroundColor: color } : { backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
         flex && { flex: 1 },
         disabled && { opacity: 0.45 },
-        pressed && { transform: [{ scale: motion.pressScale }] },
       ]}
     >
       {icon ? <Icon name={icon} size={18} color={primary ? '#fff' : palette.ink} stroke={2.1} /> : null}
       <Text style={[styles.btnText, { color: primary ? '#fff' : palette.ink }]}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -184,7 +185,7 @@ export function Row({ children }: { children: ReactNode }) {
 export function TopicCard({ subject, title, color, big }: { subject: string; title: string; color: string; big?: boolean }) {
   return (
     <View style={[styles.topic, { borderColor: tint(color, 0.3), backgroundColor: tint(color, 0.07) }, big && { paddingVertical: 26 }]}>
-      <Text style={[type.overline, { color }]}>{subject.toUpperCase()}</Text>
+      <Text style={[type.overline, { color }]}>{subject}</Text>
       <Text style={[styles.topicText, big && { fontSize: 26, lineHeight: 32 }]}>{title}</Text>
     </View>
   );

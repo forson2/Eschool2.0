@@ -1,3 +1,4 @@
+import '@/constants/theme'; // sets up text size and screen colours before this file's styles are built
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';

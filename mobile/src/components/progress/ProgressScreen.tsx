@@ -2,15 +2,15 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useDerivedValue, useReducedMotion, withDelay, withSpring } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
 import { CourseGlyph, ProgressRing, Segmented, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { PageState, Sheet, styles as kit, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import type { CourseSummary, SavedState } from '@/lib/courses';
 import {
   courseOf,
@@ -29,6 +29,9 @@ import {
 } from '@/lib/progress';
 import { useSession } from '@/lib/session';
 import { useCourseList } from '@/lib/use-courses';
+import { Tap, Reveal, FillBar } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Tab = 'overview' | 'courses' | 'grades' | 'time';
 type Rank = { rank: number; total: number; ep: number } | null;
@@ -41,6 +44,7 @@ const shortDate = (key: string) => new Date(key + 'T12:00:00Z').toLocaleDateStri
 export function ProgressScreen({ tab: isTab = false }: { tab?: boolean }) {
   const { api, user } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { list, state, error, reload } = useCourseList();
   const [ep, setEp] = useState<EpSummary | null>(null);
   const [rank, setRank] = useState<Rank>(null);
@@ -96,7 +100,7 @@ export function ProgressScreen({ tab: isTab = false }: { tab?: boolean }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader
         title="Progress"
         back={!isTab}
@@ -112,7 +116,7 @@ export function ProgressScreen({ tab: isTab = false }: { tab?: boolean }) {
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -188,19 +192,26 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
             {w.ep.toLocaleString()}
             <Text style={styles.weekEpUnit}> EP</Text>
           </Text>
-          {rank ? (
-            <Pressable onPress={() => router.push('/leaderboard')} accessibilityRole="button" accessibilityLabel="Open the leaderboard" style={styles.rank}>
-              <Icon name="trophy" size={14} color="#E0A030" />
-              <Text style={styles.rankText}>{rank.ep > 0 ? `#${rank.rank} of ${rank.total} this month` : 'Earn EP this month to get a rank'}</Text>
-              <Icon name="chevronRight" size={13} color="#A8701A" stroke={2.4} />
-            </Pressable>
-          ) : null}
         </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={styles.weekTotal}>{ep.total.toLocaleString()}</Text>
-          <Text style={styles.weekTotalLabel}>Total EP · Level {ep.level}</Text>
+        <View style={{ alignItems: 'flex-end', gap: 6 }}>
+          <View style={styles.levelPill}>
+            <Icon name="star" size={13} color={palette.blue} stroke={2.2} />
+            <Text style={styles.levelText}>Level {ep.level}</Text>
+          </View>
+          <Text style={styles.weekTotalLabel}>
+            <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{ep.total.toLocaleString()}</Text> EP in total
+          </Text>
         </View>
       </View>
+      {rank ? (
+        <Pressable onPress={() => router.push('/leaderboard')} accessibilityRole="button" accessibilityLabel="Open the leaderboard" style={({ pressed }) => [styles.rank, pressed && { opacity: 0.8 }]}>
+          <View style={styles.rankIcon}>
+            <Icon name="trophy" size={16} color="#B7791F" />
+          </View>
+          <Text style={styles.rankText}>{rank.ep > 0 ? `#${rank.rank} of ${rank.total} this month` : 'Earn EP this month to get a rank'}</Text>
+          <Icon name="chevronRight" size={15} color={palette.inkFaint} stroke={2.2} />
+        </Pressable>
+      ) : null}
 
       {w.goal ? (
         <View style={{ marginTop: 18 }}>
@@ -227,7 +238,7 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
             accessibilityRole="button"
             style={({ pressed }) => [styles.goalBtn, pressed && { opacity: 0.85 }]}
           >
-            <Icon name="target" size={16} color="#fff" />
+            <Icon name="target" size={16} color={palette.blue} />
             <Text style={styles.goalBtnText}>Set my goal</Text>
           </Pressable>
         </View>
@@ -237,12 +248,9 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
 }
 
 function GoalBar({ percent }: { percent: number }) {
-  const reduce = useReducedMotion();
-  const p = useDerivedValue(() => (reduce ? percent : withDelay(150, withSpring(percent, motion.springSlow))), [percent, reduce]);
-  const fill = useAnimatedStyle(() => ({ width: `${Math.min(100, p.value)}%` }));
   return (
     <View style={styles.goalTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
-      <Animated.View style={[styles.goalFill, fill]} />
+      <FillBar value={percent} color={palette.blue} style={{ borderRadius: 5 }} delay={150} />
     </View>
   );
 }
@@ -290,7 +298,7 @@ function GoalSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => v
       </View>
       <View style={styles.presets}>
         {EP_GOAL_PRESETS.map((v) => (
-          <Pressable
+          <Tap scaleTo={0.97}
             key={v}
             onPress={() => {
               tap('select');
@@ -299,10 +307,10 @@ function GoalSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => v
             }}
             accessibilityRole="button"
             accessibilityLabel={`${v} EP`}
-            style={({ pressed }) => [styles.preset, goal === v && styles.presetOn, pressed && { transform: [{ scale: 0.97 }] }]}
+            style={({ pressed }) => [styles.preset, goal === v && styles.presetOn]}
           >
-            <Text style={[styles.presetText, goal === v && { color: '#fff' }]}>{v}</Text>
-          </Pressable>
+            <Text style={[styles.presetText, goal === v && { color: fgc('#fff') }]}>{v}</Text>
+          </Tap>
         ))}
       </View>
       <View style={[styles.lockNote, confirmFor !== null && { backgroundColor: palette.dangerSoft }]}>
@@ -336,21 +344,21 @@ function Overview({ ov, g, totalStudy, ep, catalog }: { ov: Ov; g: Grades; total
     <View style={{ gap: 14 }}>
       <View style={styles.card}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <ProgressRing value={ov.progress} size={92} stroke={9} label={`${ov.progress}%`} />
+          <ProgressRing value={ov.progress} size={88} stroke={9} label={`${ov.progress}%`} color={palette.blue} track={palette.blueSoft} />
           <View style={{ flex: 1 }}>
             <Text style={styles.cardKicker}>Overall progress</Text>
             <Text style={styles.cardLine}>{ov.enrolled.length ? `${ov.modules} module${ov.modules === 1 ? '' : 's'} done · ${ov.enrolled.length} course${ov.enrolled.length === 1 ? '' : 's'}` : 'Enrol in a course to start'}</Text>
-            <View style={styles.miniRow}>
-              <Mini label="Grade" value={g.overallGrade} color={g.overallGrade === 'N/A' ? palette.inkMuted : gradeColor(g.overallGrade)} />
-              <Mini label="Quiz days" value={String(ov.quizDaysPassed)} />
-              <Mini label="Study" value={formatTime(totalStudy)} />
-            </View>
           </View>
+        </View>
+        <View style={styles.miniRow}>
+          <Mini icon="award" bg={palette.mint} fg="#1E8E74" label="Grade" value={g.overallGrade} color={g.overallGrade === 'N/A' ? palette.inkMuted : gradeColor(g.overallGrade)} />
+          <Mini icon="checkCircle" bg={palette.lilac} fg="#6550C4" label="Quiz days" value={String(ov.quizDaysPassed)} />
+          <Mini icon="clock" bg={palette.sky} fg="#2F6FC2" label="Study" value={formatTime(totalStudy)} />
         </View>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <StreakCard title="Quiz streak" icon="flame" info={ov.quiz} color="#E8590C" />
+        <StreakCard title="Quiz streak" icon="flame" info={ov.quiz} color="#C8602D" />
         <StreakCard title="Module streak" icon="bolt" info={ov.module} color={palette.blue} />
       </View>
 
@@ -385,23 +393,26 @@ function Overview({ ov, g, totalStudy, ep, catalog }: { ov: Ov; g: Grades; total
   );
 }
 
-function Mini({ label, value, color = palette.ink }: { label: string; value: string; color?: string }) {
+function Mini({ icon, bg, fg, label, value, color = palette.ink }: { icon: IconName; bg: string; fg: string; label: string; value: string; color?: string }) {
   return (
-    <View style={styles.mini}>
-      <Text style={[styles.miniValue, { color }]}>{value}</Text>
+    <View style={styles.mini} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={[styles.miniIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={16} color={fg} stroke={2} />
+      </View>
+      <Text style={[styles.miniValue, { color }]} numberOfLines={1}>{value}</Text>
       <Text style={styles.miniLabel}>{label}</Text>
     </View>
   );
 }
 
 function StreakCard({ title, icon, info, color }: { title: string; icon: 'flame' | 'bolt'; info: Ov['quiz']; color: string }) {
-  const c = info.lost ? palette.inkFaint : color;
+  const c = color;
   return (
     <View style={[styles.card, { flex: 1, padding: 16 }]} accessible accessibilityLabel={`${title}: ${info.current}. ${info.line}`}>
-      <View style={[styles.streakIcon, { backgroundColor: tint(info.lost ? '#9AA1B2' : color, 0.12) }]}>
+      <View style={[styles.streakIcon, { backgroundColor: tint(color, 0.12) }]}>
         <Icon name={icon} size={18} color={c} />
       </View>
-      <Text style={[styles.streakNum, info.lost && { color: palette.inkMuted }]}>{info.current}</Text>
+      <Text style={styles.streakNum}>{info.current}</Text>
       <Text style={styles.streakTitle}>{title}</Text>
       <Text style={styles.streakLine} numberOfLines={2}>{info.line}</Text>
     </View>
@@ -418,12 +429,11 @@ function EpHistory({ ep }: { ep: EpSummary }) {
         <Text style={styles.cardTitle}>EP by week</Text>
         <Text style={styles.cardSmall}>Best week {ep.best_week.toLocaleString()} EP</Text>
       </View>
-      <Text style={[styles.cardSmall, { marginTop: -8, marginBottom: 12 }]}>Each bar is a week, by the date its Monday falls on</Text>
       <View style={styles.histRow} accessible accessibilityLabel={`EP by week: ${weeks.map((w) => `${shortDate(w.start)} ${w.ep}`).join(', ')}`}>
         {weeks.map((w, i) => (
           <View key={w.start} style={styles.histCol}>
-            <GrowColumn value={(w.ep / max) * 100} color={i === weeks.length - 1 ? palette.blue : '#C9D6F5'} delay={i * 50} />
-            <Text style={styles.histLabel}>{shortDate(w.start).split(' ')[1]}</Text>
+            <GrowColumn value={(w.ep / max) * 100} color={i === weeks.length - 1 ? palette.blue : '#BFD0F7'} delay={i * 50} />
+            <Text style={[styles.histLabel, i === weeks.length - 1 && { color: palette.blue, fontFamily: font.textBold }]}>{i === weeks.length - 1 ? 'Now' : shortDate(w.start).split(' ')[1]}</Text>
           </View>
         ))}
       </View>
@@ -432,23 +442,17 @@ function EpHistory({ ep }: { ep: EpSummary }) {
 }
 
 function GrowBar({ value, color, delay = 0 }: { value: number; color: string; delay?: number }) {
-  const reduce = useReducedMotion();
-  const p = useDerivedValue(() => (reduce ? value : withDelay(delay, withSpring(value, motion.springSlow))), [value, reduce]);
-  const fill = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(100, p.value))}%` }));
   return (
     <View style={styles.barTrack}>
-      <Animated.View style={[styles.barFill, { backgroundColor: color }, fill]} />
+      <FillBar value={value} color={color} style={{ borderRadius: 5 }} delay={delay} />
     </View>
   );
 }
 
 function GrowColumn({ value, color, delay = 0 }: { value: number; color: string; delay?: number }) {
-  const reduce = useReducedMotion();
-  const p = useDerivedValue(() => (reduce ? value : withDelay(delay, withSpring(value, motion.springSlow))), [value, reduce]);
-  const fill = useAnimatedStyle(() => ({ height: `${value > 0 ? Math.max(6, p.value) : 0}%` }));
   return (
     <View style={styles.colTrack}>
-      <Animated.View style={[styles.colFill, { backgroundColor: color }, fill]} />
+      <FillBar vertical value={value > 0 ? Math.max(6, value) : 0} color={color} style={{ borderRadius: 8 }} delay={delay} />
     </View>
   );
 }
@@ -458,7 +462,7 @@ function StatusBarStack({ s }: { s: Ov['status'] }) {
   const parts = [
     { n: s.completed, label: 'Completed', color: palette.teal },
     { n: s.inProgress, label: 'In progress', color: palette.amber },
-    { n: s.notStarted, label: 'Not started', color: '#D6DAE3' },
+    { n: s.notStarted, label: 'Not started', color: fgc('#D6DAE3') },
   ];
   return (
     <View>
@@ -582,7 +586,7 @@ function SubjectCard({ s, open, onToggle }: { s: Subject; open: boolean; onToggl
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${s.name}: grade ${s.grade ?? 'none'}, ${s.average}%. ${s.detail}`}
-        style={({ pressed }) => [styles.subjectHead, pressed && { backgroundColor: '#F7F6F2' }]}
+        style={({ pressed }) => [styles.subjectHead, pressed && { backgroundColor: bgc('#F7F6F2') }]}
       >
         <View style={[styles.gradeChip, { backgroundColor: tint(color, 0.12) }]}>
           <Text style={[styles.gradeChipText, { color }]}>{s.grade ?? '–'}</Text>
@@ -596,8 +600,8 @@ function SubjectCard({ s, open, onToggle }: { s: Subject; open: boolean; onToggl
           <Text style={[styles.cardSmall, { color: passing ? palette.teal : palette.danger }]}>{passing ? 'Passing' : 'Needs work'}</Text>
         </View>
       </Pressable>
-      {open ? (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.items}>
+      <Reveal open={open}>
+        <View style={styles.items}>
           {s.items.map((it, i) => (
             <View key={i} style={styles.item}>
               <Icon name={it.passed ? 'checkCircle' : 'xCircle'} size={16} color={it.passed ? palette.teal : palette.danger} />
@@ -609,8 +613,8 @@ function SubjectCard({ s, open, onToggle }: { s: Subject; open: boolean; onToggl
               <Text style={styles.itemPct}>{it.percentage}%</Text>
             </View>
           ))}
-        </Animated.View>
-      ) : null}
+        </View>
+      </Reveal>
     </View>
   );
 }
@@ -659,21 +663,24 @@ function TimeStat({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   headBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  week: { borderRadius: 26, padding: 20, backgroundColor: palette.blueSoft },
+  week: { borderRadius: 22, padding: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   weekKicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted },
-  weekEp: { fontFamily: font.display, fontSize: 46, lineHeight: 52, color: palette.blueInk, marginTop: 4, letterSpacing: -1 },
+  weekEp: { fontFamily: font.textHeavy, fontSize: 44, lineHeight: 50, color: palette.ink, marginTop: 4, letterSpacing: -1 },
   weekEpUnit: { fontFamily: font.textBold, fontSize: 18, color: palette.inkMuted, letterSpacing: 0 },
   weekTotal: { fontFamily: font.display, fontSize: 24, color: palette.ink },
-  weekTotalLabel: { fontFamily: font.textMedium, fontSize: 12, color: palette.inkMuted, marginTop: 2 },
-  rank: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, alignSelf: 'flex-start' },
-  rankText: { fontFamily: font.textSemi, fontSize: 13, color: '#A8701A' },
+  weekTotalLabel: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
+  levelPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: palette.blueSoft },
+  levelText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
+  rankIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: palette.butter, alignItems: 'center', justifyContent: 'center' },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: palette.line },
+  rankText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   goalRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   goalText: { fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkSoft },
-  goalTrack: { height: 10, borderRadius: 5, backgroundColor: 'rgba(61,110,245,0.14)', overflow: 'hidden' },
-  goalFill: { height: 10, borderRadius: 5, backgroundColor: palette.teal },
+  goalTrack: { height: 10, borderRadius: 5, backgroundColor: palette.blueSoft, overflow: 'hidden' },
+  goalFill: { height: 10, borderRadius: 5, backgroundColor: palette.blue },
   weekFoot: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkSoft, lineHeight: 18 },
-  goalBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.blue, paddingHorizontal: 14, height: 40, borderRadius: radii.pill },
-  goalBtnText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
+  goalBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.blueSoft, paddingHorizontal: 14, height: 40, borderRadius: radii.pill },
+  goalBtnText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
   goalInputRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, justifyContent: 'center', marginVertical: 6 },
   goalInput: { fontFamily: font.display, fontSize: 54, color: palette.ink, minWidth: 140, textAlign: 'center', outlineWidth: 0, borderBottomWidth: 2, borderColor: palette.lineStrong },
   goalUnit: { fontFamily: font.textBold, fontSize: 20, color: palette.inkMuted },
@@ -688,18 +695,19 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink, marginBottom: 12 },
   cardLine: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkSoft, marginTop: 4, lineHeight: 20 },
   cardSmall: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
-  miniRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  mini: { flex: 1, backgroundColor: palette.paper, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 },
-  miniValue: { fontFamily: font.textHeavy, fontSize: 16, color: palette.ink },
-  miniLabel: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkMuted, marginTop: 1 },
+  miniRow: { flexDirection: 'row', gap: 8, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.line },
+  mini: { flex: 1, alignItems: 'center', gap: 4 },
+  miniIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+  miniValue: { fontFamily: font.textHeavy, fontSize: 17, color: palette.ink },
+  miniLabel: { fontFamily: font.textMedium, fontSize: 12, color: palette.inkMuted },
   streakIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  streakNum: { fontFamily: font.display, fontSize: 34, lineHeight: 40, color: palette.ink, marginTop: 10 },
+  streakNum: { fontFamily: font.textHeavy, fontSize: 30, lineHeight: 36, color: palette.ink, marginTop: 12 },
   streakTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   streakLine: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, marginTop: 3, lineHeight: 17 },
   histRow: { flexDirection: 'row', gap: 8, height: 120, alignItems: 'flex-end' },
   histCol: { flex: 1, alignItems: 'center', height: '100%', gap: 6 },
-  histLabel: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkMuted },
-  colTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: 8, backgroundColor: palette.paper, overflow: 'hidden' },
+  histLabel: { fontFamily: font.textMedium, fontSize: 10.5, color: palette.inkMuted },
+  colTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: 8, backgroundColor: '#F2F5FA', overflow: 'hidden' },
   colFill: { width: '100%', borderRadius: 8 },
   subjectRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   subjectName: { width: 96, fontFamily: font.textSemi, fontSize: 13.5, color: palette.ink },

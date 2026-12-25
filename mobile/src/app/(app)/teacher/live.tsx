@@ -10,10 +10,11 @@ import { PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { FormField, Pill, Sheet, styles as kit, useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { addDays, longDay } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
 import { dayKey } from '@/lib/teacher';
+import { bgc } from '@/lib/appearance';
 
 type Cls = {
   id: number; title: string; subject: string; grade: string; start: string; durationMin: number; mode: string; state?: string;
@@ -128,7 +129,7 @@ export default function TeacherLive() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Live classes" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -234,7 +235,7 @@ function Item({ c, st, now, onAgain, onDelete, subjects }: { c: Cls; st: St; now
   if (c.peak_viewers) meta.push(`${c.peak_viewers} watching at most`);
   if (c.went_live_at && c.ended_at) meta.push(`${Math.max(1, Math.round((Date.parse(c.ended_at) - Date.parse(c.went_live_at)) / 60000))} min live`);
   return (
-    <Surface style={[styles.item, st === 'live' && { borderColor: '#E11D48' }]}>
+    <Surface style={[styles.item, st === 'live' && { borderColor: bgc('#E11D48') }]}>
       <View style={{ flexDirection: 'row', gap: 12 }} testID={`class-${c.id}`}>
         <View style={styles.date}>
           <Text style={styles.dateM}>{s.toLocaleDateString('en-GB', { month: 'short', timeZone: 'Africa/Nairobi' })}</Text>

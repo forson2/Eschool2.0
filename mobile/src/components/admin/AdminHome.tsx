@@ -11,7 +11,7 @@ import { tap } from '@/components/auth/Buttons';
 import { useEntrance } from '@/components/auth/useEntrance';
 import { Avatar, Bar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   ROLE_WORD, ago, appPath, bytes, change, kes, num, useAdmin, type Overview, type Role,
 } from '@/lib/admin';
@@ -55,7 +55,7 @@ export function AdminHome() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={

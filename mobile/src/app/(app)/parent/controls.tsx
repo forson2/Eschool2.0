@@ -10,9 +10,10 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { ChildChips, Kid } from '@/components/parent/parts';
 import { SaveBar, Sheet, Toggle, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Person = { id: number; name: string; role: string };
 type Controls = {
@@ -226,7 +227,7 @@ export default function ManageLearner() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Manage learner" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}
@@ -279,7 +280,7 @@ export default function ManageLearner() {
                 return (
                   <Pressable key={k} onPress={() => { tap('select'); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
                     <Icon name={icon} size={15} color={on ? '#fff' : palette.inkSoft} />
-                    <Text style={[styles.tabText, on && { color: '#fff' }]}>{label}</Text>
+                    <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{label}</Text>
                     {k === 'requests' && pendingReqs.length ? <Text style={styles.badge}>{pendingReqs.length}</Text> : null}
                   </Pressable>
                 );
@@ -436,7 +437,7 @@ export default function ManageLearner() {
                     {requests.filter((r) => r.status !== 'pending').slice(0, 20).map((r) => (
                       <View key={r.id} style={styles.req}>
                         <ReqHead r={r} first={first} now={loadedAt} />
-                        <Text style={[styles.pill, { alignSelf: 'flex-start' }, r.status === 'approved' ? { backgroundColor: palette.mint, color: '#1F8A6A' } : { backgroundColor: palette.dangerSoft, color: palette.danger }]}>
+                        <Text style={[styles.pill, { alignSelf: 'flex-start' }, r.status === 'approved' ? { backgroundColor: palette.mint, color: fgc('#1F8A6A') } : { backgroundColor: palette.dangerSoft, color: palette.danger }]}>
                           {r.status === 'approved' ? 'Approved' : 'Declined'}
                         </Text>
                       </View>
@@ -626,7 +627,7 @@ function PeopleSearch({ childId, d, onRule, busy }: { childId: number; d: Data; 
             <View key={u.id} style={styles.res} testID="person-result">
               <Icon name="user" size={16} color={palette.inkSoft} />
               <Text style={[styles.body, { flex: 1 }]} numberOfLines={1}>{u.name} <Text style={styles.role}>{u.role}</Text></Text>
-              {isA(u.id) ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: '#1F8A6A' }]}>Approved</Text> : <PillButton label="Approve" tone="quiet" disabled={busy} onPress={() => onRule(u.id, 'approve')} />}
+              {isA(u.id) ? <Text style={[styles.pill, { backgroundColor: palette.mint, color: fgc('#1F8A6A') }]}>Approved</Text> : <PillButton label="Approve" tone="quiet" disabled={busy} onPress={() => onRule(u.id, 'approve')} />}
               {isB(u.id) ? <Text style={[styles.pill, { backgroundColor: palette.dangerSoft, color: palette.danger }]}>Blocked</Text> : <PillButton label="Block" tone="danger" disabled={busy} onPress={() => onRule(u.id, 'block')} />}
             </View>
           ))
@@ -765,7 +766,7 @@ function Btn({ title, onPress, quiet, danger, busy }: { title: string; onPress: 
       accessibilityState={{ busy }}
       style={({ pressed }) => [styles.btn, quiet && { backgroundColor: palette.paper }, danger && { backgroundColor: palette.danger }, (pressed || busy) && { opacity: 0.8 }]}
     >
-      {busy ? <ActivityIndicator size="small" color={quiet ? palette.ink : '#fff'} /> : null}
+      {busy ? <ActivityIndicator size="small" color={quiet ? palette.ink: fgc('#fff')} /> : null}
       <Text style={[styles.btnText, quiet && { color: palette.ink }]}>{title}</Text>
     </Pressable>
   );

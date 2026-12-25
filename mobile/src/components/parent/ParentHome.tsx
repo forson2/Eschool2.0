@@ -11,7 +11,7 @@ import { useEntrance } from '@/components/auth/useEntrance';
 import { Avatar, Bar, IconBadge, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { ChildChips, GradeChip, Kid, ReportSheet, Tile } from '@/components/parent/parts';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { timeGreeting } from '@/lib/learner';
 import { pageByKey } from '@/lib/pages';
 import {
@@ -30,6 +30,8 @@ import {
   type GoalsData,
 } from '@/lib/parent';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 const go = (to: string) => {
   tap('light');
@@ -88,7 +90,7 @@ export function ParentHome() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
@@ -196,30 +198,30 @@ export function ParentHome() {
 /** Quick access: the old dashboard's six shortcuts, in its order. */
 function QuickAccess() {
   const QUICK: { label: string; icon: IconName; bg: string; fg: string; to: string }[] = [
-    { label: 'Set a goal', icon: 'target', bg: palette.sky, fg: '#2F6FC2', to: '/goals?new=1' },
-    { label: 'Give rewards', icon: 'gift', bg: palette.rose, fg: '#C24A6E', to: '/goals?tab=reward' },
-    { label: 'Progress', icon: 'chart', bg: palette.mint, fg: '#1E8E74', to: pageByKey('parent-progress')?.to ?? '/' },
-    { label: 'Messages', icon: 'message', bg: palette.lilac, fg: '#6550C4', to: '/messages' },
-    { label: 'Children', icon: 'users', bg: palette.butter, fg: '#B7791F', to: '/children' },
-    { label: 'Manage learner', icon: 'sliders', bg: palette.peach, fg: '#C8602D', to: pageByKey('parent-controls')?.to ?? '/' },
+    { label: 'Set a goal', icon: 'target', bg: palette.sky, fg: fgc('#2F6FC2'), to: '/goals?new=1' },
+    { label: 'Give rewards', icon: 'gift', bg: palette.rose, fg: fgc('#C24A6E'), to: '/goals?tab=reward' },
+    { label: 'Progress', icon: 'chart', bg: palette.mint, fg: fgc('#1E8E74'), to: pageByKey('parent-progress')?.to ?? '/' },
+    { label: 'Messages', icon: 'message', bg: palette.lilac, fg: fgc('#6550C4'), to: '/messages' },
+    { label: 'Children', icon: 'users', bg: palette.butter, fg: fgc('#B7791F'), to: '/children' },
+    { label: 'Manage learner', icon: 'sliders', bg: palette.peach, fg: fgc('#C8602D'), to: pageByKey('parent-controls')?.to ?? '/' },
   ];
   return (
     <>
       <SectionTitle title="Quick access" />
       <View style={styles.quickGrid}>
         {QUICK.map((q) => (
-          <Pressable
+          <Tap scaleTo={0.97}
             key={q.label}
             testID={`quick-${q.label}`}
             onPress={() => go(q.to)}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.97 }] }]}
+            style={({ pressed }) => [styles.quick]}
           >
             <View style={[styles.quickIcon, { backgroundColor: q.bg }]}>
               <Icon name={q.icon} size={22} color={q.fg} />
             </View>
             <Text style={styles.quickLabel} numberOfLines={1}>{q.label}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </>
@@ -483,7 +485,7 @@ function Calendar({ d }: { d: Dashboard }) {
                   style={styles.calCell}
                 >
                   <View style={[styles.calDay, isToday && styles.calIsToday, on && styles.calPicked]}>
-                    <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: '#fff' }]}>{n}</Text>
+                    <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: fgc('#fff') }]}>{n}</Text>
                   </View>
                   <View style={styles.dots}>
                     {done ? <View style={[styles.dot, { backgroundColor: palette.teal }]} /> : null}
@@ -748,7 +750,7 @@ function FamilyBoard({ d }: { d: Dashboard }) {
             const top = i === 0 && c.has_data && lb.length > 1;
             return (
               <View key={c.id} style={[styles.lbRow, i > 0 && styles.divider]}>
-                <Text style={[styles.lbPos, top && { color: '#B7791F' }]}>{i + 1}</Text>
+                <Text style={[styles.lbPos, top && { color: fgc('#B7791F') }]}>{i + 1}</Text>
                 <Kid c={c} size={36} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

@@ -1,16 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import Animated, {
   Easing,
   FadeInLeft,
   FadeInRight,
   FadeOut,
-  useAnimatedStyle,
   useReducedMotion,
-  useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -22,6 +19,8 @@ import { Backdrop, SHEET_OVERLAP } from '@/components/auth/Hero';
 import { RevealButton, TextField } from '@/components/auth/TextField';
 import { font, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { FillBar, useShake } from '@/components/motion';
+import { bgc } from '@/lib/appearance';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HERO_BODY = 190;
@@ -88,6 +87,7 @@ export default function Register() {
   const [shown, setShown] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const wrong = useShake();
 
   const lastRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -141,6 +141,7 @@ export default function Register() {
     setErrors(e);
     if (Object.keys(e).length) {
       tap('error');
+      wrong.shake();
       return;
     }
     if (step < 2) return go(step + 1);
@@ -159,6 +160,7 @@ export default function Register() {
       tap('success');
     } catch (err) {
       tap('error');
+      wrong.shake();
       setBusy(false);
       const msg = err instanceof ApiError ? err.message : 'Something went wrong. Please try again.';
       // send people back to the step where they can fix it
@@ -198,7 +200,7 @@ export default function Register() {
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={step === 0 ? 'Back to sign in' : 'Previous step'}
-                style={({ pressed }) => [styles.backBtn, pressed && { backgroundColor: 'rgba(255,255,255,0.24)' }]}
+                style={({ pressed }) => [styles.backBtn, pressed && { backgroundColor: bgc('rgba(255,255,255,0.24)') }]}
               >
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
                   <Path d="M15 18l-6-6 6-6" />
@@ -226,6 +228,7 @@ export default function Register() {
               </View>
             ) : null}
 
+            <Animated.View style={wrong.style}>
             <Animated.View key={step} entering={entering} exiting={exiting}>
               {step === 0 && (
                 <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
@@ -365,6 +368,7 @@ export default function Register() {
                 </>
               )}
             </Animated.View>
+            </Animated.View>
 
             <View style={{ flex: 1, minHeight: 28 }} />
 
@@ -401,15 +405,9 @@ function Progress({ step, top }: { step: number; top: number }) {
 }
 
 function Segment({ on }: { on: boolean }) {
-  const reduce = useReducedMotion();
-  const fill = useSharedValue(on ? 1 : 0);
-  useEffect(() => {
-    fill.set(withTiming(on ? 1 : 0, { duration: reduce ? 0 : 420, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-  }, [on, fill, reduce]);
-  const style = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   return (
     <View style={styles.segment}>
-      <Animated.View style={[styles.segmentFill, style]} />
+      <FillBar value={on ? 100 : 0} color="#fff" style={{ borderRadius: 2 }} />
     </View>
   );
 }
@@ -433,7 +431,7 @@ function RoleOption({
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={`${title}. ${text}`}
-      style={({ pressed }) => [styles.role, selected && styles.roleOn, pressed && !selected && { backgroundColor: '#FBFAF7' }]}
+      style={({ pressed }) => [styles.role, selected && styles.roleOn, pressed && !selected && { backgroundColor: bgc('#FBFAF7') }]}
     >
       <View style={[styles.roleIcon, selected && { backgroundColor: palette.blue }]}>{icon(selected ? '#fff' : palette.blue)}</View>
       <View style={{ flex: 1 }}>

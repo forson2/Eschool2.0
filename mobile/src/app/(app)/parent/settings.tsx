@@ -8,7 +8,7 @@ import { tap } from '@/components/auth/Buttons';
 import { Avatar, Bar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Group, NavRow, ROW_PRESSED, SettingsPage, useConfirm } from '@/components/settings/kit';
-import { font, palette, radii } from '@/constants/theme';
+import { font, palette, radii, statusBar } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import type { NotifPrefs, PrivacyData, Security } from '@/lib/settings';
 
@@ -57,7 +57,7 @@ export default function ParentSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Settings" refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}>
         <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
           <Pressable

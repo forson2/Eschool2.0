@@ -7,9 +7,10 @@ import { IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Kid, Tile } from '@/components/parent/parts';
 import { SettingsPage } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Child = { id: number; name: string; grade?: string; relationship?: string; linked_since?: string; avatar_url?: string | null; permissions: Record<string, boolean> };
 const SHARE: Record<string, string> = {
@@ -32,7 +33,7 @@ export default function Family() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Family">
         <Text style={styles.lead}>The children linked to your account and what each of them shares with you.</Text>
         <View style={styles.tiles}>
@@ -85,7 +86,7 @@ export default function Family() {
         <Surface style={{ padding: 16, gap: 10, marginTop: 18 }}>
           <Text style={styles.name}>What a linked parent can and can&apos;t do</Text>
           <Text style={type.small}>The same rules your child sees in their own Privacy settings.</Text>
-          <Text style={[styles.sub, { color: '#1F8A6A' }]}>You can</Text>
+          <Text style={[styles.sub, { color: fgc('#1F8A6A') }]}>You can</Text>
           {[
             'See what your child chose to share: grades and progress, schedule, attendance, resources and activity updates',
             'See who your child talks to, and read messages if they shared "Messages"',

@@ -5,6 +5,7 @@ import { Bar } from '@/components/home/parts';
 import { Icon, fromFa } from '@/components/Icon';
 import { font, palette } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
+import { bgc, fgc } from '@/lib/appearance';
 
 /**
  * A teacher's badges and Teacher Legends, as the old Rankings and Profile pages draw them, from
@@ -73,7 +74,7 @@ export function BadgeCard({ b, tiers }: { b: Badge; tiers: Tier[] }) {
           <Bar value={b.next.percent} color={tiers[b.tier]?.color ?? color} />
         </View>
       ) : (
-        <Text style={[styles.need, { color: '#7c3aed', fontFamily: font.textBold }]}>Highest tier reached</Text>
+        <Text style={[styles.need, { color: fgc('#7c3aed'), fontFamily: font.textBold }]}>Highest tier reached</Text>
       )}
       {b.tier && b.earned_at ? <Text style={styles.meta}>Earned {dayText(b.earned_at)}</Text> : null}
     </View>
@@ -100,7 +101,7 @@ export function LegendCard({ g, compact }: { g: Legend; compact?: boolean }) {
       </View>
       <View style={styles.chips}>
         {g.earned ? (
-          <Text style={[styles.chip, { backgroundColor: '#FDE68A', color: '#7A5A00' }]}>Yours{g.earned_at ? ` · ${dayText(g.earned_at)}` : ''}</Text>
+          <Text style={[styles.chip, { backgroundColor: bgc('#FDE68A'), color: fgc('#7A5A00') }]}>Yours{g.earned_at ? ` · ${dayText(g.earned_at)}` : ''}</Text>
         ) : (
           <>
             {g.holders != null ? <Text style={styles.chip}>{g.holders ? `Held by ${num(g.holders)} teacher${g.holders === 1 ? '' : 's'}` : 'No teacher holds this yet'}</Text> : null}

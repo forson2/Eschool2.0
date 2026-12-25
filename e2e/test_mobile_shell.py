@@ -43,7 +43,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top && !localStorage.getItem('eschool.access')) {{ localStorage.setItem('eschool.access', {json.dumps(ta['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(ta['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(ta['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(ta['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(ta['user']))}); localStorage.setItem('eschool.gs.seen.{ta['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -51,7 +51,7 @@ with sync_playwright() as p:
 
     # ---- Notes: write one on the Dashboard
     pg.get_by_test_id("notes-fab").click(timeout=40000)
-    expect(pg.get_by_text("Notes for Dashboard")).to_be_visible(timeout=15000)
+    expect(pg.get_by_text("Notes for Dashboard", exact=True)).to_be_visible(timeout=15000)
     pg.get_by_test_id("notes-new").click()
     pg.get_by_test_id("note-input").fill("Revise indices\nLaws of exponents: a^m x a^n = a^(m+n)")
     expect(pg.get_by_test_id("note-status")).to_have_text("Saved", timeout=15000)

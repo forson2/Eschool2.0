@@ -8,9 +8,11 @@ import { IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { parseTime, when, type Ticket } from '@/lib/support';
+import { Reveal } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 type Tab = 'tickets' | 'faq' | 'guides' | 'new';
 type Payment = { id: number; student_name: string; plan_name: string; amount: number; reference: string; status: string };
@@ -246,7 +248,7 @@ export default function ParentSupport() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Help & Support" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -261,7 +263,7 @@ export default function ParentSupport() {
             return (
               <Pressable key={k} onPress={() => { tap('select'); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
                 <Icon name={icon} size={15} color={on ? '#fff' : palette.inkSoft} />
-                <Text style={[styles.tabText, on && { color: '#fff' }]}>{label}</Text>
+                <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{label}</Text>
                 {k === 'tickets' && fresh ? <Text style={styles.fresh}>{fresh}</Text> : null}
               </Pressable>
             );
@@ -302,12 +304,12 @@ export default function ParentSupport() {
                   <Pressable testID="ticket" onPress={() => toggle(t)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.tHead}>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                       <Text style={[styles.tTitle, { flex: 1 }]}>{t.subject}</Text>
-                      {t.new_reply ? <Text style={[styles.pill, { backgroundColor: palette.blue, color: '#fff' }]}>New reply</Text> : null}
+                      {t.new_reply ? <Text style={[styles.pill, { backgroundColor: palette.blue, color: fgc('#fff') }]}>New reply</Text> : null}
                       <Text style={[styles.pill, { backgroundColor: bg, color: fg }]}>{label}</Text>
                     </View>
                     <Text style={type.small}>{CAT[t.category] || 'Other'} · {when(t.created_at)} · {msgs.length} message{msgs.length === 1 ? '' : 's'}</Text>
                   </Pressable>
-                  {open ? (
+                  <Reveal open={open}>
                     <View style={styles.tBody}>
                       {msgs.map((m, i) => (
                         <View key={i} style={[styles.msg, m.who === 'me' ? styles.msgMe : styles.msgTeam]}>
@@ -318,7 +320,7 @@ export default function ParentSupport() {
                       {st === 'pending' ? (
                         <View style={styles.wait}>
                           <Icon name="clock" size={15} color="#9A6A10" />
-                          <Text style={[type.small, { flex: 1, color: '#6B4A0B' }]}>Waiting for the team. You&apos;ll get a notice in your bell when they reply.</Text>
+                          <Text style={[type.small, { flex: 1, color: fgc('#6B4A0B') }]}>Waiting for the team. You&apos;ll get a notice in your bell when they reply.</Text>
                         </View>
                       ) : null}
                       <TextInput
@@ -336,7 +338,7 @@ export default function ParentSupport() {
                         {st !== 'resolved' ? <PillButton label="It's solved" tone="quiet" onPress={() => void close(t)} disabled={!!busy} /> : null}
                       </View>
                     </View>
-                  ) : null}
+                  </Reveal>
                 </Surface>
               );
             })}
@@ -360,7 +362,7 @@ export default function ParentSupport() {
                             <Text style={[styles.qTitle, { flex: 1 }]}>{q}</Text>
                             <Icon name={open ? 'x' : 'plus'} size={15} color={palette.inkMuted} />
                           </View>
-                          {open ? <Rich text={a} /> : null}
+                          <Reveal open={open}><Rich text={a} /></Reveal>
                         </Pressable>
                       );
                     })}
@@ -390,7 +392,7 @@ export default function ParentSupport() {
                         <Text style={type.small}>{g[2]}</Text>
                       </View>
                     </View>
-                    {open ? (
+                    <Reveal open={open}>
                       <View style={{ gap: 8, marginTop: 4 }}>
                         {g[3].map((s, k) => (
                           <View key={k} style={{ flexDirection: 'row', gap: 10 }}>
@@ -399,7 +401,7 @@ export default function ParentSupport() {
                           </View>
                         ))}
                       </View>
-                    ) : null}
+                    </Reveal>
                     <Pressable onPress={() => { tap('select'); setOpenG(openG === i ? null : i); }} accessibilityRole="button" accessibilityState={{ expanded: open }}>
                       <Text style={styles.link}>{open ? 'Show less' : 'Show the steps'}</Text>
                     </Pressable>

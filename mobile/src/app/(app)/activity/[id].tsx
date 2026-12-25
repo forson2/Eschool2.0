@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ZoomIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -12,7 +12,7 @@ import { tap } from '@/components/auth/Buttons';
 import { tint } from '@/components/courses/parts';
 import { PillButton } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import {
   activity, clean, getContent, getPoints, logResult, makeStore, sendToFriend, shortDate, shuffle, words, WHO,
   type Activity, type ActivityId, type ActQuestion, type CharadesSetup, type Friend, type Muddy, type Pitch, type Point,
@@ -20,6 +20,9 @@ import {
 } from '@/lib/activities';
 import { getCourses, isLocked, stateFrom, type CourseSummary, type SavedState } from '@/lib/courses';
 import { useSession } from '@/lib/session';
+import { Tap, popIn, Reveal } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 type Ctx = {
   a: Activity;
@@ -41,6 +44,7 @@ export default function ActivityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const a = activity(String(id));
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { api, user } = useSession();
   const [data, setData] = useState<{ courses: CourseSummary[]; state: SavedState; store: Store } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +112,7 @@ export default function ActivityScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <View style={[styles.head, { paddingTop: insets.top + 8 }]}>
         <Pressable
           onPress={() => {
@@ -134,7 +138,7 @@ export default function ActivityScreen() {
           </Text>
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 60 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 60 + fabRoom }} keyboardShouldPersistTaps="handled">
         {ctx ? (
           <Flow ctx={ctx} />
         ) : error ? (
@@ -209,7 +213,7 @@ function Lucky({ ctx }: { ctx: Ctx }) {
       <Lead>
         Ten surprise questions come out of the box one at a time. You have <Text style={styles.b}>20 seconds</Text> for each. A right answer scores 10 points, plus up to 5 more for speed.
       </Lead>
-      <Label>QUESTIONS FROM</Label>
+      <Label>Questions from</Label>
       <Select label="Questions from" value={course} options={ctx.courseOptions(true)} onChange={setCourse} />
       {best[course] ? <Note text={`Your best here: ${best[course]} points`} tone="ok" /> : null}
       <Row>
@@ -255,20 +259,20 @@ function LuckyPlay({ ctx, st, onNext }: { ctx: Ctx; st: LuckyState; onNext: (st:
     return (
       <View>
         {head}
-        <Pressable
+        <Tap scaleTo={0.97}
           onPress={() => {
             tap('select');
             setPulled(true);
           }}
           accessibilityRole="button"
           accessibilityLabel="Pull a question out of the box"
-          style={({ pressed }) => [styles.box, { borderColor: tint(ctx.a.color, 0.5), backgroundColor: tint(ctx.a.color, 0.08) }, pressed && { transform: [{ scale: 0.97 }] }]}
+          style={({ pressed }) => [styles.box, { borderColor: tint(ctx.a.color, 0.5), backgroundColor: tint(ctx.a.color, 0.08) }]}
         >
-          <Animated.View entering={reduce ? FadeIn : ZoomIn.springify().dampingRatio(0.7)}>
+          <Animated.View entering={reduce ? FadeIn : popIn()}>
             <Icon name="gift" size={64} color={ctx.a.color} stroke={1.6} />
           </Animated.View>
           <Text style={[styles.boxText, { color: ctx.a.color }]}>Tap to pull a question</Text>
-        </Pressable>
+        </Tap>
       </View>
     );
   }
@@ -338,9 +342,9 @@ function BrainDump({ ctx }: { ctx: Ctx }) {
       <Lead>
         Don’t look at your notes. Pick a topic, then write <Text style={styles.b}>everything</Text> you remember about it in 3 minutes: facts, words, formulas, examples. Afterwards you’ll see the module’s key points and tick what you remembered.
       </Lead>
-      <Label>COURSE</Label>
+      <Label>Course</Label>
       <Select label="Course" value={course} options={ctx.courseOptions(false)} onChange={(c) => { setCourse(c); setMi(0); }} />
-      <Label>MODULE</Label>
+      <Label>Module</Label>
       <Select label="Module" value={mi} options={ctx.moduleOptions(course)} onChange={setMi} />
       <Row>
         <Btn title="Start 3 minutes" icon="clock" onPress={() => setPhase('write')} color={ctx.a.color} flex />
@@ -388,7 +392,7 @@ function DumpCheck({ ctx, course, mi, text, onAgain }: { ctx: Ctx; course: strin
       <View style={styles.mine}>
         <Text style={styles.mineText}>{text.trim() || '(nothing written)'}</Text>
       </View>
-      <Label>KEY POINTS IN THIS MODULE</Label>
+      <Label>Key points in this module</Label>
       <Text style={styles.muted}>Be honest: tick every point you really remembered. A sparkle means your notes use the same words.</Text>
       <View style={{ gap: 8, marginTop: 12 }}>
         {data.points.map((p, i) => {
@@ -484,7 +488,7 @@ function MuddiestPoint({ ctx }: { ctx: Ctx }) {
     <View key={x.id} style={[styles.mud, x.done && { opacity: 0.7 }]}>
       <View style={styles.between}>
         <Text style={[type.overline, { color: ctx.a.color }]} numberOfLines={1}>
-          {ctx.subjectOf(x.c).toUpperCase()}
+          {ctx.subjectOf(x.c)}
         </Text>
         <Text style={styles.muted}>{shortDate(x.at)}</Text>
       </View>
@@ -543,11 +547,11 @@ function MuddiestPoint({ ctx }: { ctx: Ctx }) {
       <Lead>
         What is the <Text style={styles.b}>one thing</Text> that confused you most in your last study session? Writing it down gives you a clear target for next time.
       </Lead>
-      <Label>COURSE</Label>
+      <Label>Course</Label>
       <Select label="Course" value={course} options={ctx.courseOptions(false)} onChange={(c) => { setCourse(c); setMi(0); }} />
-      <Label>MODULE</Label>
+      <Label>Module</Label>
       <Select label="Module" value={mi} options={ctx.moduleOptions(course)} onChange={setMi} />
-      <Label>WHAT CONFUSES ME</Label>
+      <Label>What confuses me</Label>
       <TextBox value={text} onChange={setText} placeholder="e.g. I don't understand when to use logarithms instead of indices." short maxLength={400} />
       <Note text={note?.text ?? null} tone={note?.tone} />
       <Row>
@@ -602,9 +606,9 @@ function PitchFlow({ ctx }: { ctx: Ctx }) {
       <Lead>
         Pretend you’re selling this topic to someone who knows <Text style={styles.b}>nothing</Text> about it. In 2 minutes: grab their attention, give 3 key points, one real-life example, and a strong ending. Write it, then say it out loud.
       </Lead>
-      <Label>COURSE</Label>
+      <Label>Course</Label>
       <Select label="Course" value={course} options={ctx.courseOptions(false)} onChange={(c) => { setCourse(c); setTopics(null); }} />
-      <Label>YOUR TOPIC</Label>
+      <Label>Your topic</Label>
       {topics === null ? <ActivityIndicator color={ctx.a.color} /> : topic ? <TopicCard subject={ctx.subjectOf(topic.course)} title={topic.title} color={ctx.a.color} big /> : <Text style={styles.muted}>No topics found</Text>}
       <Row>
         <Btn title="Another topic" tone="outline" icon="refresh" onPress={() => setTopic(shuffle(topics ?? [])[0] ?? null)} flex />
@@ -628,7 +632,7 @@ function SavedPitch({ p, subject }: { p: Pitch; subject: string }) {
       <Text style={styles.muted}>
         {subject} · {p.words} words
       </Text>
-      {open ? <Text style={[styles.mineText, { marginTop: 8 }]}>{p.text}</Text> : null}
+      <Reveal open={open}><Text style={[styles.mineText, { marginTop: 8 }]}>{p.text}</Text></Reveal>
     </Pressable>
   );
 }
@@ -757,25 +761,25 @@ function Charades({ ctx }: { ctx: Ctx }) {
         <Lead>
           Play with friends in the same room. One person from a team acts out the topic on the screen <Text style={styles.b}>without speaking</Text>. Their team guesses. Then pass the phone to the other team.
         </Lead>
-        <Label>TOPICS FROM</Label>
+        <Label>Topics from</Label>
         <Select label="Topics from" value={cfg.c} options={ctx.courseOptions(true)} onChange={(c) => setCfg({ ...cfg, c })} />
         <View style={styles.two}>
           <View style={{ flex: 1 }}>
-            <Label>TEAM 1</Label>
+            <Label>Team 1</Label>
             <TextInput value={cfg.a} onChangeText={(a) => setCfg({ ...cfg, a })} maxLength={20} style={styles.input} accessibilityLabel="Team 1" />
           </View>
           <View style={{ flex: 1 }}>
-            <Label>TEAM 2</Label>
+            <Label>Team 2</Label>
             <TextInput value={cfg.b} onChangeText={(b) => setCfg({ ...cfg, b })} maxLength={20} style={styles.input} accessibilityLabel="Team 2" />
           </View>
         </View>
         <View style={styles.two}>
           <View style={{ flex: 1 }}>
-            <Label>TIME PER TURN</Label>
+            <Label>Time per turn</Label>
             <Select label="Time per turn" value={cfg.secs} options={[45, 60, 90].map((v) => ({ value: v, label: `${v} seconds` }))} onChange={(secs) => setCfg({ ...cfg, secs })} />
           </View>
           <View style={{ flex: 1 }}>
-            <Label>TURNS PER TEAM</Label>
+            <Label>Turns per team</Label>
             <Select label="Turns per team" value={cfg.rounds} options={[1, 2, 3].map((v) => ({ value: v, label: String(v) }))} onChange={(rounds) => setCfg({ ...cfg, rounds })} />
           </View>
         </View>
@@ -900,8 +904,8 @@ function Acting({ ctx, game, setGame, onGot, onUp, got }: {
   return (
     <View>
       <Clock left={left} total={game.cfg.secs} color={ctx.a.color} />
-      <Animated.View key={card?.title} entering={ZoomIn.springify().dampingRatio(0.85)} style={[styles.card, { backgroundColor: ctx.a.color }]}>
-        <Text style={styles.cardSub}>{ctx.subjectOf(card?.course ?? '').toUpperCase()}</Text>
+      <Animated.View key={card?.title} entering={popIn()} style={[styles.card, { backgroundColor: ctx.a.color }]}>
+        <Text style={styles.cardSub}>{ctx.subjectOf(card?.course ?? '')}</Text>
         <Text style={styles.cardText}>{card?.title}</Text>
       </Animated.View>
       <Row>
@@ -930,7 +934,7 @@ function Steps({ at }: { at: 0 | 1 | 2 }) {
       {['Think', 'Pair', 'Share'].map((s, i) => (
         <View key={s} style={[styles.step, i === at && styles.stepOn, i < at && styles.stepDone]}>
           {i < at ? <Icon name="check" size={13} color={palette.teal} stroke={3} /> : null}
-          <Text style={[styles.stepText, i === at && { color: '#fff' }, i < at && { color: palette.teal }]}>
+          <Text style={[styles.stepText, i === at && { color: fgc('#fff') }, i < at && { color: palette.teal }]}>
             {i + 1} {s}
           </Text>
         </View>
@@ -989,9 +993,9 @@ function ThinkPairShare({ ctx }: { ctx: Ctx }) {
       <View>
         <Steps at={1} />
         {qCard}
-        <Label>YOUR IDEA</Label>
+        <Label>Your idea</Label>
         <TextBox value={mine} onChange={setMine} placeholder="My idea is… because…" short />
-        <Label>SEND IT TO A FRIEND</Label>
+        <Label>Send it to a friend</Label>
         <FriendPicker
           picked={friend?.id}
           onPick={async (f) => {
@@ -1020,7 +1024,7 @@ function ThinkPairShare({ ctx }: { ctx: Ctx }) {
       <View>
         <Steps at={2} />
         {qCard}
-        <Label>OUR BEST ANSWER</Label>
+        <Label>Our best answer</Label>
         <TextBox value={final} onChange={setFinal} placeholder="Together we think… because…" short />
         <Row>
           <Btn
@@ -1039,7 +1043,7 @@ function ThinkPairShare({ ctx }: { ctx: Ctx }) {
         </Row>
         {savedAnswer ? (
           <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={[styles.answer, { borderColor: palette.teal }]}>
-            <Text style={[type.overline, { color: palette.teal }]}>THE CORRECT ANSWER</Text>
+            <Text style={[type.overline, { color: palette.teal }]}>The correct answer</Text>
             <Text style={styles.answerText}>{q.options[q.correct]}</Text>
             <Text style={styles.muted}>Did your answer agree? If not, talk about why with your partner.</Text>
             <Row>
@@ -1069,7 +1073,7 @@ function ThinkPairShare({ ctx }: { ctx: Ctx }) {
       <Lead>
         Think about the question on your own for <Text style={styles.b}>1 minute</Text> and note your idea. Next you’ll send it to a friend, then write your best answer together.
       </Lead>
-      <Label>COURSE</Label>
+      <Label>Course</Label>
       <Select label="Course" value={course} options={ctx.courseOptions(false)} onChange={(c) => { setCourse(c); setQs(null); }} />
       {qs === null ? <ActivityIndicator color={ctx.a.color} style={{ marginTop: 16 }} /> : q ? qCard : <Text style={[styles.muted, { marginTop: 14 }]}>No questions found.</Text>}
       <Row>
@@ -1095,12 +1099,12 @@ function Result({ color, big, unit, line, badge, icon, headline, children }: {
   return (
     <Animated.View entering={FadeIn.duration(200)} style={{ alignItems: 'center' }}>
       {icon ? (
-        <Animated.View entering={reduce ? FadeIn : ZoomIn.springify().dampingRatio(0.8)} style={[styles.resIcon, { backgroundColor: icon === 'trophy' ? '#F59E0B' : color }]}>
+        <Animated.View entering={reduce ? FadeIn : popIn()} style={[styles.resIcon, { backgroundColor: icon === 'trophy' ? '#F59E0B' : color }]}>
           <Icon name={icon} size={40} color="#fff" stroke={1.8} />
         </Animated.View>
       ) : null}
       {big ? (
-        <Animated.Text entering={reduce ? FadeIn : ZoomIn.springify().dampingRatio(0.8)} style={[styles.big, { color }]}>
+        <Animated.Text entering={reduce ? FadeIn : popIn()} style={[styles.big, { color }]}>
           {big}
           <Text style={styles.bigUnit}> {unit}</Text>
         </Animated.Text>

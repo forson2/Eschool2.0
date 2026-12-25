@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
-  FadeIn, FadeInDown, FadeOut, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring,
+  FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,8 @@ import {
 } from '@/lib/courses';
 import { useSession } from '@/lib/session';
 import { useCourse } from '@/lib/use-courses';
+import { Tap, popIn } from '@/components/motion';
+import { bgc } from '@/lib/appearance';
 
 type NavState = { routes: { name: string; params?: object }[]; index: number };
 
@@ -274,7 +276,7 @@ function Lesson({ course, state, setState, idx, leave }: { course: Course; state
         <Animated.View
           entering={FadeInDown.springify().dampingRatio(1)}
           exiting={FadeOut.duration(180)}
-          style={[styles.note, { bottom: insets.bottom + 92 }, note.tone === 'ok' && { backgroundColor: '#0E3B30' }, note.tone === 'bad' && { backgroundColor: '#4A1717' }]}
+          style={[styles.note, { bottom: insets.bottom + 92 }, note.tone === 'ok' && { backgroundColor: bgc('#0E3B30') }, note.tone === 'bad' && { backgroundColor: bgc('#4A1717') }]}
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
         >
@@ -301,13 +303,13 @@ function TopBar({ title, sub, onClose }: { title: string; sub: string; onClose: 
         hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel="Close lesson"
-        style={({ pressed }) => [styles.close, pressed && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+        style={({ pressed }) => [styles.close, pressed && { backgroundColor: bgc('rgba(255,255,255,0.16)') }]}
       >
         <Icon name="x" size={20} color={INK} stroke={2.2} />
       </Pressable>
       <View style={{ flex: 1 }}>
         <Text style={styles.topSub} numberOfLines={1}>
-          {sub.toUpperCase()}
+          {sub}
         </Text>
         <Text style={styles.topTitle} numberOfLines={1} accessibilityRole="header">
           {title}
@@ -344,7 +346,7 @@ function TestIntro({ qs, need, test, completed, retaking, enrolled, result, colo
   return (
     <View style={styles.intro}>
       {scored ? (
-        <Animated.View entering={result ? ZoomIn.springify().dampingRatio(1) : undefined}>
+        <Animated.View entering={result ? popIn() : undefined}>
           <ProgressRing value={(test.score / test.total) * 100} size={64} stroke={5} color={test.passed ? GOOD : BAD} track="rgba(255,255,255,0.12)" label={`${test.score}/${test.total}`} textColor="#fff" />
         </Animated.View>
       ) : (
@@ -406,8 +408,8 @@ function QuestionCard({ n, q, order, picked, review, saved, onPick, accent }: {
               style={({ pressed }) => [
                 styles.opt,
                 sel && !review && { borderColor: accent, backgroundColor: tint(accent, 0.16) },
-                right && { borderColor: GOOD, backgroundColor: 'rgba(52, 211, 153, 0.12)' },
-                wrong && { borderColor: BAD, backgroundColor: 'rgba(248, 113, 113, 0.12)' },
+                right && { borderColor: GOOD, backgroundColor: bgc('rgba(52, 211, 153, 0.12)') },
+                wrong && { borderColor: BAD, backgroundColor: bgc('rgba(248, 113, 113, 0.12)') },
                 pressed && !review && { transform: [{ scale: 0.985 }] },
               ]}
             >
@@ -438,7 +440,7 @@ function DarkButton({ label, onPress, disabled, busy, tone = 'primary', accent =
 }) {
   const bg = tone === 'success' ? '#10B981' : tone === 'quiet' ? 'rgba(255,255,255,0.08)' : accent;
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
@@ -446,12 +448,12 @@ function DarkButton({ label, onPress, disabled, busy, tone = 'primary', accent =
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled, busy }}
-      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, disabled && !busy && { opacity: 0.45 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, disabled && !busy && { opacity: 0.45 }]}
     >
       {busy ? <ActivityIndicator color="#fff" size="small" /> : null}
       <Text style={styles.btnText}>{label}</Text>
       {!busy && tone === 'primary' ? <Icon name="arrowRight" size={18} color="#fff" stroke={2.2} /> : null}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -460,7 +462,7 @@ function Celebration({ course, onDone }: { course: Course; onDone: () => void })
   const insets = useSafeAreaInsets();
   return (
     <Animated.View entering={FadeIn.duration(220)} style={[StyleSheet.absoluteFill, styles.cele, { paddingBottom: insets.bottom + 24 }]}>
-      <Animated.View entering={ZoomIn.delay(80).springify().dampingRatio(0.8)} style={styles.trophy}>
+      <Animated.View entering={popIn(80)} style={styles.trophy}>
         <Icon name="trophy" size={44} color="#fff" stroke={1.8} />
       </Animated.View>
       <Animated.Text entering={FadeInDown.delay(160).springify().dampingRatio(1)} style={styles.celeTitle}>

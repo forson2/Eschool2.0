@@ -2,6 +2,7 @@ import { createElement, useEffect, useImperativeHandle, useRef, useState, type R
 
 import { CALL_HTML } from './callHtml';
 import type { CallHandle, CallIn, CallOut } from './CallView';
+import { bgc } from '@/lib/appearance';
 
 /** The browser preview of the app: the same call page in a frame (it may use the camera and microphone). */
 export function CallView({ ref, onMessage }: { ref: Ref<CallHandle>; onMessage: (m: CallOut) => void }) {
@@ -44,6 +45,6 @@ export function CallView({ ref, onMessage }: { ref: Ref<CallHandle>; onMessage: 
   }, [frame]);
   return createElement('iframe', {
     ref: setFrame, srcDoc: CALL_HTML, title: 'Call', allow: 'camera; microphone; autoplay',
-    style: { flex: 1, width: '100%', height: '100%', border: 0, background: '#101828' },
+    style: { flex: 1, width: '100%', height: '100%', border: 0, background: bgc('#101828') },
   });
 }

@@ -2,6 +2,7 @@ import { createElement, useEffect, useImperativeHandle, useRef, useState, type R
 
 import type { PlayerHandle, PlayerIn, PlayerOut } from './Player';
 import { PLAYER_HTML } from './playerHtml';
+import { bgc } from '@/lib/appearance';
 
 /** The browser preview of the app: the same player page in a frame. */
 export function LivePlayer({ ref, onMessage }: { ref: Ref<PlayerHandle>; onMessage: (m: PlayerOut) => void }) {
@@ -44,6 +45,6 @@ export function LivePlayer({ ref, onMessage }: { ref: Ref<PlayerHandle>; onMessa
   }, [frame]);
   return createElement('iframe', {
     ref: setFrame, srcDoc: PLAYER_HTML, title: 'Live class', allow: 'autoplay; fullscreen',
-    style: { flex: 1, width: '100%', height: '100%', border: 0, background: '#0F1626' },
+    style: { flex: 1, width: '100%', height: '100%', border: 0, background: bgc('#0F1626') },
   });
 }

@@ -11,8 +11,10 @@ import { Avatar } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, useToast } from '@/components/settings/kit';
-import { font, palette, radii } from '@/constants/theme';
+import { font, palette, radii, statusBar } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Scope = 'all' | 'following' | 'career';
 type Entry = {
@@ -30,10 +32,11 @@ type Board = {
 };
 
 const PODIUM = [
-  { bg: '#FFF4D6', ring: '#F2B33D', ink: '#A8701A', h: 92 },   // 1st
-  { bg: '#EEF1F6', ring: '#A9B4C6', ink: '#5B6880', h: 72 },   // 2nd
-  { bg: '#FDEBDD', ring: '#E39A64', ink: '#B4602C', h: 60 },   // 3rd
+  { bg: bgc('#FFF6DE'), ring: '#E8A93A', ink: fgc('#9A6512'), medal: '#D9961F', h: 92 },   // 1st: gold
+  { bg: bgc('#F1F3F7'), ring: '#A9B4C6', ink: fgc('#55627A'), medal: '#8A96AB', h: 72 },   // 2nd: silver
+  { bg: bgc('#FCEEE3'), ring: '#D98A52', ink: fgc('#A6541F'), medal: '#C27440', h: 60 },   // 3rd: bronze
 ];
+
 
 function daysLeft(sec: number) {
   const d = Math.floor(sec / 86400);
@@ -45,6 +48,7 @@ function daysLeft(sec: number) {
 export default function Leaderboard() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const [scope, setScope] = useState<Scope>('all');
   const [q, setQ] = useState('');
   const [board, setBoard] = useState<Board | null>(null);
@@ -115,10 +119,10 @@ export default function Leaderboard() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Leaderboard" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={palette.blue} />}
@@ -166,18 +170,15 @@ export default function Leaderboard() {
                   const st = PODIUM[i];
                   return (
                     <Animated.View key={p.id} entering={FadeInDown.delay(80 * i).springify().dampingRatio(1)} style={styles.podiumCol}>
-                      <View style={[styles.podiumAvatar, { borderColor: st.ring }]}>
-                        <Avatar url={p.avatar_url} initials={p.initials} id={p.id} size={i === 0 ? 62 : 52} />
-                        {i === 0 ? (
-                          <View style={styles.crown}>
-                            <Icon name="crown" size={15} color="#E0A030" />
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text style={[styles.podiumName, p.is_me && { color: palette.blue }]} numberOfLines={1}>{p.is_me ? 'You' : p.name.split(' ')[0]}</Text>
-                      <Text style={styles.podiumEp}>{p.ep.toLocaleString()} EP</Text>
-                      <View style={[styles.podiumBlock, { height: st.h, backgroundColor: st.bg }]}>
-                        <Text style={[styles.podiumPlace, { color: st.ink }]}>{i + 1}</Text>
+                      <View style={[styles.podiumCard, i === 0 && styles.podiumFirst, { borderColor: i === 0 ? '#F3D48C' : palette.line }]}>
+                        <View style={[styles.medal, { backgroundColor: st.medal }]}>
+                          <Text style={styles.medalText}>{i + 1}</Text>
+                        </View>
+                        <Avatar url={p.avatar_url} initials={p.initials} id={p.id} size={i === 0 ? 84 : 68} />
+                        <Text style={[styles.podiumName, p.is_me && { color: palette.blue }]} numberOfLines={1}>{p.is_me ? 'You' : p.name.split(' ')[0]}</Text>
+                        <View style={[styles.podiumEpPill, { backgroundColor: st.bg }]}>
+                          <Text style={[styles.podiumEp, { color: st.ink }]}>{p.ep.toLocaleString()} EP</Text>
+                        </View>
                       </View>
                     </Animated.View>
                   );
@@ -337,12 +338,18 @@ const styles = StyleSheet.create({
   monthName: { fontFamily: font.display, fontSize: 22, color: palette.ink },
   ends: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 30, borderRadius: radii.pill, backgroundColor: palette.blueSoft },
   endsText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.blueInk },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 22 },
-  podiumCol: { flex: 1, alignItems: 'center' },
-  podiumAvatar: { borderWidth: 3, borderRadius: 999, padding: 2, backgroundColor: palette.surface },
-  crown: { position: 'absolute', top: -12, alignSelf: 'center', width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFF4D6', alignItems: 'center', justifyContent: 'center' },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 34 },
+  podiumCol: { flex: 1 },
+  podiumCard: {
+    alignItems: 'center', paddingTop: 24, paddingBottom: 14, paddingHorizontal: 8, borderRadius: 20,
+    backgroundColor: palette.surface, borderWidth: 1,
+  },
+  podiumFirst: { paddingTop: 28, paddingBottom: 18, backgroundColor: '#FFFDF6' },
+  medal: { position: 'absolute', top: -13, alignSelf: 'center', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
+  medalText: { fontFamily: font.textHeavy, fontSize: 12.5, color: '#fff' },
   podiumName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginTop: 8, maxWidth: '100%' },
-  podiumEp: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted, marginBottom: 8 },
+  podiumEpPill: { marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
+  podiumEp: { fontFamily: font.textHeavy, fontSize: 12.5 },
   podiumBlock: { width: '100%', borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8 },
   podiumPlace: { fontFamily: font.textHeavy, fontSize: 24 },
   meCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },

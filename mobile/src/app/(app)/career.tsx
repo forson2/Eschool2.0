@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
@@ -10,7 +10,7 @@ import { ProgressRing, Segmented, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, Sheet, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   EXPLORE,
   FIELDS,
@@ -26,6 +26,7 @@ import {
 } from '@/lib/career';
 import { useSession } from '@/lib/session';
 import { useCourseList } from '@/lib/use-courses';
+import { fgc } from '@/lib/appearance';
 
 type Tab = 'mine' | 'missions' | 'explore' | 'test';
 const fmtDay = (key: string) => new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
@@ -91,13 +92,13 @@ export default function CareerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Career growth" />
       {!c ? (
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 140 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={palette.blue} />}
@@ -160,7 +161,7 @@ function Mine({ c, onTab }: { c: CareerState; onTab: (t: Tab) => void }) {
   return (
     <View style={{ gap: 14 }}>
       {career ? (
-        <View style={[styles.hero, { backgroundColor: tint(career.color, 0.1) }]} testID="career-hero">
+        <View style={[styles.hero, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line }]} testID="career-hero">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <ProgressRing value={c.readiness ?? 0} size={86} stroke={8} color={career.color} label={`${c.readiness ?? 0}%`} />
             <View style={{ flex: 1 }}>
@@ -286,7 +287,7 @@ function Mine({ c, onTab }: { c: CareerState; onTab: (t: Tab) => void }) {
               const max = Math.max(1, ...c.compare!.dist);
               return (
                 <View key={i} style={styles.distCol}>
-                  <View style={[styles.distBar, { height: `${Math.max(n ? 8 : 0, (n / max) * 100)}%`, backgroundColor: i === c.compare!.my_bucket ? career.color : '#D6DCE8' }]} />
+                  <View style={[styles.distBar, { height: `${Math.max(n ? 8 : 0, (n / max) * 100)}%`, backgroundColor: i === c.compare!.my_bucket ? career.color: fgc('#D6DCE8') }]} />
                 </View>
               );
             })}
@@ -299,11 +300,11 @@ function Mine({ c, onTab }: { c: CareerState; onTab: (t: Tab) => void }) {
         </View>
       ) : null}
 
-      <View style={[styles.card, { backgroundColor: tint(feat.career.color, 0.08) }]}>
+      <View style={styles.card}>
         <Text style={styles.kicker}>Career of the week</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <View style={[styles.levelIcon, { backgroundColor: feat.career.color, width: 44, height: 44, borderRadius: 14 }]}>
-            <Icon name={fromFa(feat.career.icon)} size={20} color="#fff" />
+          <View style={[styles.levelIcon, { backgroundColor: tint(feat.career.color, 0.14), width: 44, height: 44, borderRadius: 14 }]}>
+            <Icon name={fromFa(feat.career.icon)} size={20} color={feat.career.color} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{feat.career.name}</Text>
@@ -448,7 +449,7 @@ function Explore({ saved, onSave }: { saved: number[]; onSave: (id: number) => v
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
         {[['all', 'All'], ['saved', `Saved${saved.length ? ` · ${saved.length}` : ''}`], ...Object.entries(FIELDS).map(([k, v]) => [k, v.label])].map(([k, label]) => (
           <Pressable key={k} onPress={() => setField(k)} accessibilityRole="button" accessibilityState={{ selected: field === k }} style={[styles.chip, field === k && styles.chipOn]}>
-            <Text style={[styles.chipText, field === k && { color: '#fff' }]}>{label}</Text>
+            <Text style={[styles.chipText, field === k && { color: fgc('#fff') }]}>{label}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -512,6 +513,7 @@ function Explore({ saved, onSave }: { saved: number[]; onSave: (id: number) => v
 function InterestTest({ saved, onFinish }: { saved: SavedTest | null; onFinish: (r: SavedTest) => void }) {
   const [answers, setAnswers] = useState<(number | null)[] | null>(null);
   const [index, setIndex] = useState(0);
+  const [dir, setDir] = useState<1 | -1>(1); // which way the questions slide: forward from the right, back from the left
   if (!answers) {
     const res = saved?.scores ? Object.entries(saved.scores).sort((a, b) => b[1] - a[1]) : null;
     const total = res ? res.reduce((t, [, n]) => t + n, 0) : 0;
@@ -562,7 +564,7 @@ function InterestTest({ saved, onFinish }: { saved: SavedTest | null; onFinish: 
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${(done / QUESTIONS.length) * 100}%`, backgroundColor: palette.blue }]} />
       </View>
-      <Animated.View key={index} entering={FadeInRight.springify().dampingRatio(1)}>
+      <Animated.View key={index} entering={(dir === 1 ? FadeInRight : FadeInLeft).springify().dampingRatio(1)}>
         <Text style={[styles.h3, { marginTop: 14 }]} accessibilityRole="header">{q.text}</Text>
         <View style={{ gap: 8, marginTop: 12 }}>
           {q.options.map((o, k) => (
@@ -585,9 +587,9 @@ function InterestTest({ saved, onFinish }: { saved: SavedTest | null; onFinish: 
         </View>
       </Animated.View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 }}>
-        <Btn label="Back" soft disabled={index === 0} onPress={() => setIndex(index - 1)} />
+        <Btn label="Back" soft disabled={index === 0} onPress={() => { setDir(-1); setIndex(index - 1); }} />
         {index < QUESTIONS.length - 1 ? (
-          <Btn label="Next" disabled={chosen == null} onPress={() => setIndex(index + 1)} />
+          <Btn label="Next" disabled={chosen == null} onPress={() => { setDir(1); setIndex(index + 1); }} />
         ) : (
           <Btn
             label="See my results"

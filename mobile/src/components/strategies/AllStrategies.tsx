@@ -6,8 +6,10 @@ import { tap } from '@/components/auth/Buttons';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet } from '@/components/settings/kit';
 import type { Hub } from '@/components/strategies/hub';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import { CAT_LABEL, CAT_TINT, EVIDENCE, EVIDENCE_HELP, HELPS_LESS, ICON, STRATEGIES, TIME_LABEL, TIME_RANK, type Strategy } from '@/lib/strategies';
+import { Tap, Reveal } from '@/components/motion';
+import { bgc, fgc } from '@/lib/appearance';
 
 const CATS = [{ v: '', l: 'All types' }, { v: 'reading', l: 'Reading' }, { v: 'memorization', l: 'Memorization' }, { v: 'mastery', l: 'Mastery' }];
 const DIFFS = [{ v: '', l: 'Any difficulty' }, { v: 'easy', l: 'Easy' }, { v: 'medium', l: 'Medium' }, { v: 'advanced', l: 'Advanced' }];
@@ -71,18 +73,18 @@ export function AllStrategies({ hub }: { hub: Hub }) {
       </View>
       <View style={styles.filters}>
         {(['cat', 'diff', 'time', 'sort'] as Pick[]).map((k) => (
-          <Pressable
+          <Tap
             key={k}
             onPress={() => {
               tap('light');
               setSheet(k);
             }}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.pill, k !== 'sort' && options[k].value && styles.pillOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+            style={({ pressed }) => [styles.pill, k !== 'sort' && options[k].value && styles.pillOn]}
           >
             <Text style={[styles.pillText, k !== 'sort' && options[k].value && { color: palette.blue }]} numberOfLines={1}>{labelOf(k)}</Text>
             <Icon name="chevronRight" size={13} color={palette.inkFaint} />
-          </Pressable>
+          </Tap>
         ))}
       </View>
       <View style={styles.resultBar}>
@@ -98,7 +100,7 @@ export function AllStrategies({ hub }: { hub: Hub }) {
         <Text style={[styles.link, { flex: 1 }]}>What do “strong”, “moderate” and “limited” evidence mean?</Text>
         <Icon name="chevronRight" size={15} color={palette.blue} />
       </Pressable>
-      {help ? <Text style={[styles.body, { paddingHorizontal: 4 }]}>{EVIDENCE_HELP}</Text> : null}
+      <Reveal open={help}><Text style={[styles.body, { paddingHorizontal: 4 }]}>{EVIDENCE_HELP}</Text></Reveal>
 
       {!list.length ? (
         <View style={styles.empty}>
@@ -112,7 +114,7 @@ export function AllStrategies({ hub }: { hub: Hub }) {
       {!filtersOn ? (
         <View style={[styles.card, { backgroundColor: palette.butter, borderColor: 'transparent' }]}>
           <View style={styles.cardTop}>
-            <View style={[styles.cardIcon, { backgroundColor: '#fff' }]}><Icon name="alert" size={20} color="#9A6A10" /></View>
+            <View style={[styles.cardIcon, { backgroundColor: bgc('#fff') }]}><Icon name="alert" size={20} color="#9A6A10" /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.h3}>Common habits that help less</Text>
               <Text style={type.small}>Good to know</Text>
@@ -140,7 +142,7 @@ export function LikeButton({ hub, s, long }: { hub: Hub; s: Strategy; long?: boo
   const liked = hub.likes.liked.includes(s.id);
   const n = Number(hub.likes.counts[s.id] || 0);
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap(liked ? 'light' : 'success');
         void hub.toggleLike(s.id);
@@ -148,11 +150,11 @@ export function LikeButton({ hub, s, long }: { hub: Hub; s: Strategy; long?: boo
       accessibilityRole="button"
       accessibilityState={{ selected: liked }}
       accessibilityLabel={liked ? `Unlike ${s.title}` : `Like ${s.title}`}
-      style={({ pressed }) => [styles.like, liked && { backgroundColor: palette.rose }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.like, liked && { backgroundColor: palette.rose }]}
     >
       <Icon name={liked ? 'heartFill' : 'heart'} size={17} color={liked ? '#D6456B' : palette.inkMuted} />
-      <Text style={[styles.likeText, liked && { color: '#D6456B' }]}>{long ? `${liked ? 'Liked' : 'Like'} · ` : ''}{n}</Text>
-    </Pressable>
+      <Text style={[styles.likeText, liked && { color: fgc('#D6456B') }]}>{long ? `${liked ? 'Liked' : 'Like'} · ` : ''}{n}</Text>
+    </Tap>
   );
 }
 
@@ -182,18 +184,18 @@ function Card({ s, hub }: { s: Strategy; hub: Hub }) {
         <View style={[styles.chip, { backgroundColor: ev.bg }]}><Text style={[styles.chipText, { color: ev.color }]}>{ev.label}</Text></View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable
+        <Tap
           onPress={() => {
             tap('light');
             router.push({ pathname: '/strategies/[id]', params: { id: String(s.id) } });
           }}
           accessibilityRole="button"
           accessibilityLabel={`View guide: ${s.title}`}
-          style={({ pressed }) => [styles.primary, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.primary]}
         >
           <Icon name="book" size={16} color="#fff" stroke={2} />
           <Text style={styles.primaryText}>View guide</Text>
-        </Pressable>
+        </Tap>
         <LikeButton hub={hub} s={s} />
       </View>
     </View>
@@ -201,7 +203,7 @@ function Card({ s, hub }: { s: Strategy; hub: Hub }) {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: radii.field, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, maxWidth: '100%' },

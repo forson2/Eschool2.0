@@ -8,7 +8,8 @@ import { SettingsPage } from '@/components/settings/kit';
 import PARENT from '@/data/parentPolicies.json';
 import TEACHER from '@/data/teacherPolicies.json';
 import { useSession } from '@/lib/session';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { fgc } from '@/lib/appearance';
 
 /** Policies: the privacy policy and the terms of service, word for word from the old parent (or teacher) Settings page. */
 export default function Policies() {
@@ -19,13 +20,13 @@ export default function Policies() {
   const blocks = POLICIES[doc] as [string, string][];
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage title="Policies">
         <Text style={styles.lead}>{teacher ? 'The rules for teaching on Eschool, and how your data and your learners’ data are handled.' : 'The rules for using Eschool, and how your family’s data is handled.'}</Text>
         <View style={styles.tabs} accessibilityRole="tablist">
           {([['privacy', 'Privacy policy'], ['terms', 'Terms of service']] as const).map(([k, l]) => (
             <Pressable key={k} onPress={() => { tap('select'); setDoc(k); }} accessibilityRole="tab" accessibilityState={{ selected: doc === k }} aria-selected={doc === k} style={[styles.tab, doc === k && styles.tabOn]}>
-              <Text style={[styles.tabText, doc === k && { color: '#fff' }]}>{l}</Text>
+              <Text style={[styles.tabText, doc === k && { color: fgc('#fff') }]}>{l}</Text>
             </Pressable>
           ))}
         </View>

@@ -7,7 +7,7 @@ import { Chips, Empty, Kpi, KpiGrid, Problem, Row, SearchBox, Tag, s as a } from
 import { PillButton } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Sheet } from '@/components/settings/kit';
-import { font, palette } from '@/constants/theme';
+import { font, palette, statusBar } from '@/constants/theme';
 import { ROLE_WORD, ago, num, useAdmin } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 
@@ -47,7 +47,7 @@ export function AdminInbox() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Messages" right={<PillButton testID="inbox-new" label="New" tone="soft" onPress={() => setFinding(true)} />} />
       <FlatList
         data={d?.conversations ?? []}

@@ -88,7 +88,7 @@ export function PersonRow({ person, onChanged }: { person: Person; onChanged?: (
       {button ? (
         <PillButton
           label={confirm ? 'Remove friend?' : button.label}
-          tone={confirm ? 'danger' : button.kind === 'add' || button.kind === 'accept' ? 'blue' : button.kind === 'requested' ? 'quiet' : 'soft'}
+          tone={confirm ? 'danger' : button.kind === 'accept' ? 'blue' : button.kind === 'requested' ? 'quiet' : 'soft'}
           disabled={busy}
           onPress={press}
         />

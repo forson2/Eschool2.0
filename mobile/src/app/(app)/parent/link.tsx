@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight, useReducedMotion } from 'react-native-reanimated';
 import { ApiError } from '@eschool/shared';
 
 import { Checkbox, tap } from '@/components/auth/Buttons';
@@ -11,8 +11,10 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { Kid, Tile } from '@/components/parent/parts';
 import { Toggle, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { Reveal } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 type Student = { id: number; name: string; email_masked?: string; avatar_url?: string | null; grade?: string | null; school?: string | null };
 type Request = { id: number; status: 'pending' | 'approved' | 'declined' | 'expired' | string; expires_at?: string | null };
@@ -52,6 +54,10 @@ export default function LinkChild() {
   const toast = useToast();
   const [counts, setCounts] = useState({ active: 0, pending: 0 });
   const [step, setStep] = useState(1);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const reduceMotion = useReducedMotion();
+  // steps slide the way you're going (forward from the right, back from the left) instead of fading
+  const stepIn = reduceMotion ? FadeIn.duration(150) : (dir === 1 ? FadeInRight : FadeInLeft).duration(320).easing(Easing.bezier(0.22, 1, 0.36, 1).factory());
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Student[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -123,6 +129,7 @@ export default function LinkChild() {
   const go = (n: number) => {
     tap('light');
     setError('');
+    setDir(n >= step ? 1 : -1);
     setStep(n);
   };
   const pick = (s: Student) => {
@@ -226,6 +233,7 @@ export default function LinkChild() {
       const name = r.link?.student_name || student.name;
       tap('success');
       setDone(`${name}'s account is now linked to yours, and you have both been notified. You can follow their progress and change what you see on My Children.`);
+      setDir(1);
       setStep(6);
       loadCounts();
     } catch (e) {
@@ -241,6 +249,7 @@ export default function LinkChild() {
     }
   };
   const reset = () => {
+    setDir(-1);
     setStep(1);
     setQuery('');
     setResults(null);
@@ -264,7 +273,7 @@ export default function LinkChild() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Link a child" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={styles.lead}>Connect your child&apos;s eSchool account to yours to follow their grades, progress and plan. Your child takes part in every link, and you choose what you can see.</Text>
@@ -290,7 +299,7 @@ export default function LinkChild() {
               return (
                 <View key={label} style={styles.stepItem}>
                   <View style={[styles.dot, (on || past) && styles.dotOn]}>
-                    {past ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : <Text style={[styles.dotText, on && { color: '#fff' }]}>{n}</Text>}
+                    {past ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : <Text style={[styles.dotText, on && { color: fgc('#fff') }]}>{n}</Text>}
                   </View>
                   <Text style={[styles.stepLabel, on && { color: palette.blue }]}>{label}</Text>
                 </View>
@@ -299,7 +308,7 @@ export default function LinkChild() {
           </View>
 
           {step === 1 ? (
-            <Animated.View entering={FadeIn} style={{ gap: 10 }}>
+            <Animated.View entering={stepIn} style={{ gap: 10 }}>
               <Text style={styles.label}>Find your child *</Text>
               <View style={styles.search}>
                 <Icon name="search" size={17} color={palette.inkMuted} />
@@ -335,7 +344,7 @@ export default function LinkChild() {
           ) : null}
 
           {step === 2 && student ? (
-            <Animated.View entering={FadeIn} style={{ gap: 12 }}>
+            <Animated.View entering={stepIn} style={{ gap: 12 }}>
               <Picked s={student} />
               {([
                 ['code', 'Use a link code', 'Your child generates a one-time code in their account. Enter it here for an instant, verified link.', 'Fastest · Recommended', 'key'],
@@ -348,7 +357,7 @@ export default function LinkChild() {
                     <View style={{ flex: 1, gap: 3 }}>
                       <Text style={styles.resultName}>{title}</Text>
                       <Text style={type.small}>{desc}</Text>
-                      <Text style={[styles.tag, k === 'code' ? { color: '#1F8A6A', backgroundColor: palette.mint } : { color: '#9A6A10', backgroundColor: palette.butter }]}>{tag}</Text>
+                      <Text style={[styles.tag, k === 'code' ? { color: fgc('#1F8A6A'), backgroundColor: palette.mint } : { color: fgc('#9A6A10'), backgroundColor: palette.butter }]}>{tag}</Text>
                     </View>
                   </Pressable>
                 );
@@ -364,7 +373,7 @@ export default function LinkChild() {
           ) : null}
 
           {step === 3 && student ? (
-            <Animated.View entering={FadeIn} style={{ gap: 12 }}>
+            <Animated.View entering={stepIn} style={{ gap: 12 }}>
               {method === 'code' ? (
                 <>
                   <Text style={styles.label}>Student link code *</Text>
@@ -387,7 +396,7 @@ export default function LinkChild() {
                   {sentText ? (
                     <View style={styles.sent}>
                       <Icon name="bell" size={16} color="#1F8A6A" />
-                      <Text style={[styles.infoText, { color: '#185E4A' }]}>{sentText}</Text>
+                      <Text style={[styles.infoText, { color: fgc('#185E4A') }]}>{sentText}</Text>
                     </View>
                   ) : null}
                   <Pressable onPress={() => void sendCode(true)} accessibilityRole="button" style={styles.linkBtn}>
@@ -403,7 +412,7 @@ export default function LinkChild() {
                           {[verified.grade, verified.school].filter(Boolean).length ? <Text style={type.small}>{[verified.grade, verified.school].filter(Boolean).join(' · ')}</Text> : null}
                           <Text style={type.small}>{verified.email_masked}</Text>
                         </View>
-                        <Text style={[styles.tag, { color: '#1F8A6A', backgroundColor: palette.mint }]}>Code verified</Text>
+                        <Text style={[styles.tag, { color: fgc('#1F8A6A'), backgroundColor: palette.mint }]}>Code verified</Text>
                       </View>
                       <View style={[styles.info, { backgroundColor: palette.butter }]}>
                         <Icon name="alert" size={16} color="#9A6A10" />
@@ -457,14 +466,14 @@ export default function LinkChild() {
           ) : null}
 
           {step === 4 ? (
-            <Animated.View entering={FadeIn} style={{ gap: 12 }}>
+            <Animated.View entering={stepIn} style={{ gap: 12 }}>
               <Text style={styles.label}>Your relationship *</Text>
               <View style={styles.rels}>
                 {RELATIONSHIPS.map(([k, label]) => {
                   const on = relationship === k;
                   return (
                     <Pressable key={k} onPress={() => { tap('select'); setRelationship(k); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} style={[styles.rel, on && styles.relOn]}>
-                      <Text style={[styles.relText, on && { color: '#fff' }]}>{label}</Text>
+                      <Text style={[styles.relText, on && { color: fgc('#fff') }]}>{label}</Text>
                     </Pressable>
                   );
                 })}
@@ -491,7 +500,7 @@ export default function LinkChild() {
           ) : null}
 
           {step === 5 && s ? (
-            <Animated.View entering={FadeIn} style={{ gap: 12 }}>
+            <Animated.View entering={stepIn} style={{ gap: 12 }}>
               <View style={styles.review}>
                 {([
                   ['Student', `${s.name} (${s.email_masked || ''})`],
@@ -517,7 +526,7 @@ export default function LinkChild() {
           ) : null}
 
           {step === 6 ? (
-            <Animated.View entering={FadeIn} style={{ gap: 12, alignItems: 'center', paddingVertical: 8 }}>
+            <Animated.View entering={stepIn} style={{ gap: 12, alignItems: 'center', paddingVertical: 8 }}>
               <View style={styles.doneIcon}><Icon name="check" size={30} color={palette.teal} stroke={2.6} /></View>
               <Text style={styles.cardTitle}>Account linked!</Text>
               <Text style={[type.body, { textAlign: 'center', fontSize: 15 }]}>{done}</Text>
@@ -538,7 +547,7 @@ export default function LinkChild() {
                 <Text style={[styles.resultName, { flex: 1 }]}>{q}</Text>
                 <Icon name={faq === i ? 'x' : 'plus'} size={16} color={palette.inkMuted} />
               </View>
-              {faq === i ? <Text style={[type.small, { color: palette.inkSoft, fontSize: 14, lineHeight: 20 }]}>{a}</Text> : null}
+              <Reveal open={faq === i}><Text style={[type.small, { color: palette.inkSoft, fontSize: 14, lineHeight: 20 }]}>{a}</Text></Reveal>
             </Pressable>
           ))}
         </Surface>
@@ -619,7 +628,7 @@ function Big({ title, onPress, quiet, disabled, busy, icon }: { title: string; o
       accessibilityState={{ disabled: disabled || busy, busy }}
       style={({ pressed }) => [styles.big, quiet && styles.bigQuiet, (disabled || busy) && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
     >
-      {busy ? <ActivityIndicator color={quiet ? palette.ink : '#fff'} size="small" /> : icon ? <Icon name={icon} size={16} color={quiet ? palette.ink : '#fff'} /> : null}
+      {busy ? <ActivityIndicator color={quiet ? palette.ink: fgc('#fff')} size="small" /> : icon ? <Icon name={icon} size={16} color={quiet ? palette.ink: fgc('#fff')} /> : null}
       <Text style={[styles.bigText, quiet && { color: palette.ink }]}>{title}</Text>
     </Pressable>
   );

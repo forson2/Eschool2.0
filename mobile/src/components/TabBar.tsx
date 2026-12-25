@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSprin
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
+import { Avatar } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
@@ -18,7 +19,7 @@ export const TABS: Record<string, string[]> = {
   admin: ['index', 'people', 'messages', 'menu'],
 };
 /** Tab names that differ by role (the old admin sidebar says Overview and Users). */
-const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' } };
+const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' }, student: { menu: 'Profile' } };
 
 /**
  * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
@@ -36,6 +37,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const [unreadChats, setUnreadChats] = useState(0);
   const [rewards, setRewards] = useState(0);
   const [width, setWidth] = useState(0);
+  const [me, setMe] = useState<string | null>(null);
   const role = user?.role ?? '';
   const names = TABS[role] ?? [];
   const routes = state.routes.filter((r) => names.includes(r.name));
@@ -52,6 +54,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
     let alive = true;
     const check = () => {
       if (role === 'student') {
+        api.learnerShell().then((sh) => alive && setMe(sh?.avatar_url ?? null)).catch(() => {});
         api.old<{ requests?: unknown[] }>('/api/student/parent-requests')
           .then((r) => alive && setWaiting(Array.isArray(r?.requests) ? r.requests.length : 0))
           .catch(() => {});
@@ -118,7 +121,13 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             style={styles.item}
           >
             <View>
-              <Icon name={ICONS[route.name] ?? 'star'} size={23} color={focused ? palette.blue : palette.inkMuted} stroke={focused ? 2.2 : 1.8} />
+              {role === 'student' && route.name === 'menu' ? (
+                <View style={{ opacity: focused ? 1 : 0.85 }}>
+                  <Avatar url={me} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={24} />
+                </View>
+              ) : (
+                <Icon name={ICONS[route.name] ?? 'star'} size={23} color={focused ? palette.blue : palette.inkMuted} stroke={focused ? 2.2 : 1.8} />
+              )}
               {badge ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>

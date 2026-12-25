@@ -9,10 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Checkbox, tap } from '@/components/auth/Buttons';
 import { Icon, type IconName } from '@/components/Icon';
 import { LivePlayer, type PlayerHandle, type PlayerOut } from '@/components/live/Player';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import { durationText, subjectOf, timeOf } from '@/lib/live';
 import { absolute } from '@/lib/resources';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Info = {
   id: number; title: string; subject: string; grade: string; description: string; topics: string[]; start: string | null; minutes: number;
@@ -329,7 +331,7 @@ export default function LiveClassScreen() {
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Leave class"
-          style={({ pressed }) => [styles.back, pressed && { backgroundColor: 'rgba(255,255,255,0.16)' }]}
+          style={({ pressed }) => [styles.back, pressed && { backgroundColor: bgc('rgba(255,255,255,0.16)') }]}
         >
           <Icon name="chevronLeft" size={22} color="#fff" stroke={2.2} />
         </Pressable>
@@ -337,7 +339,7 @@ export default function LiveClassScreen() {
           <Text style={styles.topTitle} numberOfLines={1}>{info?.title ?? 'Live class'}</Text>
           <Text style={styles.topSub} numberOfLines={1}>{info ? [info.teacher, subjectOf(info.subject).label, info.grade].filter(Boolean).join(' · ') : 'Loading…'}</Text>
         </View>
-        <View style={[styles.badge, st === 'live' && { backgroundColor: '#D9483F' }]} testID="live-badge">
+        <View style={[styles.badge, st === 'live' && { backgroundColor: bgc('#D9483F') }]} testID="live-badge">
           {st === 'live' ? <View style={styles.badgeDot} /> : null}
           <Text style={styles.badgeText}>{badge}</Text>
         </View>
@@ -381,16 +383,16 @@ export default function LiveClassScreen() {
                 <Text style={styles.h3}>Have a question?</Text>
               </View>
               <Text style={styles.muted}>Raise your hand and the teacher sees it at the top of their list. You can also ask in the chat.</Text>
-              <Pressable
+              <Tap
                 onPress={hand}
                 disabled={st !== 'live' || busy === 'hand'}
                 accessibilityRole="button"
                 accessibilityState={{ selected: myHand, disabled: st !== 'live' }}
-                style={({ pressed }) => [styles.handBtn, myHand && { backgroundColor: palette.butter, borderColor: 'transparent' }, st !== 'live' && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+                style={({ pressed }) => [styles.handBtn, myHand && { backgroundColor: palette.butter, borderColor: 'transparent' }, st !== 'live' && { opacity: 0.5 }]}
               >
                 <Icon name="hands" size={17} color={myHand ? '#9A6A10' : palette.ink} />
-                <Text style={[styles.handText, myHand && { color: '#9A6A10' }]}>{myHand ? 'Lower hand' : 'Raise hand'}</Text>
-              </Pressable>
+                <Text style={[styles.handText, myHand && { color: fgc('#9A6A10') }]}>{myHand ? 'Lower hand' : 'Raise hand'}</Text>
+              </Tap>
             </View>
 
             <View style={styles.card}>
@@ -508,15 +510,15 @@ function EndedCard({ info }: { info: Info }) {
 
 function OvButton({ title, icon, onPress, disabled, busy }: { title: string; icon: IconName; onPress: () => void; disabled?: boolean; busy?: boolean }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.ovBtn, (disabled || busy) && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.ovBtn, (disabled || busy) && { opacity: 0.5 }]}
     >
       {busy ? <ActivityIndicator color={BG} size="small" /> : <Icon name={icon} size={16} color={BG} stroke={2.2} />}
       <Text style={styles.ovBtnText}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 

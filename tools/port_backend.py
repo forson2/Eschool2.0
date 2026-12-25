@@ -130,6 +130,9 @@ PORTED = [
 # the only changes made to the copied code: things that read the SQLite file itself, which PostgreSQL doesn't have
 ADAPT = [
     ("os.path.getsize('users.db')", "sqlite3.database_size()"),     # the admin overview's database size
+    # only three crowns, one per colour: learners with equal EP no longer share a crowned place
+    ("            for t in ranked:\n                if t[5]['score'] > 0 and t[0] <= 3:\n                    top[t[1]] = t[0]          # equal EP share a place, so there can be two 2nds",
+     "            place = 0\n            for t in ranked:                  # one crown per place (gold, silver, bronze): equal EP goes by the board's order\n                if t[5]['score'] > 0 and place < 3:\n                    place += 1\n                    top[t[1]] = place"),
 ]
 
 # endpoints the old app added with app.add_url_rule in a loop (not functions of their own)

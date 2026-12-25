@@ -62,7 +62,7 @@ export function createApi(opts: ApiOptions) {
   const root = opts.baseUrl.replace(/\/+$/, "");
   const base = root + "/api/v1";
 
-  async function call<T>(path: string, init: RequestInit & { auth?: boolean; at?: string } = {}): Promise<T> {
+  async function call<T>(path: string, init: RequestInit & { auth?: boolean; at?: string; raw?: boolean } = {}): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json",
       ...(opts.headers ?? {}),
@@ -89,6 +89,7 @@ export function createApi(opts: ApiOptions) {
     const cookie = res.headers.get("x-eschool-cookie");
     if (cookie && opts.onCookie) await opts.onCookie(cookie);
     const text = await res.text();
+    if (init.raw && res.ok) return text as T;
     const body = text ? (() => { try { return JSON.parse(text); } catch { return null; } })() : null;
     if (!res.ok) throw new ApiError(res.status, messageFrom(body, res.status), body);
     return body as T;
@@ -121,6 +122,8 @@ export function createApi(opts: ApiOptions) {
         at: root,
         headers: { "X-Requested-With": "XMLHttpRequest" },
       }),
+    /** A signed-in file of the old app as text, e.g. a learner's badge picture (its top-3 crown is drawn only when signed in). */
+    oldText: (path: string) => call<string>(path, { auth: true, at: root, raw: true }),
     /**
      * The values an old page that the API draws itself (the parent pages) was drawn with, e.g. "/parent-dashboard":
      * the same facts the website shows, for the app to draw its own screen.

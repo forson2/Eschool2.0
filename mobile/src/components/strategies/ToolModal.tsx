@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
 import { Icon } from '@/components/Icon';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
 import { FIT, byId, fitTop, type QuizQuestion } from '@/lib/strategies';
+import { Tap, PopIn } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 /** The small window the old page used for quizzes, flashcards and results: a sheet over the screen. */
 export function ToolModal({ visible, title, sub, onClose, children }: { visible: boolean; title: string; sub?: string; onClose: () => void; children: ReactNode }) {
@@ -13,7 +15,7 @@ export function ToolModal({ visible, title, sub, onClose, children }: { visible:
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.scrim}>
-        <View style={[styles.card, { marginTop: insets.top + 40, paddingBottom: insets.bottom + 18 }]} accessibilityViewIsModal testID="tool-modal">
+        <PopIn from="bottom" style={[styles.card, { marginTop: insets.top + 40, paddingBottom: insets.bottom + 18 }]} accessibilityViewIsModal testID="tool-modal">
           <View style={styles.head}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.title} accessibilityRole="header">{title}</Text>
@@ -24,7 +26,7 @@ export function ToolModal({ visible, title, sub, onClose, children }: { visible:
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 6 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );
@@ -33,17 +35,17 @@ export function ToolModal({ visible, title, sub, onClose, children }: { visible:
 export function ModalButton({ title, onPress, kind = 'primary', disabled, busy }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost'; disabled?: boolean; busy?: boolean }) {
   const primary = kind === 'primary';
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       disabled={disabled || busy}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.btn, primary ? styles.btnPrimary : styles.btnGhost, (disabled || busy) && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.btn, primary ? styles.btnPrimary : styles.btnGhost, (disabled || busy) && { opacity: 0.5 }]}
     >
       {busy ? <ActivityIndicator color={primary ? '#fff' : palette.blue} size="small" /> : <Text style={[styles.btnText, !primary && { color: palette.ink }]}>{title}</Text>}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -91,7 +93,7 @@ export function QuizRunner({ qs, onDone }: { qs: QuizQuestion[]; onDone: (score:
               testID="quiz-option"
               style={[styles.opt, right && styles.optRight, wrong && styles.optWrong]}
             >
-              <Text style={[styles.optText, right && { color: '#1F7A5A' }, wrong && { color: '#B4382F' }]}>{o}</Text>
+              <Text style={[styles.optText, right && { color: fgc('#1F7A5A') }, wrong && { color: fgc('#B4382F') }]}>{o}</Text>
               {right ? <Icon name="check" size={18} color="#1F7A5A" stroke={2.4} /> : wrong ? <Icon name="x" size={18} color="#B4382F" stroke={2.4} /> : null}
             </Pressable>
           );

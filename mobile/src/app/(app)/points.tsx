@@ -9,9 +9,11 @@ import { tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, Sheet, styles as kit, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 type Reward = {
   key: string; group: 'plans' | 'titles' | 'frames'; title: string; cost: number; desc: string; icon: string; color: string;
@@ -54,6 +56,7 @@ const dayLabel = (h: HistoryItem) => {
 export default function PointsScreen() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const load = useCallback(() => api.old<Points>('/api/points'), [api]);
   const q = useQueryLike(load);
   const [data, setData] = useState<Points | null>(null);
@@ -125,13 +128,13 @@ export default function PointsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Eschool Points" />
       {!d ? (
         <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -214,7 +217,7 @@ export default function PointsScreen() {
           <View style={styles.chips}>
             {(['all', 'earn', 'spend'] as Filter[]).map((f) => (
               <Pressable key={f} onPress={() => changeFilter(f)} accessibilityRole="button" accessibilityState={{ selected: filter === f }} style={[styles.chip, filter === f && styles.chipOn]}>
-                <Text style={[styles.chipText, filter === f && { color: '#fff' }]}>{f === 'all' ? 'All' : f === 'earn' ? 'Earned' : 'Spent'}</Text>
+                <Text style={[styles.chipText, filter === f && { color: fgc('#fff') }]}>{f === 'all' ? 'All' : f === 'earn' ? 'Earned' : 'Spent'}</Text>
               </Pressable>
             ))}
           </View>
@@ -293,7 +296,7 @@ function RewardCard({ r, balance, busy, onRedeem, onEquip }: { r: Reward; balanc
       <ActionBtn label="Wear" tone="soft" busy={busy} onPress={() => onEquip(true)} a11y={`Wear ${r.title}`} />
     );
   } else if (r.blocked) {
-    action = <Text style={[styles.small, { color: '#8A5A0B' }]}>{r.blocked}</Text>;
+    action = <Text style={[styles.small, { color: fgc('#8A5A0B') }]}>{r.blocked}</Text>;
   } else if (!r.affordable) {
     action = <ActionBtn label={`${fmt(short)} more EP`} icon="lock" tone="off" a11y={`${r.title}: you need ${fmt(short)} more EP`} />;
   } else {
@@ -325,9 +328,9 @@ function RewardCard({ r, balance, busy, onRedeem, onEquip }: { r: Reward; balanc
 
 function ActionBtn({ label, icon, tone, busy, onPress, a11y }: { label: string; icon?: 'check' | 'lock' | 'bolt'; tone: 'go' | 'soft' | 'on' | 'off'; busy?: boolean; onPress?: () => void; a11y: string }) {
   const look = {
-    go: { bg: palette.blue, fg: '#fff' },
+    go: { bg: palette.blue, fg: fgc('#fff') },
     soft: { bg: palette.blueSoft, fg: palette.blueInk },
-    on: { bg: palette.mint, fg: '#1E8E74' },
+    on: { bg: palette.mint, fg: fgc('#1E8E74') },
     off: { bg: palette.paper, fg: palette.inkMuted },
   }[tone];
   return (
@@ -369,14 +372,14 @@ function SumRow({ label, value, color, bold }: { label: string; value: string; c
 
 const styles = StyleSheet.create({
   small: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
-  hero: { padding: 20, borderRadius: 24, backgroundColor: palette.mint },
-  kicker: { ...type.overline, color: '#1E8E74' },
+  hero: { padding: 20, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  kicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted },
   balance: { fontFamily: font.textHeavy, fontSize: 48, lineHeight: 54, color: palette.ink, marginTop: 4 },
   balanceUnit: { fontFamily: font.textBold, fontSize: 20, color: palette.inkMuted },
-  heroFacts: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  heroFacts: { flexDirection: 'row', gap: 10, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.line },
   heroFactValue: { fontFamily: font.textHeavy, fontSize: 17, color: palette.ink },
   heroFactLabel: { fontFamily: font.textMedium, fontSize: 11.5, color: palette.inkSoft, marginTop: 1 },
-  heroNote: { flexDirection: 'row', gap: 8, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.7)' },
+  heroNote: { flexDirection: 'row', gap: 8, marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: palette.blueSoft },
   heroNoteText: { flex: 1, fontFamily: font.textMedium, fontSize: 12.5, lineHeight: 18, color: palette.blueInk },
   plan: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: palette.butter },
   planTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },

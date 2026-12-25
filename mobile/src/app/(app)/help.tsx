@@ -8,17 +8,20 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import {
   CATEGORIES, PRIORITIES, TEACHER_CATEGORIES, TEACHER_FAQ, TEACHER_PRIORITIES, TEACHER_TOPICS, TOPICS, faq, matchFaq, parseTime, statusOf, when,
   type EpRules, type Ticket,
 } from '@/lib/support';
 import { pageByKey } from '@/lib/pages';
+import { Tap, Reveal, Turn } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Tab = 'tickets' | 'faq' | 'new';
 type Filter = 'all' | 'open' | 'answered' | 'resolved';
-const TONE = { open: { bg: palette.butter, fg: '#9A6A10' }, progress: { bg: palette.sky, fg: '#2F6FC2' }, resolved: { bg: palette.mint, fg: '#1F8A6A' } };
+const TONE = { open: { bg: palette.butter, fg: fgc('#9A6A10') }, progress: { bg: palette.sky, fg: fgc('#2F6FC2') }, resolved: { bg: palette.mint, fg: fgc('#1F8A6A') } };
 const CAT_ICON: Record<string, IconName> = { course: 'book', academic: 'chart', account: 'user', billing: 'crown', technical: 'wrench', content: 'flag', feature: 'bulb', other: 'alert' };
 
 /** An answer written with **bold**, [links](/route) and "- " list lines, as text. */
@@ -63,6 +66,7 @@ export default function HelpScreen() {
   const CATS = teacher ? TEACHER_CATEGORIES : CATEGORIES;
   const PRIOS = teacher ? TEACHER_PRIORITIES : PRIORITIES;
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const [tab, setTab] = useState<Tab | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
@@ -225,10 +229,10 @@ export default function HelpScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Help & Support" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -245,8 +249,6 @@ export default function HelpScreen() {
         }
       >
         <View style={styles.hero} testID="help-hero">
-          <View style={styles.heroIcon}><Icon name="message" size={24} color="#1F8A6A" /></View>
-          <Text style={styles.heroTitle}>Help & Support</Text>
           <Text style={styles.heroText}>Find a quick answer, or send a message to the Eschool team.</Text>
         </View>
 
@@ -254,7 +256,7 @@ export default function HelpScreen() {
           {tabs.map((t) => {
             const on = shownTab === t.v;
             return (
-              <Pressable
+              <Tap
                 key={t.v}
                 onPress={() => {
                   if (!on) tap('select');
@@ -264,15 +266,15 @@ export default function HelpScreen() {
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
                 accessibilityLabel={t.l}
-                style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+                style={({ pressed }) => [styles.tab, on && styles.tabOn]}
               >
-                <Text style={[styles.tabText, on && { color: '#fff' }]} numberOfLines={1}>{t.l}</Text>
+                <Text style={[styles.tabText, on && { color: fgc('#fff') }]} numberOfLines={1}>{t.l}</Text>
                 {t.n ? (
-                  <View style={[styles.count, fresh > 0 && t.v === 'tickets' && !on && { backgroundColor: palette.dangerSoft }, on && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-                    <Text style={[styles.countText, fresh > 0 && t.v === 'tickets' && !on && { color: '#C4362D' }, on && { color: '#fff' }]}>{t.n}</Text>
+                  <View style={[styles.count, fresh > 0 && t.v === 'tickets' && !on && { backgroundColor: palette.dangerSoft }, on && { backgroundColor: bgc('rgba(255,255,255,0.25)') }]}>
+                    <Text style={[styles.countText, fresh > 0 && t.v === 'tickets' && !on && { color: fgc('#C4362D') }, on && { color: fgc('#fff') }]}>{t.n}</Text>
                   </View>
                 ) : null}
-              </Pressable>
+              </Tap>
             );
           })}
         </View>
@@ -290,7 +292,7 @@ export default function HelpScreen() {
               <View style={styles.filters}>
                 {([['all', 'All', tickets.length], ['open', 'Open', tickets.filter((x) => x.status !== 'resolved').length], ['answered', 'Answered', tickets.filter(answered).length], ['resolved', 'Resolved', tickets.filter((x) => x.status === 'resolved').length]] as [Filter, string, number][]).map(([v, l, n]) => (
                   <Pressable key={v} onPress={() => setFilter(v)} accessibilityRole="button" accessibilityState={{ selected: filter === v }} style={[styles.fchip, filter === v && styles.fchipOn]}>
-                    <Text style={[styles.fchipText, filter === v && { color: '#fff' }]}>{l} ({n})</Text>
+                    <Text style={[styles.fchipText, filter === v && { color: fgc('#fff') }]}>{l} ({n})</Text>
                   </Pressable>
                 ))}
               </View>
@@ -315,7 +317,7 @@ export default function HelpScreen() {
                 const recent = resolved && loadedAt - parseTime(t.response_date || t.created_at).getTime() < 7 * 86400000;
                 const prio = PRIOS.find((p) => p.v === t.priority)?.l ?? 'Normal';
                 return (
-                  <View key={t.id} style={[styles.ticket, t.new_reply && { borderColor: '#9FB8FF' }]} testID="ticket">
+                  <View key={t.id} style={[styles.ticket, t.new_reply && { borderColor: bgc('#9FB8FF') }]} testID="ticket">
                     <Pressable
                       onPress={() => {
                         setOpen((o) => ({ ...o, [k]: !isOpen }));
@@ -331,13 +333,13 @@ export default function HelpScreen() {
                         <Text style={styles.tSubject} numberOfLines={2}>{t.subject}</Text>
                         <Text style={type.small}>#{t.id} · {CATS.find((c) => c.v === t.category)?.short ?? 'Other'} · {prio} · {when(t.created_at)}</Text>
                         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                          {t.new_reply ? <View style={[styles.pill, { backgroundColor: palette.blue }]}><Text style={[styles.pillText, { color: '#fff' }]}>New reply</Text></View> : null}
+                          {t.new_reply ? <View style={[styles.pill, { backgroundColor: palette.blue }]}><Text style={[styles.pillText, { color: fgc('#fff') }]}>New reply</Text></View> : null}
                           <View style={[styles.pill, { backgroundColor: tone.bg }]}><Text style={[styles.pillText, { color: tone.fg }]}>{st.label}</Text></View>
                         </View>
                       </View>
-                      <Icon name="chevronRight" size={16} color={palette.inkFaint} />
+                      <Turn deg={isOpen ? 90 : 0}><Icon name="chevronRight" size={16} color={palette.inkFaint} /></Turn>
                     </Pressable>
-                    {isOpen ? (
+                    <Reveal open={isOpen}>
                       <View style={{ gap: 10 }}>
                         <Steps answered={!!t.response} resolved={resolved} />
                         <View style={styles.msgMe}>
@@ -375,7 +377,7 @@ export default function HelpScreen() {
                           </View>
                         ) : null}
                       </View>
-                    ) : null}
+                    </Reveal>
                   </View>
                 );
               })
@@ -407,9 +409,9 @@ export default function HelpScreen() {
                         <View key={i} style={styles.q}>
                           <Pressable onPress={() => setOpen((o) => ({ ...o, [i]: !open[i] }))} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} style={styles.qHead}>
                             <Text style={styles.qText}>{f[1]}</Text>
-                            <Icon name="chevronRight" size={15} color={palette.inkFaint} />
+                            <Turn deg={isOpen ? 90 : 0}><Icon name="chevronRight" size={15} color={palette.inkFaint} /></Turn>
                           </Pressable>
-                          {isOpen ? <Rich text={f[2]} /> : null}
+                          <Reveal open={isOpen}><Rich text={f[2]} /></Reveal>
                         </View>
                       );
                     })}
@@ -424,7 +426,7 @@ export default function HelpScreen() {
           <View style={styles.card} testID="contact">
             <Text style={styles.h2}>Contact the Eschool team</Text>
             <Text style={type.small}>We answer here and in your notification bell, usually within one working day.</Text>
-            {formNote ? <View style={styles.bad}><Text style={[type.small, { color: '#B4382F' }]}>{formNote}</Text></View> : null}
+            {formNote ? <View style={styles.bad}><Text style={[type.small, { color: fgc('#B4382F') }]}>{formNote}</Text></View> : null}
             <Text style={styles.label}>Subject</Text>
             <TextInput value={subject} onChangeText={(v) => { setSubject(v); setErrs((e) => ({ ...e, subject: '' })); }} maxLength={150} placeholder={teacher ? 'e.g. Learners can’t hear me in my live class' : 'e.g. My M-Pesa payment hasn’t been confirmed'} placeholderTextColor={palette.inkFaint} style={[styles.input, errs.subject ? styles.inputBad : null]} accessibilityLabel="Subject" />
             {errs.subject ? <Text style={styles.err}>{errs.subject}</Text> : null}
@@ -493,9 +495,9 @@ export default function HelpScreen() {
             </View>
             <View style={styles.acts}>
               <SmallBtn title="Clear" onPress={clearForm} />
-              <Pressable onPress={() => { tap('light'); void send(); }} disabled={sending} accessibilityRole="button" style={({ pressed }) => [styles.send, pressed && { transform: [{ scale: motion.pressScale }] }]}>
+              <Tap onPress={() => { tap('light'); void send(); }} disabled={sending} accessibilityRole="button" style={({ pressed }) => [styles.send]}>
                 {sending ? <ActivityIndicator color="#fff" /> : <Text style={styles.sendText}>Send ticket</Text>}
-              </Pressable>
+              </Tap>
             </View>
           </View>
         ) : null}
@@ -519,7 +521,7 @@ function Steps({ answered, resolved }: { answered: boolean; resolved: boolean })
           {i ? <View style={[styles.stepLine, on && { backgroundColor: palette.teal }]} /> : null}
           <View style={styles.step}>
             <View style={[styles.stepDot, on && { backgroundColor: palette.teal }]}>{on ? <Icon name="check" size={11} color="#fff" stroke={3} /> : null}</View>
-            <Text style={[type.small, on && { color: '#1F7A5A' }]}>{l}</Text>
+            <Text style={[type.small, on && { color: fgc('#1F7A5A') }]}>{l}</Text>
           </View>
         </Fragment>
       ))}
@@ -530,16 +532,16 @@ function Steps({ answered, resolved }: { answered: boolean; resolved: boolean })
 function SmallBtn({ title, onPress, icon, primary, busy }: { title: string; onPress: () => void; icon?: IconName; primary?: boolean; busy?: boolean }) {
   const fg = primary ? '#fff' : palette.ink;
   return (
-    <Pressable
+    <Tap
       onPress={() => { tap('light'); onPress(); }}
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel={title}
-      style={({ pressed }) => [styles.small, { backgroundColor: primary ? palette.blue : palette.paper }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.small, { backgroundColor: primary ? palette.blue : palette.paper }]}
     >
       {busy ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={14} color={fg} stroke={2} /> : null}
       <Text style={[styles.smallText, { color: fg }]}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -556,10 +558,10 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 
 const styles = StyleSheet.create({
   safety: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: palette.dangerSoft, marginTop: 8 },
-  hero: { backgroundColor: palette.mint, borderRadius: 26, padding: 20, marginTop: 4 },
+  hero: { marginTop: 2 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 4 },
+  heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
   tabs: { flexDirection: 'row', gap: 6, paddingVertical: 14 },
   tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 42, paddingHorizontal: 8, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
@@ -590,9 +592,9 @@ const styles = StyleSheet.create({
   acts: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   small: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 13 },
   smallText: { fontFamily: font.textBold, fontSize: 13 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.paper, borderRadius: radii.field, paddingHorizontal: 14, height: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.paper, borderRadius: 26, paddingHorizontal: 14, height: 48 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, height: '100%' },
-  group: { ...type.overline, textTransform: 'uppercase' },
+  group: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   q: { backgroundColor: palette.paper, borderRadius: 14, padding: 12, gap: 8 },
   qHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   qText: { flex: 1, fontFamily: font.textBold, fontSize: 14.5, lineHeight: 20, color: palette.ink },

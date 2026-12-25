@@ -8,18 +8,22 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton, tap } from '@/components/auth/Buttons';
-import { CourseGlyph, ProgressRing, tint } from '@/components/courses/parts';
+import { ProgressRing, tint, toneOf } from '@/components/courses/parts';
 import { PillButton, SectionTitle, Surface } from '@/components/home/parts';
-import { Icon } from '@/components/Icon';
-import { font, palette, type } from '@/constants/theme';
+import { fromFa, Icon, type IconName } from '@/components/Icon';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { cloneState, enroll, isCompleted, isLocked, moduleTitle, passMark, quizLock, save, type Course, type Enrollment } from '@/lib/courses';
 import { useSession } from '@/lib/session';
 import { useCourse } from '@/lib/use-courses';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc } from '@/lib/appearance';
 
 /** One course: what it covers, the learner's progress, and its modules in order (later ones open as earlier ones are done). */
 export default function CourseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { api } = useSession();
   const { course, state, error, reload, setState } = useCourse(String(id));
   const [busy, setBusy] = useState(false);
@@ -39,7 +43,7 @@ export default function CourseScreen() {
   if (!course || !state) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={statusBar} />
         <BackButton />
         {error ? (
           <View style={styles.center}>
@@ -81,15 +85,15 @@ export default function CourseScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
+      <StatusBar style={statusBar} />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120 + fabRoom }} showsVerticalScrollIndicator={false}>
         <BackButton />
 
         <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={styles.head}>
-          <CourseGlyph icon={course.icon} color={course.color} size={64} solid />
-          <Text style={[type.overline, { color: course.color, marginTop: 20 }]}>
-            {[course.grade, course.category].filter(Boolean).join('  ·  ').toUpperCase()}
-          </Text>
+          <View style={[styles.glyph, { backgroundColor: toneOf(course.category).bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Icon name={fromFa(course.icon)} size={30} color={toneOf(course.category).fg} stroke={1.9} />
+          </View>
+          <Text style={styles.kicker}>{[course.grade, course.category].filter(Boolean).join(' · ')}</Text>
           <Text style={styles.title} accessibilityRole="header">
             {course.subject}
           </Text>
@@ -107,25 +111,20 @@ export default function CourseScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(60).springify().dampingRatio(1)}>
-          <Surface style={styles.stats}>
-            <Stat value={course.stats.lessons} label="Lessons" />
-            <View style={styles.rule} />
-            <Stat value={course.stats.exercises} label="Exercises" />
-            <View style={styles.rule} />
-            <Stat value={course.stats.quizzes} label="Quizzes" />
+          <View style={styles.stats}>
+            <Stat icon="book" value={course.stats.lessons} label="Lessons" tone={toneOf(course.category)} />
+            <Stat icon="pen" value={course.stats.exercises} label="Exercises" tone={toneOf(course.category)} />
+            <Stat icon="target" value={course.stats.quizzes} label="Quizzes" tone={toneOf(course.category)} />
             {course.stats.duration ? (
-              <>
-                <View style={styles.rule} />
-                <Stat value={course.stats.duration.replace(/\s*hrs?$/i, 'h')} label="To finish" />
-              </>
+              <Stat icon="clock" value={course.stats.duration.replace(/\s*hrs?$/i, ' h')} label="To finish" tone={toneOf(course.category)} />
             ) : null}
-          </Surface>
+          </View>
         </Animated.View>
 
         {enr ? (
           <Animated.View entering={FadeInDown.delay(100).springify().dampingRatio(1)}>
             <Surface style={styles.progress}>
-              <ProgressRing value={done ? 100 : enr.progress} size={76} stroke={6} color={done ? palette.teal : course.color} track={tint(done ? palette.teal : course.color, 0.14)} />
+              <ProgressRing value={done ? 100 : enr.progress} size={76} stroke={6} color={done ? palette.teal : toneOf(course.category).fg} track={tint(done ? palette.teal : toneOf(course.category).fg, 0.14)} />
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.progressTitle}>{done ? (enr.finished ? 'Course completed' : 'All modules done') : 'Your progress'}</Text>
                 <Text style={styles.small}>
@@ -195,17 +194,17 @@ function QuizCard({ course, enr }: { course: Course; enr?: Enrollment }) {
   return (
     <View style={{ paddingHorizontal: 20 }}>
       <SectionTitle title="Course quiz" />
-      <Pressable
+      <Tap scaleTo={0.985}
         onPress={() => {
           tap('light');
           router.push({ pathname: '/quiz/[id]', params: { id: course.id } });
         }}
         accessibilityRole="button"
         accessibilityLabel={`${course.name} quiz, ${n} questions${lock.locked ? `, ${lock.passed ? 'passed' : 'not passed'} today, back tomorrow` : ''}`}
-        style={({ pressed }) => [styles.quiz, pressed && { transform: [{ scale: 0.985 }] }]}
+        style={({ pressed }) => [styles.quiz]}
       >
-        <View style={[styles.quizIcon, { backgroundColor: tint(course.color, 0.12) }]}>
-          <Icon name={lock.locked ? (lock.passed ? 'checkCircle' : 'refresh') : 'target'} size={24} color={lock.locked && lock.passed ? palette.teal : course.color} stroke={2} />
+        <View style={[styles.quizIcon, { backgroundColor: tint(toneOf(course.category).fg, 0.12) }]}>
+          <Icon name={lock.locked ? (lock.passed ? 'checkCircle' : 'refresh') : 'target'} size={24} color={lock.locked && lock.passed ? palette.teal : toneOf(course.category).fg} stroke={2} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={styles.modTitle}>Test your knowledge</Text>
@@ -222,16 +221,22 @@ function QuizCard({ course, enr }: { course: Course; enr?: Enrollment }) {
           ) : null}
         </View>
         <Icon name={lock.locked ? 'lock' : 'chevronRight'} size={18} color={palette.inkFaint} stroke={2} />
-      </Pressable>
+      </Tap>
     </View>
   );
 }
 
-function Stat({ value, label }: { value: number | string; label: string }) {
+/** One fact about the course in its own small card: a soft icon, the number, and what it counts. */
+function Stat({ icon, value, label, tone }: { icon: IconName; value: number | string; label: string; tone: { fg: string; bg: string } }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <View style={[styles.statIcon, { backgroundColor: tone.bg }]}>
+        <Icon name={icon} size={18} color={tone.fg} stroke={2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
+        <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
+      </View>
     </View>
   );
 }
@@ -264,16 +269,16 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
       onPress={press}
       accessibilityRole="button"
       accessibilityLabel={`Module ${idx + 1}: ${moduleTitle(m.name)}${completed ? ', completed' : locked ? ', locked' : current ? ', up next' : ''}`}
-      style={({ pressed }) => [styles.mod, pressed && !locked && { backgroundColor: '#FAF9F5' }]}
+      style={({ pressed }) => [styles.mod, pressed && !locked && { backgroundColor: bgc('#F7F9FC') }]}
     >
       <View style={styles.track}>
-        {idx > 0 ? <View style={[styles.line, { top: 0, height: 20 }, completed || current ? { backgroundColor: tint(course.color, 0.5) } : null]} /> : null}
-        {!last ? <View style={[styles.line, { top: 20, bottom: 0 }, completed ? { backgroundColor: tint(course.color, 0.5) } : null]} /> : null}
+        {idx > 0 ? <View style={[styles.line, { top: 0, height: 20 }, completed || current ? { backgroundColor: tint(toneOf(course.category).fg, 0.5) } : null]} /> : null}
+        {!last ? <View style={[styles.line, { top: 20, bottom: 0 }, completed ? { backgroundColor: tint(toneOf(course.category).fg, 0.5) } : null]} /> : null}
         <View
           style={[
             styles.node,
             completed && { backgroundColor: palette.teal, borderColor: palette.teal },
-            current && { borderColor: course.color, borderWidth: 2.5 },
+            current && { borderColor: toneOf(course.category).fg, borderWidth: 2.5 },
             locked && { backgroundColor: palette.paper },
           ]}
         >
@@ -282,12 +287,12 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
           ) : locked ? (
             <Icon name="lock" size={13} color={palette.inkFaint} stroke={2} />
           ) : (
-            <Text style={[styles.nodeNum, current && { color: course.color }]}>{idx + 1}</Text>
+            <Text style={[styles.nodeNum, current && { color: toneOf(course.category).fg }]}>{idx + 1}</Text>
           )}
         </View>
       </View>
       <Animated.View style={[{ flex: 1, paddingVertical: 14, gap: 3 }, shake]}>
-        <Text style={[styles.modTitle, locked && { color: palette.inkMuted }]} numberOfLines={2}>
+        <Text style={[styles.modTitle, locked && { color: palette.inkSoft }]} numberOfLines={2}>
           {moduleTitle(m.name)}
         </Text>
         <Text style={styles.small} numberOfLines={1}>
@@ -300,7 +305,7 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
           ) : null}
         </Text>
         {current ? (
-          <Text style={[styles.upNext, { color: course.color }]}>Up next</Text>
+          <Text style={[styles.upNext, { color: toneOf(course.category).fg }]}>Up next</Text>
         ) : null}
       </Animated.View>
       {!locked ? <Icon name="chevronRight" size={17} color={palette.inkFaint} stroke={2} /> : null}
@@ -316,13 +321,20 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
   },
   head: { paddingHorizontal: 20, marginTop: 22 },
-  title: { ...type.hero, fontSize: 36, lineHeight: 41, marginTop: 6 },
+  glyph: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  kicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted, marginTop: 18 },
+  title: { ...type.hero, fontSize: 34, lineHeight: 39, marginTop: 4 },
   code: { ...type.small, marginTop: 6 },
   body: { ...type.body, fontSize: 15.5, lineHeight: 23, marginTop: 14 },
   more: { fontFamily: font.textBold, fontSize: 14, color: palette.blue, marginTop: 6 },
-  stats: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 22, paddingVertical: 16 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginHorizontal: 20, marginTop: 22 },
+  stat: {
+    width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12,
+    borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+  },
+  statIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.line },
-  statValue: { fontFamily: font.display, fontSize: 24, lineHeight: 28, color: palette.ink, letterSpacing: -0.3 },
+  statValue: { fontFamily: font.textHeavy, fontSize: 20, lineHeight: 24, color: palette.ink, letterSpacing: -0.3 },
   statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
   progress: { flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 20, marginTop: 12, padding: 18 },
   progressTitle: { fontFamily: font.display, fontSize: 21, lineHeight: 25, color: palette.ink },

@@ -2,20 +2,22 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInRight, ZoomIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInRight, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton, tap } from '@/components/auth/Buttons';
 import { CourseGlyph, ProgressRing, tint } from '@/components/courses/parts';
 import { PillButton } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import {
   cloneState, dailyDone, finishCourseQuiz, finishDaily, quizLock, quizStreak, save, shuffled, startCourseQuiz,
   type DailyQuiz, type Question, type SavedState,
 } from '@/lib/courses';
 import { useSession } from '@/lib/session';
 import { useCourse, useDailyQuiz } from '@/lib/use-courses';
+import { popIn } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 const AMBER = '#F59E0B';
 
@@ -201,9 +203,9 @@ function Quiz({ title, sub, questions, color, glyph, daily, initial, passMark, o
     const passed = score >= passMark;
     return (
       <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
-        <StatusBar style="dark" />
+        <StatusBar style={statusBar} />
         <View style={styles.results}>
-          <Animated.View entering={reduce ? FadeIn : ZoomIn.springify().dampingRatio(0.85)}>
+          <Animated.View entering={reduce ? FadeIn : popIn()}>
             <ProgressRing value={(score / qs.length) * 100} size={150} stroke={10} color={passed ? palette.teal : palette.danger} track={palette.line} label={`${score}/${qs.length}`} />
           </Animated.View>
           <Animated.Text entering={FadeInDown.delay(120).springify().dampingRatio(1)} style={styles.resTitle}>
@@ -238,7 +240,7 @@ function Quiz({ title, sub, questions, color, glyph, daily, initial, passMark, o
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <View style={styles.top}>
         <Pressable
           onPress={() => {
@@ -254,7 +256,7 @@ function Quiz({ title, sub, questions, color, glyph, daily, initial, passMark, o
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[type.overline, { color }]} numberOfLines={1}>
-            {sub.toUpperCase()}
+            {sub}
           </Text>
           <Text style={styles.topTitle} numberOfLines={1} accessibilityRole="header">
             {title}
@@ -313,7 +315,7 @@ function Quiz({ title, sub, questions, color, glyph, daily, initial, passMark, o
                     ) : wrong ? (
                       <Icon name="x" size={14} color="#fff" stroke={3} />
                     ) : (
-                      <Text style={[styles.letterText, sel && { color: '#fff' }]}>{String.fromCharCode(65 + i)}</Text>
+                      <Text style={[styles.letterText, sel && { color: fgc('#fff') }]}>{String.fromCharCode(65 + i)}</Text>
                     )}
                   </View>
                   <Text style={styles.optText}>{opt}</Text>
@@ -357,7 +359,7 @@ function Loading({ error, onRetry }: { error: string | null; onRetry: () => void
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <CloseOnly />
       {error ? (
         <View style={styles.center}>
@@ -375,7 +377,7 @@ function Message({ icon, title, text, tone = palette.inkSoft }: { icon: 'lock' |
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <CloseOnly />
       <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={styles.center}>
         <View style={[styles.msgIcon, { backgroundColor: tint(tone.startsWith('#') ? tone : '#3A4560', 0.12) }]}>

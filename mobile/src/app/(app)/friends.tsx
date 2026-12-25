@@ -8,13 +8,15 @@ import { IconBadge } from '@/components/home/parts';
 import { PersonRow } from '@/components/home/PersonRow';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon } from '@/components/Icon';
-import { font, palette, radii } from '@/constants/theme';
+import { font, palette, statusBar } from '@/constants/theme';
 import type { Person } from '@/lib/learner';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
 
 /** Find other learners by name and send friend requests (the old dashboard's Friends card, full size). */
 export default function Friends() {
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { api } = useSession();
   const [q, setQ] = useState('');
   const [people, setPeople] = useState<Person[] | null>(null);
@@ -48,7 +50,7 @@ export default function Friends() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Friends" />
       <View style={styles.search}>
         <Icon name="search" size={19} color={palette.inkMuted} />
@@ -70,9 +72,9 @@ export default function Friends() {
           data={people}
           keyExtractor={(p) => String(p.id)}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
           ListHeaderComponent={
-            <Text style={styles.label}>{q.trim() ? 'RESULTS' : 'PEOPLE YOU MAY KNOW'}</Text>
+            <Text style={styles.label}>{q.trim() ? 'Results' : 'People you may know'}</Text>
           }
           ItemSeparatorComponent={() => <View style={styles.sep} />}
           ListEmptyComponent={
@@ -97,15 +99,15 @@ const styles = StyleSheet.create({
     gap: 10,
     marginHorizontal: 20,
     marginBottom: 8,
-    paddingHorizontal: 14,
-    height: 50,
-    borderRadius: radii.field,
+    paddingHorizontal: 16,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.line,
   },
   input: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, outlineStyle: 'none' } as object,
-  label: { fontFamily: font.textBold, fontSize: 12, letterSpacing: 1.2, color: palette.inkMuted, marginTop: 14, marginBottom: 4 },
+  label: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 16, marginBottom: 4 },
   sep: { height: StyleSheet.hairlineWidth, backgroundColor: palette.lineStrong },
   empty: { alignItems: 'center', gap: 12, paddingTop: 48, paddingHorizontal: 24 },
   emptyText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkMuted, textAlign: 'center' },

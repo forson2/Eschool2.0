@@ -9,12 +9,14 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, motion, palette, radii, statusBar, type } from '@/constants/theme';
 import {
   LOCK_TITLE, type DayFilter, type LiveClass, type LiveList, type Tab, applyFilters, countdown, dayLabel, durationText, endOf,
   sortClasses, startOf, statusOf, statusText, subjectOf, timeOf, timeRange,
 } from '@/lib/live';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { bgc, fgc } from '@/lib/appearance';
 
 const TABS: { value: Tab; label: string; icon: IconName }[] = [
   { value: 'live', label: 'Live now', icon: 'video' },
@@ -29,8 +31,8 @@ const DAYS: { value: DayFilter; label: string }[] = [
   { value: 'week', label: 'Next 7 days' },
 ];
 const TONE = {
-  live: { bg: palette.dangerSoft, fg: '#C4362D' },
-  soon: { bg: palette.butter, fg: '#9A6A10' },
+  live: { bg: palette.dangerSoft, fg: fgc('#C4362D') },
+  soon: { bg: palette.butter, fg: fgc('#9A6A10') },
   later: { bg: palette.paper, fg: palette.inkSoft },
   ended: { bg: palette.paper, fg: palette.inkMuted },
 };
@@ -170,7 +172,7 @@ export default function LiveScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Live classes" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
@@ -179,19 +181,11 @@ export default function LiveScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.blue} />}
       >
+        <Text style={styles.heroText}>Watch your teachers live, ask in the chat and raise your hand. Get reminded before classes start.</Text>
         <View style={styles.hero} testID="live-hero">
-          <View style={styles.heroIcon}>
-            <Icon name="video" size={24} color="#C4362D" />
-          </View>
-          <Text style={styles.heroTitle}>Live Classes</Text>
-          <Text style={styles.heroText}>Watch your teachers’ live classes right here, ask in the chat and raise your hand. Get reminded before the next ones start.</Text>
-          <View style={styles.heroStats}>
-            <Stat value={data ? sorted.live.length : undefined} label="live now" dot={sorted.live.length > 0} />
-            <View style={styles.statLine} />
-            <Stat value={data ? todayCount : undefined} label="today" />
-            <View style={styles.statLine} />
-            <Stat value={data ? sorted.reminded.length : undefined} label="reminders" />
-          </View>
+          <Stat icon="video" bg={palette.rose} fg="#C4362D" value={data ? sorted.live.length : undefined} label="Live now" dot={sorted.live.length > 0} />
+          <Stat icon="calendar" bg={palette.sky} fg="#2F6FC2" value={data ? todayCount : undefined} label="Today" />
+          <Stat icon="bell" bg={palette.butter} fg="#A57414" value={data ? sorted.reminded.length : undefined} label="Reminders" />
         </View>
 
         {next && !(tab === 'live' && sorted.live.length) ? (
@@ -203,7 +197,7 @@ export default function LiveScreen() {
             const n = t.value === 'live' ? sorted.live.length : t.value === 'upcoming' ? sorted.upcoming.length : t.value === 'reminders' ? sorted.reminded.length : sorted.ended.length;
             const on = tab === t.value;
             return (
-              <Pressable
+              <Tap
                 key={t.value}
                 onPress={() => {
                   if (!on) tap('select');
@@ -213,14 +207,14 @@ export default function LiveScreen() {
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
                 accessibilityLabel={t.label}
-                style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+                style={({ pressed }) => [styles.tab, on && styles.tabOn]}
               >
                 <Icon name={t.icon} size={16} color={on ? '#fff' : palette.inkSoft} stroke={2} />
-                <Text style={[styles.tabText, on && { color: '#fff' }]}>{t.label}</Text>
-                <View style={[styles.tabCount, on && { backgroundColor: 'rgba(255,255,255,0.25)' }, t.value === 'live' && n > 0 && !on && { backgroundColor: palette.dangerSoft }]}>
-                  <Text style={[styles.tabCountText, on && { color: '#fff' }, t.value === 'live' && n > 0 && !on && { color: '#C4362D' }]}>{n}</Text>
+                <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{t.label}</Text>
+                <View style={[styles.tabCount, on && { backgroundColor: bgc('rgba(255,255,255,0.25)') }, t.value === 'live' && n > 0 && !on && { backgroundColor: palette.dangerSoft }]}>
+                  <Text style={[styles.tabCountText, on && { color: fgc('#fff') }, t.value === 'live' && n > 0 && !on && { color: fgc('#C4362D') }]}>{n}</Text>
                 </View>
-              </Pressable>
+              </Tap>
             );
           })}
         </ScrollView>
@@ -298,9 +292,12 @@ export default function LiveScreen() {
   );
 }
 
-function Stat({ value, label, dot }: { value?: number; label: string; dot?: boolean }) {
+function Stat({ icon, bg, fg, value, label, dot }: { icon: IconName; bg: string; fg: string; value?: number; label: string; dot?: boolean }) {
   return (
-    <View style={{ alignItems: 'center', minWidth: 64 }}>
+    <View style={styles.stat} accessible accessibilityLabel={`${value ?? 0} ${label}`}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={17} color={fg} stroke={2} />
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         {dot ? <View style={styles.liveDot} /> : null}
         <Text style={styles.statValue}>{value ?? '–'}</Text>
@@ -334,9 +331,9 @@ function Button({ title, icon, kind = 'primary', onPress, busy, grow, label }: {
   title?: string; icon?: IconName; kind?: 'primary' | 'live' | 'ghost'; onPress: () => void; busy?: boolean; grow?: boolean; label?: string;
 }) {
   const bg = kind === 'primary' ? palette.blue : kind === 'live' ? '#D9483F' : palette.paper;
-  const fg = kind === 'ghost' ? palette.ink : '#fff';
+  const fg = kind === 'ghost' ? palette.ink: fgc('#fff');
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
@@ -344,11 +341,11 @@ function Button({ title, icon, kind = 'primary', onPress, busy, grow, label }: {
       disabled={busy}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
-      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, grow && { flex: 1 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.btn, { backgroundColor: bg }, grow && { flex: 1 }]}
     >
       {busy ? <ActivityIndicator color={fg} size="small" /> : icon ? <Icon name={icon} size={16} color={fg} stroke={2} /> : null}
       {title ? <Text style={[styles.btnText, { color: fg }]}>{title}</Text> : null}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -371,7 +368,7 @@ function ClassCard({ c, now, names, busy, onOpen, onJoin, onRemind }: {
   const st = statusOf(c, now);
   const sub = subjectOf(c.subject, names);
   return (
-    <View style={[styles.card, st === 'live' && { borderColor: 'rgba(217,72,63,0.35)' }, st === 'ended' && { opacity: 0.85 }]} testID="live-card">
+    <View style={[styles.card, st === 'live' && { borderColor: bgc('rgba(217,72,63,0.35)') }, st === 'ended' && { opacity: 0.85 }]} testID="live-card">
       <View style={styles.chips}>
         <StatusChip c={c} now={now} />
         <Chip text={sub.label} bg={palette.blueSoft} fg={palette.blueInk} />
@@ -413,7 +410,7 @@ function NextUp({ c, now, busy, onOpen, onJoin, onRemind }: { c: LiveClass; now:
   const live = statusOf(c, now) === 'live';
   return (
     <View style={[styles.next, live && { backgroundColor: palette.dangerSoft }]} testID="live-next">
-      <View style={[styles.nextIcon, live && { backgroundColor: '#fff' }]}>
+      <View style={[styles.nextIcon, live && { backgroundColor: bgc('#fff') }]}>
         <Icon name={live ? 'video' : 'arrowRight'} size={18} color={live ? '#C4362D' : palette.blue} />
       </View>
       <View style={{ flex: 1 }}>
@@ -485,18 +482,18 @@ function Details({ c, now, names, busy, onJoin, onRemind }: { c: LiveClass; now:
 
 function FilterPill({ icon, label, on, onPress }: { icon: IconName; label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.pill, on && { backgroundColor: palette.blueSoft, borderColor: 'transparent' }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.pill, on && { backgroundColor: palette.blueSoft, borderColor: 'transparent' }]}
     >
       <Icon name={icon} size={15} color={on ? palette.blue : palette.inkSoft} />
       <Text style={[styles.pillText, on && { color: palette.blue }]} numberOfLines={1}>{label}</Text>
       <Icon name="chevronRight" size={14} color={palette.inkFaint} />
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -518,13 +515,11 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.peach, borderRadius: 26, padding: 20, marginTop: 4 },
-  heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 4 },
-  heroStats: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 6, marginTop: 16 },
-  statLine: { width: 1, height: 28, backgroundColor: palette.lineStrong },
-  statValue: { fontFamily: font.display, fontSize: 20, color: palette.ink },
+  hero: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  stat: { flex: 1, padding: 12, gap: 2, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  statIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginTop: 2 },
+  statValue: { fontFamily: font.textHeavy, fontSize: 20, lineHeight: 24, color: palette.ink },
   statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#D9483F' },
   liveDotSmall: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#D9483F' },
@@ -537,7 +532,7 @@ const styles = StyleSheet.create({
   tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
   tabCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   tabCountText: { fontFamily: font.textBold, fontSize: 11, color: palette.inkSoft },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: radii.field, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 16, height: 52 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
   filters: { flexDirection: 'row', gap: 8, marginTop: 10 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, flexShrink: 1 },
@@ -545,7 +540,7 @@ const styles = StyleSheet.create({
   resultBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, minHeight: 44 },
   clear: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   clearText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
-  day: { ...type.overline, marginTop: 6, marginBottom: 10, textTransform: 'uppercase' },
+  day: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 6, marginBottom: 10 },
   card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: palette.line, gap: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },

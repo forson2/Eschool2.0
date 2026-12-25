@@ -14,6 +14,7 @@ import { searchPeople, type Person } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
 import { CallView, type CallHandle, type CallOut, type Member } from './CallView';
+import { Tap } from '@/components/motion';
 
 type Who = { id: number; name: string; avatar_url?: string | null };
 export type Incoming = { group: boolean; id: number; kind: 'audio' | 'video'; person: Who; title?: string; others?: number };
@@ -211,17 +212,17 @@ export function CallScreen({ call, onClose }: { call: ActiveCall; onClose: () =>
 function Ctl({ icon, label, onPress, off, danger, disabled, testID }: { icon: IconName; label: string; onPress: () => void; off?: boolean; danger?: boolean; disabled?: boolean; testID?: string }) {
   return (
     <View style={{ alignItems: 'center', gap: 6, width: 66 }}>
-      <Pressable
+      <Tap scaleTo={0.94}
         testID={testID}
         onPress={() => { tap('light'); onPress(); }}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled, selected: off }}
-        style={({ pressed }) => [st.ctl, off && st.ctlOff, danger && st.ctlEnd, disabled && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.94 }] }]}
+        style={({ pressed }) => [st.ctl, off && st.ctlOff, danger && st.ctlEnd, disabled && { opacity: 0.4 }]}
       >
         <Icon name={icon} size={26} color={off ? NIGHT : '#fff'} stroke={2} />
-      </Pressable>
+      </Tap>
       <Text style={st.ctlText}>{label}</Text>
     </View>
   );

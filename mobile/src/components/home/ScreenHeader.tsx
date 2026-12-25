@@ -5,14 +5,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
 import { Icon } from '@/components/Icon';
+import { MenuButton } from '@/components/shell/MenuDrawer';
+import { useSession } from '@/lib/session';
 import { palette, type } from '@/constants/theme';
 
-/** Back button (not on the tab screens), a serif title and an optional action, on paper. */
-export function ScreenHeader({ title, right, back = true }: { title: string; right?: ReactNode; back?: boolean }) {
+/** Back button (not on the tab screens, which may put their own button there), a serif title and an optional action, on paper. */
+export function ScreenHeader({ title, right, back = true, left }: { title: string; right?: ReactNode; back?: boolean; left?: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { user } = useSession();
+  // a learner's tab screens (no Back) get the side menu's button there
+  const lead = left ?? (!back && user?.role === 'student' ? <MenuButton testID={`open-menu-${title.toLowerCase()}`} /> : undefined);
   return (
     <View style={[styles.wrap, { paddingTop: insets.top + 8 }]}>
-      <View style={[styles.row, !back && !right && { minHeight: 0 }]}>
+      <View style={[styles.row, !back && !right && !lead && { minHeight: 0 }]}>
         {back ? (
         <Pressable
           onPress={() => {
@@ -26,7 +31,7 @@ export function ScreenHeader({ title, right, back = true }: { title: string; rig
         >
           <Icon name="chevronLeft" size={22} color={palette.ink} stroke={2.2} />
         </Pressable>
-        ) : <View />}
+        ) : lead ?? <View />}
         {right}
       </View>
       <Text style={styles.title} accessibilityRole="header">

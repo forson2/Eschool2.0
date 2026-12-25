@@ -8,22 +8,24 @@ import { font, motion, palette, radii } from '@/constants/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-/** Light tap on supported phones; nothing on the web. */
+/** Taps don't vibrate: buttons answer with the press animation alone. Set to true to bring the buzz back. */
+const VIBRATE_ON_TAP = false;
+
 export function tap(kind: 'light' | 'select' | 'success' | 'error' = 'light') {
-  if (Platform.OS === 'web') return;
+  if (!VIBRATE_ON_TAP || Platform.OS === 'web') return;
   if (kind === 'light') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   else if (kind === 'select') Haptics.selectionAsync().catch(() => {});
   else Haptics.notificationAsync(kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
 }
 
 /** Scales down the moment a finger touches it (not on release), and settles back without bouncing. */
-export function usePress() {
+export function usePress(to: number = motion.pressScale) {
   const scale = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return {
     style,
     onPressIn: () => {
-      scale.set(withTiming(motion.pressScale, { duration: motion.pressMs, easing: Easing.out(Easing.quad) }));
+      scale.set(withTiming(to, { duration: motion.pressMs, easing: Easing.out(Easing.quad) }));
     },
     onPressOut: () => {
       scale.set(withSpring(1, motion.spring));

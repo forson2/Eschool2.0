@@ -11,10 +11,11 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Tile } from '@/components/parent/parts';
 import { Toggle, useToast } from '@/components/settings/kit';
 import { Facts, TeacherForms, type Form } from '@/components/teacher/sheets';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 import { day, dt, fmt, listOf, loadTeaching, money, needsReport, plural, type Eng, type Payment, type Profile, type Session } from '@/lib/teacher';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Tab = 'requests' | 'learners' | 'lessons' | 'pay';
 type Sess = Session & { eng: Eng };
@@ -111,7 +112,7 @@ export default function RequestsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Parent requests" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
@@ -170,10 +171,10 @@ export default function RequestsScreen() {
                     style={[styles.tab, on && styles.tabOn]}
                   >
                     <Icon name={t.icon} size={16} color={on ? '#fff' : palette.inkSoft} />
-                    <Text style={[styles.tabText, on && { color: '#fff' }]}>{t.label}</Text>
+                    <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{t.label}</Text>
                     {count ? (
-                      <View style={[styles.tabCount, on && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-                        <Text style={[styles.tabCountText, on && { color: '#fff' }]}>{count}</Text>
+                      <View style={[styles.tabCount, on && { backgroundColor: bgc('rgba(255,255,255,0.25)') }]}>
+                        <Text style={[styles.tabCountText, on && { color: fgc('#fff') }]}>{count}</Text>
                       </View>
                     ) : null}
                   </Pressable>
@@ -251,9 +252,9 @@ function Who({ e, sub, pill }: { e: Eng; sub: string; pill?: { text: string; ton
   );
 }
 const PILL = {
-  ok: { color: '#047857', backgroundColor: '#ECFDF5' },
-  warn: { color: '#B45309', backgroundColor: '#FFFBEB' },
-  bad: { color: '#B91C1C', backgroundColor: '#FEF2F2' },
+  ok: { color: fgc('#047857'), backgroundColor: bgc('#ECFDF5') },
+  warn: { color: fgc('#B45309'), backgroundColor: bgc('#FFFBEB') },
+  bad: { color: fgc('#B91C1C'), backgroundColor: bgc('#FEF2F2') },
   info: { color: palette.blue, backgroundColor: palette.blueSoft },
   plain: { color: palette.inkSoft, backgroundColor: palette.paper },
 };
@@ -295,9 +296,9 @@ function LearnerCard({ e, onForm }: { e: Eng; onForm: (f: Form) => void }) {
               <Text style={styles.meta}>{e.sessions_used} of {paid} taught or missed</Text>
             </View>
             <View style={styles.stack} accessible accessibilityLabel={`${e.sessions_used} done, ${e.sessions_booked} booked, ${e.sessions_left} to book`}>
-              <View style={{ width: `${(e.sessions_used / t) * 100}%`, backgroundColor: '#10b981' }} />
+              <View style={{ width: `${(e.sessions_used / t) * 100}%`, backgroundColor: bgc('#10b981') }} />
               <View style={{ width: `${(e.sessions_booked / t) * 100}%`, backgroundColor: palette.blue }} />
-              <View style={{ width: `${(e.sessions_left / t) * 100}%`, backgroundColor: '#f59e0b' }} />
+              <View style={{ width: `${(e.sessions_left / t) * 100}%`, backgroundColor: bgc('#f59e0b') }} />
             </View>
             <View style={styles.key}>
               <Key color="#10b981" text={`Done ${e.sessions_used}`} />

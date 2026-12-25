@@ -10,9 +10,12 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { absolute } from '@/lib/resources';
 import { useSession } from '@/lib/session';
+import { Tap, PopIn } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { fgc } from '@/lib/appearance';
 
 export type TeacherCard = {
   id: number; name: string; initials?: string; avatar_url?: string | null; headline: string; subjects: string[]; accepting: boolean;
@@ -32,8 +35,8 @@ type Mine = { engagements: Engagement[]; payment: PayOptions; packs: number[] };
 
 const STATUS: Record<string, string> = { pending: 'Waiting for the teacher', accepted: 'Accepted: pay to start', active: 'Active', declined: 'Declined', cancelled: 'Withdrawn', ended: 'Ended' };
 const STATUS_TONE: Record<string, { bg: string; fg: string }> = {
-  pending: { bg: palette.butter, fg: '#9A6A10' }, accepted: { bg: palette.sky, fg: '#2F6FC2' }, active: { bg: palette.mint, fg: '#1F8A6A' },
-  declined: { bg: palette.dangerSoft, fg: '#C4362D' }, cancelled: { bg: palette.paper, fg: palette.inkMuted }, ended: { bg: palette.paper, fg: palette.inkMuted },
+  pending: { bg: palette.butter, fg: fgc('#9A6A10') }, accepted: { bg: palette.sky, fg: fgc('#2F6FC2') }, active: { bg: palette.mint, fg: fgc('#1F8A6A') },
+  declined: { bg: palette.dangerSoft, fg: fgc('#C4362D') }, cancelled: { bg: palette.paper, fg: palette.inkMuted }, ended: { bg: palette.paper, fg: palette.inkMuted },
 };
 const LESSON: Record<string, string> = { scheduled: 'Booked', completed: 'Taught', missed: 'Missed', review: 'Being checked', cancelled: 'Cancelled' };
 const SORTS = [{ v: 'match', l: 'Best match for me' }, { v: 'rating', l: 'Highest Eschool score' }, { v: 'price', l: 'Lowest price' }, { v: 'lessons', l: 'Most lessons taught' }];
@@ -54,6 +57,7 @@ type Panel =
 export default function TeachersScreen() {
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const [lists, setLists] = useState<Lists | null>(null);
   const [mine, setMine] = useState<Mine | null>(null);
@@ -120,22 +124,21 @@ export default function TeachersScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Teachers" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40, gap: 14 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
         <View style={styles.hero} testID="teachers-hero">
-          <Text style={styles.kicker}>Private teachers</Text>
           <Text style={styles.heroTitle}>Find a teacher</Text>
-          <Text style={styles.heroText}>Choose a teacher, ask for lessons, and pay through Eschool. Lessons happen in an Eschool call and show on My Goals.</Text>
+          <Text style={styles.heroText}>Ask a teacher for lessons and pay through Eschool. Lessons happen in an Eschool call and show on My Goals.</Text>
           <View style={styles.row}>
-            <Btn small kind="white" icon="crown" title="Plans" onPress={() => router.push('/plans')} />
-            <Btn small kind="white" icon="calendar" title="My lessons" onPress={() => router.push('/schedule')} />
+            <Btn small kind="ghost" icon="crown" title="Plans" onPress={() => router.push('/plans')} />
+            <Btn small kind="ghost" icon="calendar" title="My lessons" onPress={() => router.push('/schedule')} />
           </View>
         </View>
 
@@ -258,10 +261,10 @@ export default function TeachersScreen() {
                     </View>
                     <View style={styles.chips}>
                       {t.subjects.slice(0, 5).map((s) => <View key={s} style={styles.chip}><Text style={styles.chipText}>{s}</Text></View>)}
-                      <View style={[styles.chip, t.accepting && { backgroundColor: palette.mint }]}><Text style={[styles.chipText, t.accepting && { color: '#1F8A6A' }]}>{t.accepting ? 'Taking new learners' : 'Not taking new learners'}</Text></View>
+                      <View style={[styles.chip, t.accepting && { backgroundColor: palette.mint }]}><Text style={[styles.chipText, t.accepting && { color: fgc('#1F8A6A') }]}>{t.accepting ? 'Taking new learners' : 'Not taking new learners'}</Text></View>
                     </View>
                     {m?.reasons?.length ? (
-                      <View style={styles.why}><Icon name="sparkle" size={14} color="#6A55C8" /><Text style={[type.small, { flex: 1, color: '#6A55C8' }]}>{m.reasons.slice(0, 2).join(' · ')}</Text></View>
+                      <View style={styles.why}><Icon name="sparkle" size={14} color="#6A55C8" /><Text style={[type.small, { flex: 1, color: fgc('#6A55C8') }]}>{m.reasons.slice(0, 2).map(forYou).join(' · ')}</Text></View>
                     ) : null}
                     <View style={styles.stats}>
                       <Stat v={t.score != null ? `${t.score}/10` : '–'} l="Eschool score" />
@@ -311,6 +314,10 @@ export default function TeachersScreen() {
   );
 }
 
+/** The match reasons are written for parents ("your child"); this page is the learner's own, so say "you". */
+const forYou = (r: string) =>
+  r.replace(/where your child needs/g, 'where you need').replace(/your child's/g, 'your').replace(/your child/g, 'you');
+
 // ---------------------------------------------------------------- the panel (the old page's drawer)
 export function PanelModal({ panel, onClose, children }: { panel: unknown; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -318,9 +325,9 @@ export function PanelModal({ panel, onClose, children }: { panel: unknown; onClo
     <Modal visible={!!panel} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        <View style={[styles.panel, { paddingBottom: insets.bottom + 16, marginTop: insets.top + 40 }]} testID="teacher-panel">
+        <PopIn from="bottom" style={[styles.panel, { paddingBottom: insets.bottom + 16, marginTop: insets.top + 40 }]} testID="teacher-panel">
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>{children}</ScrollView>
-        </View>
+        </PopIn>
       </View>
     </Modal>
   );
@@ -596,16 +603,16 @@ function Btn({ title, onPress, kind = 'primary', icon, small, disabled, label }:
   const bg = { primary: palette.blue, ghost: palette.paper, white: '#fff', danger: palette.danger }[kind];
   const fg = kind === 'primary' || kind === 'danger' ? '#fff' : palette.ink;
   return (
-    <Pressable
+    <Tap
       onPress={() => { tap('light'); onPress(); }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label ?? title}
-      style={({ pressed }) => [styles.btn, small && styles.btnSmall, { backgroundColor: bg }, disabled && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.btn, small && styles.btnSmall, { backgroundColor: bg }, disabled && { opacity: 0.5 }]}
     >
       {icon ? <Icon name={icon} size={small ? 14 : 16} color={fg} stroke={2} /> : null}
       <Text style={[styles.btnText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 function Empty({ icon, title, text, action, onAction }: { icon: IconName; title: string; text: string; action?: string; onAction?: () => void }) {
@@ -620,12 +627,12 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.peach, borderRadius: 26, padding: 20, gap: 6, marginTop: 4 },
+  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 22, padding: 18, gap: 6, marginTop: 4 },
   kicker: { ...type.overline, textTransform: 'uppercase', color: '#C2622D' },
-  heroTitle: { fontFamily: font.display, fontSize: 24, lineHeight: 30, color: palette.ink },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22, marginBottom: 6 },
+  heroTitle: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 24, color: palette.ink },
+  heroText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  sec: { ...type.overline, textTransform: 'uppercase', marginTop: 4 },
+  sec: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 4 },
   card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: palette.lilac, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -646,7 +653,7 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: palette.paper, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
   chipText: { fontFamily: font.textBold, fontSize: 12, color: palette.inkSoft },
   why: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: palette.lilac, borderRadius: 12, padding: 8 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: radii.field, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   choiceText: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },

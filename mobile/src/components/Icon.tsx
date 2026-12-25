@@ -17,9 +17,14 @@ export type IconName =
   // resources
   | 'heart' | 'heartFill' | 'bookmark' | 'bookmarkFill' | 'headphones' | 'image' | 'file' | 'fileText' | 'grid'
   // calls
+  // appearance
+  | 'sun'
+  | 'moon'
   | 'mic' | 'micOff' | 'videoOff' | 'hangup';
 
 const P: Record<IconName, React.ReactNode> = {
+  sun: <><Circle cx={12} cy={12} r={4} /><Path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>,
+  moon: <Path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   mic: <><Rect x={9} y={3} width={6} height={11} rx={3} /><Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>,
   micOff: <><Path d="M15 10V6a3 3 0 0 0-5.6-1.5M9 9v2a3 3 0 0 0 4.5 2.6" /><Path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.5 6.5 0 0 1-.5 2.5M12 17.5V21M8.5 21h7M3 3l18 18" /></>,
   videoOff: <><Path d="M10 6h3a2.5 2.5 0 0 1 2.5 2.5v3M15.5 15.5A2.5 2.5 0 0 1 13 18H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 6" /><Path d="m15.5 10.5 6-3.5v10l-3.5-2M3 3l18 18" /></>,
@@ -157,7 +162,7 @@ export const fromFa = (fa: string | null | undefined): IconName => FA[String(fa 
 
 export function Icon({ name, size = 22, color = '#0D1730', stroke = 1.8 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" color={color} stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} style={{ flexShrink: 0 }} viewBox="0 0 24 24" fill="none" color={color} stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round">
       {P[name]}
     </Svg>
   );

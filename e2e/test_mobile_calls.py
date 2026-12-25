@@ -50,7 +50,7 @@ kid_id, mum_id = kid["user"]["id"], mum["user"]["id"]
 def app_context(br, who):
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, permissions=["camera", "microphone"])
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(who['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(who['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(who['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(who['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(who['user']))}); localStorage.setItem('eschool.gs.seen.{who['user']['id']}', '1'); }}""")
     return ctx
 
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Checkbox, tap } from '@/components/auth/Buttons';
 import { Icon, type IconName } from '@/components/Icon';
 import type { Hub } from '@/components/strategies/hub';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type } from '@/constants/theme';
+import { Tap } from '@/components/motion';
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
@@ -97,17 +98,17 @@ export function Tools({ hub }: { hub: Hub }) {
             <Checkbox key={l} label={l} checked={checks[i]} onChange={(v) => setChecks((c) => c.map((x, k) => (k === i ? v : x)))} />
           ))}
         </View>
-        <Pressable
+        <Tap
           onPress={() => {
             tap('light');
             void save();
           }}
           disabled={busy}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.saveBtn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+          style={({ pressed }) => [styles.saveBtn]}
         >
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Save to my notes</Text>}
-        </Pressable>
+        </Tap>
       </View>
     </View>
   );
@@ -126,18 +127,18 @@ function Head({ icon, bg, fg, title }: { icon: IconName; bg: string; fg: string;
 
 function Btn({ title, onPress, icon, disabled }: { title: string; onPress: () => void; icon: IconName; disabled?: boolean }) {
   return (
-    <Pressable
+    <Tap
       onPress={() => {
         tap('light');
         onPress();
       }}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.btn, disabled && { opacity: 0.5 }, pressed && { transform: [{ scale: motion.pressScale }] }]}
+      style={({ pressed }) => [styles.btn, disabled && { opacity: 0.5 }]}
     >
       <Icon name={icon} size={16} color="#fff" stroke={2} />
       <Text style={styles.saveText}>{title}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 

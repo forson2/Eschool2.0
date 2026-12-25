@@ -9,7 +9,7 @@ import { ProgressRing } from '@/components/courses/parts';
 import { Icon } from '@/components/Icon';
 import { completeKeys, useDetails } from '@/components/settings/useDetails';
 import { ChoiceRow, FormField, Group, NavRow, PageState, Pill, SaveBar, SettingsPage, Sheet, styles as kit, useToast } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { GRADES, type Details } from '@/lib/settings';
 
@@ -47,7 +47,7 @@ export default function ProfileSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage
         title="Personal details"
         footer={

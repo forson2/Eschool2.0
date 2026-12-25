@@ -9,6 +9,7 @@ import { FormField, Pill, SettingsPage, useToast, styles as kit } from '@/compon
 import { font, palette } from '@/constants/theme';
 import { ROLE_WORD, ago, num, useAdmin, useAdminSend, type Announcement } from '@/lib/admin';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Data = {
   announcements: Announcement[]; pages: { label: string; path: string }[];
@@ -18,10 +19,10 @@ type Aud = 'all' | 'student' | 'teacher' | 'parent' | 'person';
 type Who = { id: number; name: string; role: string };
 const KINDS: { key: string; label: string; icon: IconName; color: string; bg: string }[] = [
   { key: 'news', label: 'News', icon: 'megaphone', color: palette.blue, bg: palette.blueSoft },
-  { key: 'content', label: 'New content', icon: 'book', color: '#C8602D', bg: palette.peach },
-  { key: 'reminder', label: 'Reminder', icon: 'bell', color: '#17806B', bg: palette.mint },
+  { key: 'content', label: 'New content', icon: 'book', color: fgc('#C8602D'), bg: palette.peach },
+  { key: 'reminder', label: 'Reminder', icon: 'bell', color: fgc('#17806B'), bg: palette.mint },
   { key: 'important', label: 'Important', icon: 'alert', color: palette.danger, bg: palette.dangerSoft },
-  { key: 'warning', label: 'Warning', icon: 'shield', color: '#B93A31', bg: palette.dangerSoft },
+  { key: 'warning', label: 'Warning', icon: 'shield', color: fgc('#B93A31'), bg: palette.dangerSoft },
 ];
 const AUD: { key: Aud; label: string }[] = [
   { key: 'all', label: 'Everyone' }, { key: 'student', label: 'Learners' }, { key: 'teacher', label: 'Teachers' }, { key: 'parent', label: 'Parents' }, { key: 'person', label: 'One person' },

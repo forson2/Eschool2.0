@@ -12,6 +12,8 @@ import { Sheet } from '@/components/settings/kit';
 import { font, palette, radii, type } from '@/constants/theme';
 import { hasFormatting, noteContext, noteHtml, noteText, useNotesButton, type Note } from '@/lib/notes';
 import { useSession } from '@/lib/session';
+import { Tap } from '@/components/motion';
+import { fgc } from '@/lib/appearance';
 
 type Tab = 'page' | 'all' | 'pinned';
 /** The preview without the first line when that line is the title (it is shown just above). */
@@ -26,12 +28,33 @@ const ABOVE_BARS = 112;
  * this page, all notes (with search) and pinned ones; each note saves as you type and can be pinned or deleted.
  * The same notes as on the website (/api/notes). Settings > Preferences can hide the button.
  */
-export function NotesButton() {
+/** Screens with their own bar at the bottom (Start learning, Next, Save changes): the button sits above that bar. */
+const BAR_SCREENS = [/^\/course\//, /^\/lesson\//, /^\/quiz\//, /^\/strategies\/[^/]+/, /^\/settings\/.+/, /^\/activity\//];
+/** Extra space a screen leaves at the end of its list, so the Notes button never covers the last thing on it. */
+export const FAB_ROOM = 56;
+
+function useFabSpot() {
   const { user } = useSession();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const segments = useSegments() as string[];
   const [on] = useNotesButton(user?.id);
+  const first = pathname.split('/').filter(Boolean)[0] ?? '';
+  // hidden on Appearance, where it would sit on the screen choices
+  const shown = !!user && (user.role ?? 'student') === 'student' && on && !HIDE_ON.includes(first) && pathname !== '/settings/appearance';
+  const bottom = segments.includes('(tabs)')
+    ? insets.bottom + 84
+    : BAR_SCREENS.some((r) => r.test(pathname)) ? insets.bottom + ABOVE_BARS : insets.bottom + 20;
+  return { shown, bottom, pathname };
+}
+
+/** Add this to a learner screen's bottom padding: room for the Notes button when it's showing, else 0. */
+export function useFabRoom() {
+  return useFabSpot().shown ? FAB_ROOM : 0;
+}
+
+export function NotesButton() {
+  const { shown, bottom, pathname } = useFabSpot();
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   // out of the way while the keyboard is up (it would float over what you're typing)
@@ -40,14 +63,11 @@ export function NotesButton() {
     const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const first = pathname.split('/').filter(Boolean)[0] ?? '';
-  const onTabs = segments.includes('(tabs)');
-  if (!user || (user.role ?? 'student') !== 'student' || !on || HIDE_ON.includes(first) || (typing && !open)) return null;
-  const bottom = onTabs ? insets.bottom + 84 : insets.bottom + ABOVE_BARS;
+  if (!shown || (typing && !open)) return null;
   return (
     <>
       <Animated.View entering={FadeIn.duration(250)} style={[styles.fabWrap, { bottom }]} pointerEvents="box-none">
-        <Pressable
+        <Tap scaleTo={0.96}
           onPress={() => {
             tap('light');
             setOpen(true);
@@ -55,11 +75,11 @@ export function NotesButton() {
           accessibilityRole="button"
           accessibilityLabel="Notes"
           testID="notes-fab"
-          style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.96 }] }]}
+          style={({ pressed }) => [styles.fab]}
         >
           <Icon name="pen" size={16} color="#fff" stroke={2.2} />
           <Text style={styles.fabText}>Notes</Text>
-        </Pressable>
+        </Tap>
       </Animated.View>
       <NotesPanel open={open} onClose={() => setOpen(false)} pathname={pathname} />
     </>
@@ -114,7 +134,7 @@ function NotesPanel({ open, onClose, pathname }: { open: boolean; onClose: () =>
           <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
             {([['page', 'This page'], ['all', `All notes${notes ? ` ${notes.length}` : ''}`], ['pinned', 'Pinned']] as [Tab, string][]).map(([k, l]) => (
               <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[styles.tab, tab === k && styles.tabOn]} testID={`notes-tab-${k}`}>
-                <Text style={[styles.tabText, tab === k && { color: '#fff' }]}>{l}</Text>
+                <Text style={[styles.tabText, tab === k && { color: fgc('#fff') }]}>{l}</Text>
               </Pressable>
             ))}
           </View>

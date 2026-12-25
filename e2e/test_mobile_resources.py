@@ -72,7 +72,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox", "--autoplay-policy=no-user-gesture-required"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
     ctx.add_init_script(f"""if (window === window.top) {{ localStorage.setItem('eschool.access', {json.dumps(t['access_token'])});
-      localStorage.setItem('eschool.refresh', {json.dumps(t['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(t['user']))}); }}""")
+      localStorage.setItem('eschool.refresh', {json.dumps(t['refresh_token'])}); localStorage.setItem('eschool.user', {json.dumps(json.dumps(t['user']))}); localStorage.setItem('eschool.gs.seen.{t['user']['id']}', '1'); }}""")
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -80,9 +80,10 @@ with sync_playwright() as p:
     pg.on("requestfailed", lambda q: print("failed:", q.url[:120], q.failure))
 
     # from Menu
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    pg.get_by_test_id("open-menu").click()  # the side menu, from the badge picture
     pg.get_by_test_id("menu-resources").click()
-    expect(pg.get_by_text("Educational Resources")).to_be_visible(timeout=25000)
+    expect(pg.get_by_test_id("resources-hero")).to_be_visible(timeout=25000)
     expect(pg.get_by_test_id("resources-hero")).to_contain_text(str(total))
     expect(pg.get_by_test_id("resource-card").first).to_be_visible(timeout=15000)
     pg.wait_for_timeout(900)

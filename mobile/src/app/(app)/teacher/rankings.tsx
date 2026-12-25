@@ -10,8 +10,9 @@ import { Avatar, Bar, PillButton, SectionTitle, Surface } from '@/components/hom
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { BadgeCard, LegendCard, type Badge, type Legend, type Level, type Tier } from '@/components/teacher/badges';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 type Row = {
   id: number; name: string; initials: string; avatar_url?: string | null; is_me: boolean; rank: number; score: number; level: Level;
@@ -64,7 +65,7 @@ export default function TeacherRankings() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Rankings" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -206,7 +207,7 @@ function Levels({ d, me }: { d: Data; me: Me }) {
         {d.levels.map((l, i) => (
           <View key={l.name} style={[styles.lv, i === at && styles.lvNow]}>
             <View style={[styles.lvNum, i < at && { backgroundColor: palette.teal }, i === at && { backgroundColor: palette.blue }]}>
-              {i < at ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : <Text style={[styles.lvNumText, i === at && { color: '#fff' }]}>{i + 1}</Text>}
+              {i < at ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : <Text style={[styles.lvNumText, i === at && { color: fgc('#fff') }]}>{i + 1}</Text>}
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.title}>{l.name}</Text>

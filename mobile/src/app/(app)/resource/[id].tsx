@@ -17,12 +17,15 @@ import {
 } from '@/lib/resources';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc } from '@/lib/appearance';
 
 /** One resource, full screen: the video, sound, picture or document, then what it is about. */
 export default function ResourceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const { width, height } = useWindowDimensions();
   const toast = useToast();
   const load = useCallback(() => api.old<{ resource: Resource }>(`/api/resources/${encodeURIComponent(id)}`).then((r) => r.resource), [api, id]);
@@ -71,7 +74,7 @@ export default function ResourceScreen() {
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          style={({ pressed }) => [styles.back, pressed && { backgroundColor: 'rgba(255,255,255,0.18)' }]}
+          style={({ pressed }) => [styles.back, pressed && { backgroundColor: bgc('rgba(255,255,255,0.18)') }]}
         >
           <Icon name="chevronLeft" size={22} color="#fff" stroke={2.2} />
         </Pressable>
@@ -82,7 +85,7 @@ export default function ResourceScreen() {
       {!r ? (
         <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 + fabRoom }} showsVerticalScrollIndicator={false}>
           <View style={[styles.stage, { height: kind === 'image' ? Math.round(height * 0.5) : viewerHeight }]} testID="resource-viewer">
             {kind === 'image' ? (
               <Image source={{ uri: absolute(r.file_url) }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityLabel={r.title} onError={() => setFailed(true)} />

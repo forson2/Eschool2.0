@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Icon } from '@/components/Icon';
 import { useDetails } from '@/components/settings/useDetails';
 import { ChoiceRow, FormField, Group, PageState, Pill, SaveBar, SettingsPage, styles as kit, useToast } from '@/components/settings/kit';
-import { font, palette, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { AREA_TIPS, CAREER_AREAS, CAREER_IDEAS, LEARNING_GOALS, STUDY_TIMES, STUDY_TIPS } from '@/lib/settings';
 
 /** A tip that fades in under a choice. */
@@ -31,7 +31,7 @@ export default function CareerSettings() {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage
         title="Learning & career"
         footer={

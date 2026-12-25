@@ -10,6 +10,7 @@ import { Checkbox, PrimaryButton, SecondaryButton, tap } from '@/components/auth
 import { Backdrop, Constellation, heroHeight, SHEET_OVERLAP } from '@/components/auth/Hero';
 import { FieldLink, RevealButton, TextField } from '@/components/auth/TextField';
 import { useEntrance } from '@/components/auth/useEntrance';
+import { useShake } from '@/components/motion';
 import { Wordmark } from '@/components/brand/Logo';
 import { font, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
@@ -34,6 +35,7 @@ export default function SignIn() {
   const form = useEntrance(2);
   const actions = useEntrance(3);
   const footer = useEntrance(4);
+  const wrong = useShake();
 
   async function submit() {
     const e = email.trim();
@@ -44,6 +46,7 @@ export default function SignIn() {
     setErrors(next);
     if (next.email || next.password) {
       tap('error');
+      wrong.shake();
       return;
     }
     setBusy(true);
@@ -53,6 +56,7 @@ export default function SignIn() {
       // the root layout moves to the app by itself once signed in
     } catch (err) {
       tap('error');
+      wrong.shake();
       setErrors({ password: err instanceof ApiError ? err.message : 'Something went wrong. Please try again.' });
       setBusy(false);
     }
@@ -66,6 +70,7 @@ export default function SignIn() {
       await signInWithGoogle();
     } catch (e) {
       setErrors({ password: e instanceof Error ? e.message : 'Google sign-in failed. Please try again.' });
+      wrong.shake();
     }
     setGBusy(false);
   }
@@ -103,6 +108,7 @@ export default function SignIn() {
 
           <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
             <Animated.View style={form}>
+              <Animated.View style={wrong.style}>
               <TextField
                 label="Email address"
                 value={email}
@@ -143,6 +149,7 @@ export default function SignIn() {
                   </>
                 }
               />
+              </Animated.View>
             </Animated.View>
 
             <Animated.View style={actions}>

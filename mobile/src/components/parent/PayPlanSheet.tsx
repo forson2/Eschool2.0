@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/settings/kit';
 import { font, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
+import { fgc } from '@/lib/appearance';
 
 export type PlanOption = { key: string; name: string; tagline: string; features: string[]; prices: { amount: number; days: number }[] };
 export type PayOptions = {
@@ -291,7 +292,7 @@ function Button({ title, onPress, quiet, busy, icon }: { title: string; onPress:
       accessibilityState={{ busy }}
       style={({ pressed }) => [styles.btn, quiet && styles.btnQuiet, (pressed || busy) && { opacity: 0.8 }]}
     >
-      {icon ? <Icon name={icon} size={16} color={quiet ? palette.ink : '#fff'} /> : null}
+      {icon ? <Icon name={icon} size={16} color={quiet ? palette.ink: fgc('#fff')} /> : null}
       <Text style={[styles.btnText, quiet && { color: palette.ink }]}>{title}</Text>
     </Pressable>
   );

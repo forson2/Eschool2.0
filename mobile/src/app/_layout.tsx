@@ -1,3 +1,4 @@
+import { palette } from '@/constants/theme'; // first: text size and screen colours apply to every style built after it
 import {
   Nunito_500Medium,
   Nunito_600SemiBold,
@@ -13,7 +14,6 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { Splash } from '@/components/Splash';
-import { palette } from '@/constants/theme';
 import { IntroProvider } from '@/lib/intro';
 import { SessionProvider, useSession } from '@/lib/session';
 

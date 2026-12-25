@@ -9,11 +9,12 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { Kid, Tile } from '@/components/parent/parts';
 import { useConfirm, useToast } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 
 import { About, End, PanelHead, PanelModal, Pay, type Engagement as BaseEng, type PayOptions, type TeacherCard } from '../teachers';
+import { bgc, fgc } from '@/lib/appearance';
 
 type Teacher = TeacherCard & { rating_avg: number; rating_count: number; live_classes: number; has_profile?: boolean };
 type Child = { id: number; name: string; first_name: string; grade?: string; avatar_url?: string | null; subjects: { name: string; progress: number }[] };
@@ -195,7 +196,7 @@ export default function ParentTeachers() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Teachers" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
@@ -216,8 +217,8 @@ export default function ParentTeachers() {
             return (
               <Pressable key={k} onPress={() => { tap('select'); setTab(k); }} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} style={[styles.tab, on && styles.tabOn]}>
                 <Icon name={icon} size={15} color={on ? '#fff' : palette.inkSoft} />
-                <Text style={[styles.tabText, on && { color: '#fff' }]}>{label}</Text>
-                {n ? <Text style={[styles.count, on && { backgroundColor: 'rgba(255,255,255,0.22)', color: '#fff' }]}>{n}</Text> : null}
+                <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{label}</Text>
+                {n ? <Text style={[styles.count, on && { backgroundColor: bgc('rgba(255,255,255,0.22)'), color: fgc('#fff') }]}>{n}</Text> : null}
               </Pressable>
             );
           })}
@@ -317,7 +318,7 @@ export default function ParentTeachers() {
                     ) : null}
                     <View style={styles.tags}>
                       {t.subjects.length ? t.subjects.slice(0, 5).map((s) => <Text key={s} style={styles.tag}>{s}</Text>) : <Text style={[styles.tag, { color: palette.inkMuted }]}>Subjects not listed yet</Text>}
-                      {he ? <Text style={[styles.tag, { backgroundColor: palette.butter, color: '#9A6A10' }]}>{he.status === 'active' ? 'Teaching your child' : he.status === 'accepted' ? 'Accepted, pay to start' : 'Request sent'}</Text> : null}
+                      {he ? <Text style={[styles.tag, { backgroundColor: palette.butter, color: fgc('#9A6A10') }]}>{he.status === 'active' ? 'Teaching your child' : he.status === 'accepted' ? 'Accepted, pay to start' : 'Request sent'}</Text> : null}
                     </View>
                     <View style={styles.facts}>
                       <Fact v={String(t.sessions_done)} l="Lessons taught" />
@@ -893,7 +894,7 @@ function Manage({ eng, cur, now, onPay, onLessons, onLog, onEnd, onProfile, onRe
                       </Text>
                       {p.status === 'rejected' && p.note ? <Text style={type.small}>{p.note}</Text> : null}
                     </View>
-                    <Text style={[styles.pill, p.status === 'confirmed' ? { backgroundColor: palette.mint, color: '#1F8A6A' } : p.status === 'pending' ? { backgroundColor: palette.butter, color: '#9A6A10' } : { backgroundColor: palette.dangerSoft, color: palette.danger }]}>
+                    <Text style={[styles.pill, p.status === 'confirmed' ? { backgroundColor: palette.mint, color: fgc('#1F8A6A') } : p.status === 'pending' ? { backgroundColor: palette.butter, color: fgc('#9A6A10') } : { backgroundColor: palette.dangerSoft, color: palette.danger }]}>
                       {({ confirmed: 'Confirmed', pending: 'Being checked', rejected: 'Not confirmed' } as Record<string, string>)[p.status] ?? p.status}
                     </Text>
                   </View>

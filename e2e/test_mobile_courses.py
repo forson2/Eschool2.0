@@ -45,7 +45,7 @@ with sync_playwright() as p:
 
     pg.goto(APP + "/courses")
     opened(pg)
-    expect(pg.get_by_text("PICK UP WHERE").or_(pg.get_by_text("COURSES", exact=False)).first).to_be_visible(timeout=30000)
+    expect(pg.get_by_text("Pick up where").or_(pg.get_by_text("COURSES", exact=False)).first).to_be_visible(timeout=30000)
     expect(pg.get_by_role("button", name="Grade 10 · yours")).to_be_visible()
     shot(pg, "01_list")
     print("list ok:", pg.get_by_text("Lessons, practice and quizzes for your Grade 10 subjects.").is_visible())

@@ -10,7 +10,7 @@ import { Avatar } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { AccountsGroup } from '@/components/settings/Accounts';
 import { Group, NavRow, ROW_PRESSED, SettingsPage, ToggleRow, useConfirm } from '@/components/settings/kit';
-import { font, motion, palette, type } from '@/constants/theme';
+import { font, isDark, motion, palette, statusBar, type } from '@/constants/theme';
 import { useNotesButton } from '@/lib/notes';
 import { useSession } from '@/lib/session';
 import {
@@ -23,6 +23,7 @@ import {
   type PrivacyData,
   type Security,
 } from '@/lib/settings';
+import { screenMode, TEXT_SIZES, textSize } from '@/lib/appearance';
 
 type Hub = {
   shell: LearnerShell | null;
@@ -72,7 +73,7 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
 
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SettingsPage
         title={tab ? 'Profile' : 'Settings'}
         back={!tab}
@@ -147,6 +148,14 @@ export function SettingsHome({ tab = false }: { tab?: boolean }) {
           {learner ? <AccountsGroup /> : null}
 
           <Group title="Preferences">
+            <NavRow
+              testID="row-appearance"
+              icon={isDark ? 'moon' : 'sun'}
+              color="#6550C4"
+              title="Appearance"
+              value={`${TEXT_SIZES.find((t) => t.key === textSize)!.label} text · ${screenMode === 'system' ? 'Auto screen' : screenMode === 'dark' ? 'Dark screen' : 'Light screen'}`}
+              onPress={() => router.push('/settings/appearance')}
+            />
             <NavRow
               testID="row-notifications"
               icon="bell"
@@ -263,7 +272,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 9 },
   meta: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line },
   metaText: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkSoft, letterSpacing: 0.2 },
-  protect: { marginTop: 12, padding: 16, borderRadius: 22, backgroundColor: palette.blueSoft },
+  protect: { marginTop: 12, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   protectHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   protectTitle: { flex: 1, fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   protectScore: { fontFamily: font.display, fontSize: 20, color: palette.blueInk },

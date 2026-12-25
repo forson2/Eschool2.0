@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
@@ -14,12 +14,15 @@ import type { Hub, Tab } from '@/components/strategies/hub';
 import { Tips } from '@/components/strategies/Tips';
 import { Flashcards, ModalButton, QuizRunner, Result, ToolModal } from '@/components/strategies/ToolModal';
 import { Tools } from '@/components/strategies/Tools';
-import { font, motion, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import type { Course } from '@/lib/courses';
 import { useSession } from '@/lib/session';
 import {
   STAGE, STRATEGIES, courseName, loadCourse, moduleNameOf, questionsOf, shuffle, type Me, type QuizQuestion,
 } from '@/lib/strategies';
+import { Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 const TABS: { value: Tab; label: string; icon: IconName }[] = [
   { value: 'me', label: 'For me', icon: 'user' },
@@ -41,6 +44,7 @@ const textOf = (html: string) =>
 export default function StrategiesScreen() {
   const { api, user } = useSession();
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   const toast = useToast();
   const email = user?.email ?? '';
   const [tab, setTab] = useState<Tab>('me');
@@ -312,11 +316,11 @@ export default function StrategiesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScreenHeader title="Strategies" />
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -332,19 +336,11 @@ export default function StrategiesScreen() {
           />
         }
       >
+        <Text style={styles.heroText}>Learn how to study, then do it here with tools that use your own courses.</Text>
         <View style={styles.hero} testID="strategies-hero">
-          <View style={styles.heroIcon}>
-            <Icon name="bulb" size={24} color="#6A55C8" />
-          </View>
-          <Text style={styles.heroTitle}>Learning Strategies Hub</Text>
-          <Text style={styles.heroText}>Learn how to study, then actually do it here, with tools that use your own courses.</Text>
-          <View style={styles.heroStats}>
-            <Stat value={me ? String(me.using.length) : '–'} label="in use" />
-            <View style={styles.statLine} />
-            <Stat value={me ? String(me.reviews_due) : '–'} label="reviews due" />
-            <View style={styles.statLine} />
-            <Stat value={me ? (focus >= 60 ? `${Math.round(focus / 6) / 10} h` : `${focus} min`) : '–'} label="focused this week" />
-          </View>
+          <Stat icon="bulb" bg={palette.lilac} fg="#6550C4" value={me ? String(me.using.length) : '–'} label="In use" />
+          <Stat icon="refresh" bg={palette.sky} fg="#2F6FC2" value={me ? String(me.reviews_due) : '–'} label="Reviews due" />
+          <Stat icon="clock" bg={palette.mint} fg="#1E8E74" value={me ? (focus >= 60 ? `${Math.round(focus / 6) / 10} h` : `${focus} min`) : '–'} label="Focus this week" />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
@@ -352,7 +348,7 @@ export default function StrategiesScreen() {
             const on = tab === t.value;
             const n = t.value === 'all' ? STRATEGIES.length : undefined;
             return (
-              <Pressable
+              <Tap
                 key={t.value}
                 onPress={() => {
                   if (!on) tap('select');
@@ -362,16 +358,16 @@ export default function StrategiesScreen() {
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
                 accessibilityLabel={t.label}
-                style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && { transform: [{ scale: motion.pressScale }] }]}
+                style={({ pressed }) => [styles.tab, on && styles.tabOn]}
               >
                 <Icon name={t.icon} size={16} color={on ? '#fff' : palette.inkSoft} stroke={2} />
-                <Text style={[styles.tabText, on && { color: '#fff' }]}>{t.label}</Text>
+                <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{t.label}</Text>
                 {n ? (
-                  <View style={[styles.tabCount, on && { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-                    <Text style={[styles.tabCountText, on && { color: '#fff' }]}>{n}</Text>
+                  <View style={[styles.tabCount, on && { backgroundColor: bgc('rgba(255,255,255,0.25)') }]}>
+                    <Text style={[styles.tabCountText, on && { color: fgc('#fff') }]}>{n}</Text>
                   </View>
                 ) : null}
-              </Pressable>
+              </Tap>
             );
           })}
         </ScrollView>
@@ -389,24 +385,29 @@ export default function StrategiesScreen() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ icon, bg, fg, value, label }: { icon: IconName; bg: string; fg: string; value: string; label: string }) {
   return (
-    <View style={{ alignItems: 'center', minWidth: 66, paddingHorizontal: 2 }}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <View style={[styles.statIcon, { backgroundColor: bg }]}>
+        <Icon name={icon} size={17} color={fg} stroke={2} />
+      </View>
+      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.lilac, borderRadius: 26, padding: 20, marginTop: 4 },
+  hero: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  stat: { flex: 1, padding: 12, gap: 2, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  statIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },
-  heroText: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 4 },
+  heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginTop: 2 },
   heroStats: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 6, marginTop: 16 },
   statLine: { width: 1, height: 28, backgroundColor: palette.lineStrong },
-  statValue: { fontFamily: font.display, fontSize: 19, color: palette.ink },
-  statLabel: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkMuted, textAlign: 'center' },
+  statValue: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 23, color: palette.ink },
+  statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
   tabs: { gap: 8, paddingTop: 16, paddingBottom: 14 },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },

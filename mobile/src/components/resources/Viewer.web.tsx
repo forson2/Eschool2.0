@@ -4,6 +4,7 @@ import type { Kind } from '@/lib/resources';
 
 import type { ViewerMessage } from './Viewer';
 import { viewerHtml } from './viewerHtml';
+import { bgc } from '@/lib/appearance';
 
 /** The browser preview of the app: the same viewer page in a frame. */
 export function ResourceViewer({ kind, ext, url, title, onMessage }: { kind: Kind; ext: string; url: string; title: string; onMessage: (m: ViewerMessage) => void }) {
@@ -27,6 +28,6 @@ export function ResourceViewer({ kind, ext, url, title, onMessage }: { kind: Kin
   }, [frame]);
   return createElement('iframe', {
     ref: setFrame, srcDoc: doc, title, allow: 'autoplay; fullscreen',
-    style: { flex: 1, width: '100%', height: '100%', border: 0, background: '#0F1626' },
+    style: { flex: 1, width: '100%', height: '100%', border: 0, background: bgc('#0F1626') },
   });
 }

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { LESSON_BG } from '@/components/lesson/lessonHtml';
+import { MenuDrawerProvider } from '@/components/shell/MenuDrawer';
 import { NotesButton } from '@/components/shell/Notes';
 import { RewardPopups } from '@/components/shell/Rewards';
 import { StudyTimer } from '@/components/StudyTimer';
@@ -14,6 +15,8 @@ export default function AppLayout() {
     <StudyTimer>
       {/* calls reach you on any screen, as on the old site */}
       <CallsProvider>
+      {/* the learner's side menu, opened from the Dashboard's badge picture and the Profile tab */}
+      <MenuDrawerProvider key={`m${user?.id ?? 0}`}>
       {/* a new account (Switch account) starts every screen afresh */}
       <Stack key={user?.id ?? 0} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.paper } }}>
         {/* Dashboard, Courses, Progress, Messages and Menu, with the tab bar */}
@@ -78,12 +81,14 @@ export default function AppLayout() {
         <Stack.Screen name="settings/privacy" />
         <Stack.Screen name="settings/parents" />
         <Stack.Screen name="settings/security" />
+        <Stack.Screen name="settings/appearance" />
         {/* a lesson slides up over the course, dark like the website's course viewer */}
         <Stack.Screen name="lesson/[id]/[module]" options={{ contentStyle: { backgroundColor: LESSON_BG }, animation: 'slide_from_bottom' }} />
       </Stack>
       {/* what every old learner page had: the Notes button and the reward pop-ups */}
       <NotesButton key={`n${user?.id ?? 0}`} />
       <RewardPopups key={`r${user?.id ?? 0}`} />
+      </MenuDrawerProvider>
       </CallsProvider>
     </StudyTimer>
   );

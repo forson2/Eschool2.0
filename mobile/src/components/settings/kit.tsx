@@ -2,11 +2,12 @@
  * The building blocks of the Settings screens: grouped lists on paper, switches and choices that move with
  * springs (no bounce), a bottom sheet for anything that needs a second look, and a small "Saved" toast.
  */
-import { Children, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
@@ -32,6 +33,9 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette, radii, type } from '@/constants/theme';
+import { dragSpring, rubber, Tap } from '@/components/motion';
+import { useFabRoom } from '@/components/shell/Notes';
+import { bgc, fgc } from '@/lib/appearance';
 
 export const ROW_PRESSED = '#F2F0EA';
 
@@ -49,11 +53,12 @@ export function SettingsPage({ title, children, refreshing, onRefresh, footer, b
   footer?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const fabRoom = useFabRoom();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title={title} back={back} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: (footer ? 120 : 40) + insets.bottom }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: (footer ? 120 : 40) + insets.bottom + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.blue} /> : undefined}
@@ -250,7 +255,7 @@ export function ChoiceRow({ title, desc, selected, onPress }: { title: string; d
 /** A pill that can be picked (several at once, or one). */
 export function Pill({ label, selected, onPress, disabled }: { label: string; selected: boolean; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable
+    <Tap scaleTo={0.97}
       onPress={() => {
         tap('select');
         onPress();
@@ -260,11 +265,11 @@ export function Pill({ label, selected, onPress, disabled }: { label: string; se
       accessibilityState={{ checked: selected, disabled }}
       aria-checked={selected}
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.pill, selected && styles.pillOn, disabled && !selected && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.97 }] }]}
+      style={({ pressed }) => [styles.pill, selected && styles.pillOn, disabled && !selected && { opacity: 0.4 }]}
     >
       {selected ? <Icon name="check" size={14} color="#fff" stroke={2.6} /> : null}
-      <Text style={[styles.pillText, selected && { color: '#fff' }]}>{label}</Text>
-    </Pressable>
+      <Text style={[styles.pillText, selected && { color: fgc('#fff') }]}>{label}</Text>
+    </Tap>
   );
 }
 
@@ -312,13 +317,33 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     else y.set(600);
   }, [visible, reduce, y]);
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  // drag the top bar down to close: it follows your finger, a flick keeps its speed, and pulling up meets resistance
+  const drag = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+        onPanResponderMove: (_, g) => y.set(g.dy >= 0 ? g.dy : -rubber(-g.dy, 24)),
+        onPanResponderRelease: (_, g) => {
+          const v = g.vy * 1000;
+          if (g.dy > 120 || (g.dy > 20 && g.vy > 0.8)) {
+            y.set(withSpring(900, { ...dragSpring(Math.max(v, 0)), overshootClamping: true }));
+            onClose();
+          } else y.set(withSpring(0, { ...dragSpring(v), overshootClamping: true }));
+        },
+        onPanResponderTerminate: () => y.set(withSpring(0, dragSpring(0))),
+      }),
+    [y, onClose],
+  );
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <Animated.View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }, sheet]} accessibilityViewIsModal>
-          <View style={styles.grabber} />
-          {title ? <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text> : null}
+          <View {...drag.panHandlers} style={styles.dragZone}>
+            <View style={styles.grabber} />
+            {title ? <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text> : null}
+          </View>
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -436,7 +461,7 @@ export function SmallButton({ title, onPress, danger, busy, icon }: { title: str
       accessibilityLabel={title}
       accessibilityState={{ busy }}
       hitSlop={6}
-      style={({ pressed }) => [styles.smallBtn, danger && { borderColor: 'rgba(200,55,45,0.35)' }, pressed && { backgroundColor: danger ? palette.dangerSoft : palette.blueSoft }]}
+      style={({ pressed }) => [styles.smallBtn, danger && { borderColor: bgc('rgba(200,55,45,0.35)') }, pressed && { backgroundColor: danger ? palette.dangerSoft : palette.blueSoft }]}
     >
       {busy ? <ActivityIndicator size="small" color={danger ? palette.danger : palette.blue} /> : icon ? <Icon name={icon} size={15} color={danger ? palette.danger : palette.blue} /> : null}
       <Text style={[styles.smallBtnText, danger && { color: palette.danger }]}>{title}</Text>
@@ -511,8 +536,10 @@ export const styles = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: palette.paper,
     borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, paddingHorizontal: 22, paddingTop: 10,
   },
+  // the grabber and title: the part you drag down to close (it reaches the sheet's edges so it's easy to catch)
+  dragZone: { marginTop: -10, paddingTop: 10, marginHorizontal: -22, paddingHorizontal: 22 },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: palette.lineStrong, marginBottom: 16 },
-  sheetTitle: { ...type.title, fontSize: 25, lineHeight: 30, marginBottom: 10 },
+  sheetTitle: { ...type.title, fontSize: 22, lineHeight: 28, marginBottom: 10 },
   sheetBtn: { height: 54, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center' },
   sheetBtnQuiet: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
   sheetBtnText: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
