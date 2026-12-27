@@ -486,7 +486,7 @@ function BackupSheet({ open, step, needsPassword, onCodeStep, onClose, onDone }:
 }
 
 const styles = StyleSheet.create({
-  checks: { padding: 18, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },
+  checks: { padding: 18, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 10 },
   checksHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
   checksScore: { fontFamily: font.display, fontSize: 36, lineHeight: 40, color: palette.blueInk },
   checksOf: { fontFamily: font.display, fontSize: 20, color: palette.inkFaint },

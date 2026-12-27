@@ -92,6 +92,6 @@ const st = StyleSheet.create({
   box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   hint: { fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkMuted, paddingVertical: 8 },
-  start: { flexDirection: 'row', gap: 8, marginTop: 8, height: 54, borderRadius: 18, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  start: { flexDirection: 'row', gap: 8, marginTop: 8, height: 54, borderRadius: 16, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   startText: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
 });

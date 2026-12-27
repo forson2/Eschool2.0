@@ -164,7 +164,7 @@ function LegendaryMoment({ l, onDone }: { l: Legendary; onDone: () => void }) {
 const styles = StyleSheet.create({
   stack: { position: 'absolute', left: 12, right: 12, gap: 8 },
   toast: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
     shadowColor: '#1F2A44', shadowOpacity: 0.14, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 5,
   },
   ic: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -178,6 +178,6 @@ const styles = StyleSheet.create({
   lgTitle: { fontFamily: font.display, fontSize: 30, lineHeight: 36, color: '#fff', textAlign: 'center' },
   motto: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
   lgEp: { fontFamily: font.textHeavy, fontSize: 20, color: '#FFD678' },
-  lgBtn: { height: 46, paddingHorizontal: 20, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  lgBtn: { height: 46, paddingHorizontal: 24, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   lgBtnText: { fontFamily: font.textBold, fontSize: 15, color: '#fff' },
 });

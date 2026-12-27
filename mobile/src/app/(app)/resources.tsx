@@ -9,7 +9,7 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ResourceCard } from '@/components/resources/ResourceCard';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, motion, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, motion, palette, radii, statusBar, type, isDark } from '@/constants/theme';
 import {
   GRADES, SORTS, TABS, type Resource, type ResourceList, type Sort, type Tab, listQuery, onResourceChange, toggleLike, toggleSave,
 } from '@/lib/resources';
@@ -215,7 +215,7 @@ export default function ResourcesScreen() {
             </Pressable>
           ) : undefined
         }
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -314,31 +314,31 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 
 const styles = StyleSheet.create({
   hero: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   statIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginTop: 2 },
   statValue: { fontFamily: font.textHeavy, fontSize: 20, lineHeight: 24, color: palette.ink },
   statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 16, height: 52, marginTop: 16 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, paddingHorizontal: 16, height: 52, marginTop: 16 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
   tabs: { gap: 8, paddingVertical: 14 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 0 },
+  tabOn: { backgroundColor: isDark ? palette.blue : '#14193B' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
   tabCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   tabCountText: { fontFamily: font.textBold, fontSize: 11, color: palette.blue },
   filters: { flexDirection: 'row', gap: 8 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   pillText: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
   resultBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, minHeight: 44 },
   clear: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   clearText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
-  more: { height: 48, borderRadius: radii.button, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  more: { height: 48, borderRadius: radii.button, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   moreText: { fontFamily: font.textBold, fontSize: 15, color: palette.blue },
-  empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24, backgroundColor: palette.surface, borderRadius: 24, borderWidth: 1, borderColor: palette.line, borderStyle: 'dashed' },
-  emptyIcon: { width: 56, height: 56, borderRadius: 20, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24, backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: 'transparent', borderStyle: 'dashed' },
+  emptyIcon: { width: 56, height: 56, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontFamily: font.textBold, fontSize: 17, color: palette.ink, marginTop: 14 },
   emptyText: { ...type.body, fontSize: 14.5, lineHeight: 21, textAlign: 'center', marginTop: 6, maxWidth: 320 },
-  emptyBtn: { marginTop: 16, height: 42, paddingHorizontal: 20, borderRadius: radii.pill, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  emptyBtn: { marginTop: 16, height: 42, paddingHorizontal: 24, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   emptyBtnText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
 });

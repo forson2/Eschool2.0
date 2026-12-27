@@ -10,7 +10,7 @@ import { Backdrop, heroHeight, SHEET_OVERLAP } from '@/components/auth/Hero';
 import { TextField } from '@/components/auth/TextField';
 import { useEntrance } from '@/components/auth/useEntrance';
 import { Icon } from '@/components/Icon';
-import { font, palette, radii, type } from '@/constants/theme';
+import { brandBlue, font, palette, radii, type } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import { useShake } from '@/components/motion';
 
@@ -130,14 +130,14 @@ export default function ForgotPassword() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.blue },
+  screen: { flex: 1, backgroundColor: brandBlue },
   back: { position: 'absolute', left: 16, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   heroText: { position: 'absolute', left: 24, right: 24 },
   heroTitle: { ...type.hero, color: palette.onBlue },
   heroItalic: { fontFamily: 'Nunito_800ExtraBold_Italic' },
   heroSub: { fontFamily: font.textMedium, fontSize: 16, lineHeight: 22, color: palette.onBlueSoft, marginTop: 8 },
   sheet: { flex: 1, marginTop: -SHEET_OVERLAP, backgroundColor: palette.paper, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, paddingHorizontal: 24, paddingTop: 30 },
-  done: { alignItems: 'center', gap: 10, padding: 20, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  done: { alignItems: 'center', gap: 10, padding: 20, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   doneIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: palette.mint, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { fontFamily: font.display, fontSize: 20, color: palette.ink },
   doneText: { ...type.body, fontSize: 15, textAlign: 'center' },

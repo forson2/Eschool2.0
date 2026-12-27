@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: radii.field,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: 'transparent',
     paddingLeft: 16,
     paddingRight: 8,
     boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.04)',

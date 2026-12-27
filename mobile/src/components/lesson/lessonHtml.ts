@@ -3,7 +3,8 @@
  * in its dark course viewer), with a reading width, wide tables that scroll sideways, and a button at the end
  * that opens the module test. The page tells the app how far it has been read and when that button is tapped.
  */
-export const LESSON_BG = '#0B1626';
+/** The kit's dark page: the lesson files are written for a dark reader (their own boxes and colours). */
+export const LESSON_BG = '#0E1122';
 
 export function lessonHtml(body: string, opts: { accent: string; cta: string }): string {
   const accent = /^#[0-9a-f]{3,8}$/i.test(opts.accent) ? opts.accent : '#2563EB';
@@ -12,9 +13,10 @@ export function lessonHtml(body: string, opts: { accent: string; cta: string }):
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=4">
 <style>
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; padding: 18px 18px 40px; background: ${LESSON_BG}; color: #e8edf2;
-         font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; overflow-wrap: anywhere; }
-  .desc { color: #b0c7dd; }
+  body { margin: 0; padding: 18px 18px 40px; background: ${LESSON_BG}; color: #EDF0FB;
+         font: 16px/1.5 "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; overflow-wrap: anywhere; }
+  .desc { color: #C3CAEB; }
+  h1, h2, h3, h4 { font-family: Gabarito, "Open Sans", sans-serif; color: #EDF0FB; }
   img, svg, video { max-width: 100%; height: auto; }
   table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; -webkit-overflow-scrolling: touch; }
   td, th { padding: 6px 10px; }
@@ -22,9 +24,10 @@ export function lessonHtml(body: string, opts: { accent: string; cta: string }):
   details { margin: 10px 0; }
   summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   h2 { line-height: 1.3; } h3, h4 { line-height: 1.35; }
-  a { color: #93c5fd; }
-  .es-next { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; margin-top: 28px;
-             border: 0; border-radius: 16px; background: ${accent}; color: #fff; font: 700 16px -apple-system, Roboto, Arial, sans-serif; }
+  a { color: #9DB0FF; }
+  .es-next { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; margin-top: 32px;
+             border: 0; border-radius: 12px; background: ${accent}; color: #fff; font: 600 16px "Open Sans", -apple-system, Roboto, Arial, sans-serif; }
+  .es-next:active { transform: scale(0.97); }
   .es-next:active { transform: scale(0.98); }
 </style></head><body>
 <div class="desc">${body}</div>

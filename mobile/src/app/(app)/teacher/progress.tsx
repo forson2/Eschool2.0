@@ -128,13 +128,13 @@ export default function TeacherProgress() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Progress & earnings" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(range); setRefreshing(false); }} tintColor={palette.blue} />}
       >
         <Text style={styles.lead}>You earn from private lessons that families hire you for: a parent, or a learner paying for themselves. Here is how your lessons, learners and earnings are doing.</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={styles.chipsRow} accessibilityLabel="Time range">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24 }} contentContainerStyle={styles.chipsRow} accessibilityLabel="Time range">
           {RANGES.map(([k, l]) => (
             <Pressable key={k} testID={`range-${k}`} disabled={loading} onPress={() => { tap('select'); setRange(k); }} accessibilityRole="button" accessibilityState={{ selected: range === k }} style={[styles.chip, range === k && styles.chipOn]}>
               <Text style={[styles.chipText, range === k && { color: fgc('#fff') }]}>{l}</Text>
@@ -558,8 +558,8 @@ const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   error: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
-  chipsRow: { paddingHorizontal: 20, gap: 6, paddingVertical: 14 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  chipsRow: { paddingHorizontal: 24, gap: 6, paddingVertical: 14 },
+  chip: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
   chipOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   chipText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   mchip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.paper, justifyContent: 'center' },
@@ -571,20 +571,20 @@ const styles = StyleSheet.create({
   link: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
   big: { fontFamily: font.textHeavy, fontSize: 26, color: palette.ink },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  kpi: { width: '47%', flexGrow: 1, padding: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 4 },
+  kpi: { width: '47%', flexGrow: 1, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 4 },
   kpiOn: { borderColor: palette.blue, backgroundColor: '#F7F9FF' },
   kpiHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   kpiLabel: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted, flex: 1 },
   kpiValue: { fontFamily: font.textHeavy, fontSize: 20, color: palette.ink },
   delta: { fontFamily: font.textBold, fontSize: 12, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  chartEmpty: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 20 },
+  chartEmpty: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 24 },
   axis: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkMuted },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legLine: { width: 16, height: 3, borderRadius: 2 },
-  hl: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14, alignItems: 'flex-start' },
+  hl: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, alignItems: 'flex-start' },
   hlText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, marginBottom: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, marginBottom: 10 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   rowTight: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
@@ -595,11 +595,11 @@ const styles = StyleSheet.create({
   cell: { flex: 1, aspectRatio: 1, borderRadius: 4, backgroundColor: palette.paper },
   split: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: palette.paper },
   strip: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stripItem: { width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  stripItem: { width: '47%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   stripNum: { fontFamily: font.textHeavy, fontSize: 18, color: palette.ink },
   cols: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 110 },
   colWrap: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center', gap: 3 },
   colVal: { fontFamily: font.textBold, fontSize: 11, color: palette.inkSoft },
   col: { width: '80%', borderRadius: 6, backgroundColor: palette.blue },
-  foot: { flexDirection: 'row', gap: 8, marginTop: 20, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  foot: { flexDirection: 'row', gap: 8, marginTop: 20, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
 });

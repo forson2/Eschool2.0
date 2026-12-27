@@ -35,7 +35,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette, radii, type } from '@/constants/theme';
 import { dragSpring, rubber, Tap } from '@/components/motion';
 import { useFabRoom } from '@/components/shell/Notes';
-import { bgc, fgc } from '@/lib/appearance';
+import { fgc } from '@/lib/appearance';
 
 export const ROW_PRESSED = '#F2F0EA';
 
@@ -58,7 +58,7 @@ export function SettingsPage({ title, children, refreshing, onRefresh, footer, b
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.paper }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title={title} back={back} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: (footer ? 120 : 40) + insets.bottom + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 6, paddingBottom: (footer ? 120 : 40) + insets.bottom + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={palette.blue} /> : undefined}
@@ -96,7 +96,7 @@ export function PageState({ loading, error, onRetry }: { loading: boolean; error
 export function Group({ title, footer, children, style }: { title?: string; footer?: ReactNode; children: ReactNode; style?: object }) {
   const rows = Children.toArray(children).filter(isValidElement);
   return (
-    <View style={[{ marginTop: 26 }, style]}>
+    <View style={[{ marginTop: 32 }, style]}>
       {title ? <Text style={styles.groupTitle} accessibilityRole="header">{title}</Text> : null}
       <View style={styles.group}>
         {rows.map((row, i) => (
@@ -111,11 +111,12 @@ export function Group({ title, footer, children, style }: { title?: string; foot
   );
 }
 
-/** A coloured tile holding a row's icon. */
-export function Tile({ icon, color = palette.blue, size = 34 }: { icon: IconName; color?: string; size?: number }) {
+/** The kit's icon tile: blue tint with a blue line icon (red for a row that removes something). */
+export function Tile({ icon, color = palette.blue, size = 40 }: { icon: IconName; color?: string; size?: number }) {
+  const bad = color === palette.danger;
   return (
-    <View style={[styles.tile, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: color }]}>
-      <Icon name={icon} size={size * 0.54} color="#fff" stroke={2} />
+    <View style={[styles.tile, { width: size, height: size, borderRadius: 12, backgroundColor: bad ? palette.dangerSoft : palette.blueSoft }]}>
+      <Icon name={icon} size={20} color={bad ? palette.danger : palette.blue} stroke={2} />
     </View>
   );
 }
@@ -461,7 +462,7 @@ export function SmallButton({ title, onPress, danger, busy, icon }: { title: str
       accessibilityLabel={title}
       accessibilityState={{ busy }}
       hitSlop={6}
-      style={({ pressed }) => [styles.smallBtn, danger && { borderColor: bgc('rgba(200,55,45,0.35)') }, pressed && { backgroundColor: danger ? palette.dangerSoft : palette.blueSoft }]}
+      style={[styles.smallBtn, danger && { backgroundColor: palette.dangerSoft }]}
     >
       {busy ? <ActivityIndicator size="small" color={danger ? palette.danger : palette.blue} /> : icon ? <Icon name={icon} size={15} color={danger ? palette.danger : palette.blue} /> : null}
       <Text style={[styles.smallBtnText, danger && { color: palette.danger }]}>{title}</Text>
@@ -498,39 +499,39 @@ export function SaveBar({ visible, busy, onSave, onDiscard }: { visible: boolean
 }
 
 export const styles = StyleSheet.create({
-  groupTitle: { ...type.overline, marginBottom: 8, marginLeft: 4 },
-  group: { backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
-  groupFooter: { ...type.small, marginTop: 8, marginHorizontal: 4, lineHeight: 19 },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: palette.lineStrong, marginLeft: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 16, paddingVertical: 13, minHeight: 58 },
-  rowTitle: { fontFamily: font.textSemi, fontSize: 15.5, lineHeight: 21, color: palette.ink },
-  rowValue: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 18, color: palette.inkMuted, marginTop: 1 },
-  rowDesc: { fontFamily: font.text, fontSize: 13.5, lineHeight: 19, color: palette.inkMuted, marginTop: 3 },
+  groupTitle: { ...type.title, marginBottom: 16 },
+  group: { backgroundColor: palette.surface, borderRadius: 16, overflow: 'hidden', paddingVertical: 4 },
+  groupFooter: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, marginTop: 8, marginHorizontal: 4 },
+  hairline: { height: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 56 },
+  rowTitle: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  rowValue: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, marginTop: 2 },
+  rowDesc: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, marginTop: 2 },
   tile: { alignItems: 'center', justifyContent: 'center' },
-  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: font.textBold, fontSize: 12, color: '#fff' },
   track: { width: 50, height: 30, borderRadius: 15, padding: 3 },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', boxShadow: '0px 2px 5px rgba(13,23,48,0.25)' },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: palette.blue },
   pill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: radii.pill,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 12,
+    backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong,
   },
   pillOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   pillText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
-  fieldHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7, marginHorizontal: 2 },
-  fieldLabel: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
+  fieldHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  fieldLabel: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
   fieldCount: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkFaint },
   input: {
-    minHeight: 52, borderRadius: radii.field, borderWidth: 1, borderColor: palette.lineStrong, backgroundColor: palette.surface,
-    paddingHorizontal: 15, fontFamily: font.textMedium, fontSize: 16, color: palette.ink,
+    minHeight: 52, borderRadius: radii.field, borderWidth: 1.5, borderColor: palette.lineStrong, backgroundColor: palette.surface,
+    paddingHorizontal: 16, fontFamily: font.text, fontSize: 16, color: palette.ink,
     outlineWidth: 0, // the blue focus ring below replaces the browser's black one
   },
   inputFocused: { borderColor: palette.blue, boxShadow: `0px 0px 0px 4px ${palette.blueGlow}` },
   inputError: { borderColor: palette.danger },
   fieldError: { fontFamily: font.textMedium, fontSize: 13, color: palette.danger, marginTop: 6, marginHorizontal: 2 },
-  fieldHint: { fontFamily: font.text, fontSize: 13, color: palette.inkMuted, marginTop: 6, marginHorizontal: 2, lineHeight: 18 },
+  fieldHint: { fontFamily: font.text, fontSize: 12, color: palette.inkSoft, marginTop: 6, lineHeight: 16 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8, 14, 32, 0.45)' },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: palette.paper,
@@ -540,9 +541,9 @@ export const styles = StyleSheet.create({
   dragZone: { marginTop: -10, paddingTop: 10, marginHorizontal: -22, paddingHorizontal: 22 },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: palette.lineStrong, marginBottom: 16 },
   sheetTitle: { ...type.title, fontSize: 22, lineHeight: 28, marginBottom: 10 },
-  sheetBtn: { height: 54, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnQuiet: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  sheetBtnText: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
+  sheetBtn: { height: 48, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center' },
+  sheetBtnQuiet: { backgroundColor: palette.blueSoft },
+  sheetBtnText: { fontFamily: font.textSemi, fontSize: 16, color: '#fff' },
   toast: {
     position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 9, maxWidth: '88%',
     backgroundColor: palette.ink, paddingHorizontal: 18, paddingVertical: 13, borderRadius: radii.pill,
@@ -550,15 +551,15 @@ export const styles = StyleSheet.create({
   },
   toastText: { fontFamily: font.textSemi, fontSize: 14.5, color: '#fff', flexShrink: 1 },
   smallBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radii.pill,
-    borderWidth: 1, borderColor: 'rgba(37,99,235,0.35)', backgroundColor: palette.surface,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: 12,
+    backgroundColor: palette.blueSoft,
   },
-  smallBtnText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
+  smallBtnText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   saveBar: {
     position: 'absolute', left: 12, right: 12, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: palette.ink, borderRadius: 22, paddingHorizontal: 14, paddingTop: 12, marginBottom: 10,
+    backgroundColor: palette.ink, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, marginBottom: 10,
     boxShadow: '0px 16px 36px -12px rgba(13,23,48,0.55)',
   },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: radii.pill, paddingHorizontal: 20, height: 44 },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: radii.pill, paddingHorizontal: 24, height: 44 },
   saveBtnText: { fontFamily: font.textBold, fontSize: 15, color: palette.blueInk },
 });

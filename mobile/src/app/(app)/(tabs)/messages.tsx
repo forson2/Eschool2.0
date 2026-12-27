@@ -87,6 +87,9 @@ function Messages() {
 
   const header = (
     <View>
+      <Text style={styles.h1} accessibilityRole="header">
+        Messages
+      </Text>
       <View style={styles.search}>
         <Icon name="search" size={19} color={palette.inkMuted} />
         <TextInput
@@ -107,7 +110,7 @@ function Messages() {
       <Text style={styles.hint}>Friends, teachers and family who can message you.</Text>
       {isParent && quick.length && !found ? (
         <>
-          <Text style={[type.overline, { paddingHorizontal: 20, marginTop: 18, marginBottom: 8 }]}>Quick contacts</Text>
+          <Text style={[type.overline, { paddingHorizontal: 24, marginTop: 18, marginBottom: 8 }]}>Quick contacts</Text>
           <View style={styles.quick}>
             {quick.map((c) => (
               <Pressable
@@ -266,29 +269,30 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 14, padding: 32 },
   muted: { ...type.body, textAlign: 'center' },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, height: 52, paddingHorizontal: 16,
-    borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 24, height: 52, paddingHorizontal: 16,
+    borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong,
   },
-  callBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: 21, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  callText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
-  listHead: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, paddingHorizontal: 20, marginTop: 22, marginBottom: 2 },
-  searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, height: '100%', outlineStyle: 'none' } as object,
-  hint: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, paddingHorizontal: 24, marginTop: 8 },
+  h1: { ...type.hero, paddingHorizontal: 24, marginTop: 8, marginBottom: 24 },
+  callBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.blueSoft },
+  callText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  listHead: { ...type.title, paddingHorizontal: 24, marginTop: 32, marginBottom: 4 },
+  searchInput: { flex: 1, fontFamily: font.text, fontSize: 14, color: palette.ink, height: '100%', outlineStyle: 'none' } as object,
+  hint: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, paddingHorizontal: 24, marginTop: 8 },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 10, paddingHorizontal: 14, paddingVertical: 13,
-    borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 24, marginTop: 12, padding: 16,
+    borderRadius: 16, backgroundColor: palette.surface,
   },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  name: { flex: 1, fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
-  time: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
-  last: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkMuted },
+  name: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  time: { fontFamily: font.text, fontSize: 12, color: palette.inkSoft },
+  last: { flex: 1, fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 7, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: font.textBold, fontSize: 12, color: '#fff' },
-  empty: { marginHorizontal: 20, marginTop: 10, alignItems: 'center', padding: 28, gap: 6 },
+  empty: { marginHorizontal: 24, marginTop: 10, alignItems: 'center', padding: 28, gap: 6 },
   emptyTitle: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: palette.ink, marginTop: 10, textAlign: 'center' },
   emptyText: { ...type.body, fontSize: 14.5, lineHeight: 21, textAlign: 'center' },
-  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20 },
-  quickItem: { width: 84, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  quickName: { fontFamily: font.textBold, fontSize: 13, color: palette.ink, maxWidth: 76 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 24 },
+  quickItem: { width: 76, alignItems: 'center', gap: 6, paddingVertical: 8 },
+  quickName: { fontFamily: font.textSemi, fontSize: 12, color: palette.ink, maxWidth: 76 },
   quickNote: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkMuted, maxWidth: 76 },
 });

@@ -86,7 +86,7 @@ export function MenuList({ role, badges, onOpen, onLogout, skip = [] }: {
 }
 
 const styles = StyleSheet.create({
-  list: { marginTop: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
+  list: { marginTop: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 14, paddingVertical: 12, minHeight: 58 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.lineStrong },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   countText: { fontFamily: font.textHeavy, fontSize: 11.5, color: palette.danger },
   soon: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: palette.paper },
   soonText: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted },
-  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, height: 54, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'rgba(217,83,74,0.25)' },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16, height: 54, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'rgba(217,83,74,0.25)' },
   logoutText: { fontFamily: font.textBold, fontSize: 15.5, color: palette.danger },
 });

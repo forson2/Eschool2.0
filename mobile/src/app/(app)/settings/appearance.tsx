@@ -164,13 +164,13 @@ function MiniPhone({ kind }: { kind: ScreenMode }) {
 }
 
 const styles = StyleSheet.create({
-  preview: { borderRadius: 22, borderWidth: 1, padding: 18, gap: 2, marginBottom: 24 },
+  preview: { borderRadius: 16, borderWidth: 1, padding: 18, gap: 2, marginBottom: 24 },
   previewCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, padding: 12, marginTop: 14 },
   previewIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   previewBtn: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9, marginTop: 14 },
 
   sizes: { flexDirection: 'row', padding: 8, gap: 6 },
-  size: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', minHeight: 74 },
+  size: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, paddingVertical: 10, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', minHeight: 74 },
   sizeOn: { borderColor: palette.blue, backgroundColor: palette.blueSoft },
   sizeA: { fontFamily: font.textBold, color: palette.ink },
   sizeLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },

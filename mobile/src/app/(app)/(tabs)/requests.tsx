@@ -1,17 +1,18 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
 import { Avatar, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
+import { Tag, type TagKind } from '@/components/kit';
 import { Icon, type IconName } from '@/components/Icon';
 import { Tile } from '@/components/parent/parts';
 import { Toggle, useToast } from '@/components/settings/kit';
 import { Facts, TeacherForms, type Form } from '@/components/teacher/sheets';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, isDark, palette, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 import { day, dt, fmt, listOf, loadTeaching, money, needsReport, plural, type Eng, type Payment, type Profile, type Session } from '@/lib/teacher';
@@ -76,19 +77,11 @@ export default function RequestsScreen() {
   const mine = E.filter((e) => e.status === 'active');
   const waitPay = E.filter((e) => e.status === 'accepted');
   const sess: Sess[] = E.flatMap((e) => (e.sessions || []).map((s) => ({ ...s, eng: e })));
-  const week = now + 7 * 864e5;
   const upcoming = sess.filter((s) => {
     const d = dt(s.starts_at);
     return s.status === 'scheduled' && !!d && d.getTime() >= now - (s.minutes || 60) * 60000 && !needsReport(s, now);
   });
   const toReport = sess.filter((s) => needsReport(s, now));
-  let earned = 0;
-  let pendingPay = 0;
-  E.forEach((e) => (e.payments || []).forEach((x) => {
-    if (x.status === 'confirmed') earned += x.amount;
-    if (x.status === 'pending') pendingPay += x.amount;
-  }));
-  const done = sess.filter((s) => s.status === 'completed');
   const accepting = profile.accepting !== 0;
 
   const toggleAccepting = (on: boolean) => {
@@ -113,13 +106,16 @@ export default function RequestsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
-      <ScreenHeader back={false} title="Parent requests" />
+      <ScreenHeader back={false} title="Lesson requests" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
       >
-        <Text style={styles.lead}>Parents send you requests to teach their child. Accept or decline them here, then manage the families you teach, your lessons and what parents have paid.</Text>
+        <Text style={styles.h1} accessibilityRole="header">
+          {!eng ? 'Parent requests' : pend.length ? `${pend.length === 1 ? '1 family is' : `${pend.length} families are`} waiting` : 'No families waiting'}
+        </Text>
+        <Text style={styles.lead}>Parent requests to teach their child. Accept with your fee or decline, then book lessons once Eschool confirms the payment.</Text>
 
         <Surface style={styles.accept}>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -142,18 +138,6 @@ export default function RequestsScreen() {
 
         {eng ? (
           <>
-            <View style={styles.tiles}>
-              <Tile value={String(pend.length)} label="Waiting for you" sub={pend.length ? 'Answer soon' : 'All answered'} bg={palette.butter} />
-              <Tile value={String(mine.length)} label="Your learners" sub={waitPay.length ? `${waitPay.length} accepted, waiting to pay` : 'Paid and learning'} bg={palette.sky} />
-              <Tile value={String(upcoming.filter((s) => (dt(s.starts_at)?.getTime() ?? 0) <= week).length)} label="Lessons this week" sub={toReport.length ? `${toReport.length} to report` : 'Up to date'} bg={palette.lilac} />
-              <Tile value={String(done.length)} label="Lessons taught" sub={`${Math.round(done.reduce((a, s) => a + (s.minutes || 0), 0) / 6) / 10} hours`} bg={palette.mint} />
-            </View>
-            <View style={[styles.payTile]}>
-              <Text style={styles.meta}>Paid by parents</Text>
-              <Text style={styles.payValue}>{money(earned)}</Text>
-              <Text style={styles.meta}>{pendingPay ? `${money(pendingPay)} being checked` : 'Confirmed by eSchool'}</Text>
-            </View>
-
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
               {TABS.map((t) => {
                 const on = tab === t.key;
@@ -170,7 +154,6 @@ export default function RequestsScreen() {
                     accessibilityState={{ selected: on }}
                     style={[styles.tab, on && styles.tabOn]}
                   >
-                    <Icon name={t.icon} size={16} color={on ? '#fff' : palette.inkSoft} />
                     <Text style={[styles.tabText, on && { color: fgc('#fff') }]}>{t.label}</Text>
                     {count ? (
                       <View style={[styles.tabCount, on && { backgroundColor: bgc('rgba(255,255,255,0.25)') }]}>
@@ -218,7 +201,7 @@ export default function RequestsScreen() {
             <View style={styles.help}>
               <Icon name="bulb" size={16} color={palette.inkMuted} />
               <Text style={styles.helpText}>
-                How it works: a parent sends a request from their Teachers page. You accept with your fee, the parent pays eSchool with M-Pesa, and once eSchool confirms the payment the paid lessons appear here for you to book. After each lesson, record what happened so the parent gets a report. Keep all arrangements and payments on eSchool.
+                How it works: a family sends a request from their Teachers page. You accept with your fee, they pay Eschool with M-Pesa, and once Eschool confirms the payment you book the paid lessons here. Lessons happen in Eschool calls; Eschool sees from the call that a lesson was taught. Afterwards, write notes so the family gets a report.
               </Text>
             </View>
           </>
@@ -246,11 +229,12 @@ function Who({ e, sub, pill }: { e: Eng; sub: string; pill?: { text: string; ton
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.title}>{e.child.name} · {e.subject}</Text>
         <Text style={styles.meta}>{sub}</Text>
-        {pill ? <Text style={[styles.pill, PILL[pill.tone]]}>{pill.text}</Text> : null}
+        {pill ? <View style={{ flexDirection: 'row', marginTop: 6 }}><Tag label={pill.text} kind={TONE[pill.tone]} /></View> : null}
       </View>
     </View>
   );
 }
+const TONE: Record<'ok' | 'warn' | 'bad' | 'info' | 'plain', TagKind> = { ok: 'good', warn: 'warn', bad: 'bad', info: 'info', plain: 'muted' };
 const PILL = {
   ok: { color: fgc('#047857'), backgroundColor: bgc('#ECFDF5') },
   warn: { color: fgc('#B45309'), backgroundColor: bgc('#FFFBEB') },
@@ -263,17 +247,20 @@ function RequestCard({ e, onForm }: { e: Eng; onForm: (f: Form) => void }) {
   return (
     <Surface style={styles.card}>
       <View testID={`req-${e.id}`}>
-        <Who e={e} sub={`Asked by ${e.parent.name} (parent) · ${day(e.created_at)}`} pill={{ text: 'Waiting for you', tone: 'warn' }} />
+        <Who e={e} sub={`Asked by ${e.parent.name} (parent) · ${day(e.created_at)}`} pill={{ text: 'Waiting for you', tone: 'info' }} />
         <View style={{ marginTop: 12 }}>
           <Facts eng={e} />
         </View>
         {e.goals ? <Text style={styles.quote}><Text style={{ fontFamily: font.textBold }}>Goals: </Text>{e.goals}</Text> : null}
         {e.message ? <Text style={styles.quote}>“{e.message}”</Text> : null}
         <View style={styles.acts}>
-          <PillButton label="Accept" onPress={() => onForm({ kind: 'accept', eng: e })} testID={`accept-${e.id}`} />
-          <PillButton label="Decline" tone="danger" onPress={() => onForm({ kind: 'decline', eng: e })} testID={`decline-${e.id}`} />
-          <PillButton label="Ask the parent a question" tone="quiet" onPress={() => chat(e.parent.id)} />
+          <View style={{ flex: 1 }}><PillButton label="Accept" onPress={() => onForm({ kind: 'accept', eng: e })} testID={`accept-${e.id}`} /></View>
+          <View style={{ flex: 1 }}><PillButton label="Decline" tone="quiet" onPress={() => onForm({ kind: 'decline', eng: e })} testID={`decline-${e.id}`} /></View>
         </View>
+        <Pressable onPress={() => chat(e.parent.id)} accessibilityRole="button" style={styles.msgLink} hitSlop={6}>
+          <Icon name="message" size={18} color={palette.blueDeep} />
+          <Text style={styles.msgLinkText}>Message {e.parent.name.split(' ')[0]}</Text>
+        </Pressable>
       </View>
     </Surface>
   );
@@ -386,8 +373,9 @@ function Lessons({ toReport, upcoming, history, now, onForm }: { toReport: Sess[
 function LessonCard({ s, mode, now, onForm }: { s: Sess; mode: 'report' | 'upcoming' | 'past'; now: number; onForm: (f: Form) => void }) {
   const e = s.eng;
   const st: Record<string, [keyof typeof PILL, string]> = {
-    completed: ['ok', 'Taught'], missed: ['bad', 'Missed'], cancelled: ['plain', 'Cancelled'],
-    scheduled: mode === 'report' ? ['warn', 'Needs a report'] : ['info', 'Booked'],
+    // Eschool decides from the call whether a lesson was taught; until it has, the lesson is being checked
+    completed: ['ok', 'Taught'], missed: ['bad', 'Not taught'], review: ['warn', 'Being checked'], cancelled: ['plain', 'Cancelled'],
+    scheduled: mode === 'report' ? ['warn', 'Being checked'] : ['info', 'Booked'],
   };
   const [tone, label] = st[s.status] ?? ['plain', s.status];
   const soon = (dt(s.starts_at)?.getTime() ?? 0) < now + 15 * 60000;
@@ -401,9 +389,8 @@ function LessonCard({ s, mode, now, onForm }: { s: Sess; mode: 'report' | 'upcom
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <Text style={styles.title}>{e.child.name} · {e.subject}</Text>
-          <Text style={[styles.pill, PILL[tone], { marginTop: 0 }]}>{label}</Text>
+          <View style={{ flexDirection: 'row' }}><Tag label={label} kind={TONE[tone]} /></View>
           <Text style={styles.meta}>{fmt(s.starts_at, { hour: '2-digit', minute: '2-digit', hour12: false })} · {s.minutes} min{s.topic ? ` · ${s.topic}` : ''}</Text>
-          {s.link ? <Text style={styles.linkText} onPress={() => void Linking.openURL(s.link!)} numberOfLines={1}>{s.link}</Text> : null}
           {s.status === 'completed' || s.status === 'missed' || s.teacher_notes ? (
             <View style={styles.report}>
               {s.child_attended === 0 ? <Text style={styles.reportText}><Text style={{ fontFamily: font.textBold }}>{e.child.first_name} did not attend.</Text></Text> : null}
@@ -417,9 +404,10 @@ function LessonCard({ s, mode, now, onForm }: { s: Sess; mode: 'report' | 'upcom
       </View>
       {s.status === 'scheduled' ? (
         <View style={styles.acts}>
-          {mode === 'report' || soon ? <PillButton label="Record lesson" onPress={() => onForm({ kind: 'report', s, eng: e })} testID={`record-${s.id}`} /> : null}
-          <PillButton label={`Call ${e.child.first_name}`} tone="quiet" onPress={() => chat(e.child.id)} />
-          <PillButton label="Cancel" tone="danger" onPress={() => onForm({ kind: 'cancel', s, eng: e })} testID={`cancel-${s.id}`} />
+          {mode === 'report' ? <PillButton label="Write lesson notes" onPress={() => onForm({ kind: 'report', s, eng: e })} testID={`record-${s.id}`} /> : null}
+          {mode !== 'report' && soon ? <PillButton label="Join the Eschool call" onPress={() => chat(e.child.id)} /> : null}
+          {mode !== 'report' && !soon ? <PillButton label={`Message ${e.child.first_name}`} tone="quiet" onPress={() => chat(e.child.id)} /> : null}
+          {mode !== 'report' ? <PillButton label="Cancel" tone="quiet" onPress={() => onForm({ kind: 'cancel', s, eng: e })} testID={`cancel-${s.id}`} /> : null}
         </View>
       ) : null}
     </Surface>
@@ -432,7 +420,7 @@ function Payments({ eng }: { eng: Eng[] }) {
   const ok = rows.filter((p) => p.status === 'confirmed');
   const month = fmt(new Date().toISOString(), { month: 'short', year: 'numeric' });
   const thisMonth = ok.filter((p) => fmt(p.decided_at || p.created_at, { month: 'short', year: 'numeric' }) === month).reduce((a, p) => a + p.amount, 0);
-  const ST: Record<string, [keyof typeof PILL, string]> = { confirmed: ['ok', 'Confirmed'], pending: ['warn', 'Being checked by eSchool'], rejected: ['bad', 'Not confirmed'], cancelled: ['plain', 'Cancelled'] };
+  const ST: Record<string, [keyof typeof PILL, string]> = { confirmed: ['ok', 'Confirmed by Eschool'], pending: ['warn', 'Being checked by Eschool'], rejected: ['bad', 'Not confirmed'], cancelled: ['plain', 'Cancelled'] };
   return (
     <>
       <View style={[styles.tiles, { marginTop: 4 }]}>
@@ -449,7 +437,7 @@ function Payments({ eng }: { eng: Eng[] }) {
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={styles.title} numberOfLines={1}>{p.eng.child.name}</Text>
                   <Text style={styles.meta}>{plural(p.sessions, 'lesson')} of {p.eng.subject} · {p.eng.parent.name} · {day(p.decided_at || p.created_at)}</Text>
-                  <Text style={[styles.pill, PILL[tone]]}>{label}</Text>
+                  <View style={{ flexDirection: 'row', marginTop: 4 }}><Tag label={label} kind={TONE[tone]} /></View>
                 </View>
                 <Text style={styles.amount}>{money(p.amount)}</Text>
               </View>
@@ -460,7 +448,7 @@ function Payments({ eng }: { eng: Eng[] }) {
         <Empty icon="coins" title="No payments yet" text="When a parent pays for lessons with you, the payment shows here once eSchool has checked it." />
       )}
       <Text style={[styles.meta, { marginTop: 12 }]}>
-        These are the amounts parents paid eSchool for your lessons. eSchool pays teachers on its payout schedule; if a payment looks wrong, contact Help &amp; Support.
+        Amounts in KES that families paid Eschool for your lessons. Eschool keeps 15% of each lesson and pays the rest to your M-Pesa on the 1st of each month, for lessons taught. If a payment looks wrong, contact Help &amp; Support.
       </Text>
     </>
   );
@@ -484,23 +472,26 @@ function Empty({ icon, title, text }: { icon: IconName; title: string; text: str
 }
 
 const styles = StyleSheet.create({
-  lead: { ...type.body, fontSize: 15, lineHeight: 22 },
+  lead: { fontFamily: font.text, fontSize: 16, lineHeight: 24, color: palette.inkSoft, marginTop: 4, marginBottom: 16 },
   accept: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginTop: 16 },
   title: { fontFamily: font.textBold, fontSize: 15.5, lineHeight: 21, color: palette.ink },
   meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
   error: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 16 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
-  payTile: { marginTop: 8, padding: 14, borderRadius: 18, backgroundColor: palette.peach, gap: 1 },
+  payTile: { marginTop: 8, padding: 14, borderRadius: 16, backgroundColor: palette.peach, gap: 1 },
   payValue: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink },
   tabs: { gap: 8, paddingVertical: 18 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderRadius: 12 },
+  tabOn: { backgroundColor: isDark ? '#232B52' : '#14193B' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
+  h1: { ...type.hero, marginTop: 8 },
   tabCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   tabCountText: { fontFamily: font.textHeavy, fontSize: 11, color: palette.blue },
   card: { padding: 16, marginBottom: 12 },
   who: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  msgLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, marginTop: 4 },
+  msgLinkText: { fontFamily: font.textSemi, fontSize: 16, color: palette.blueDeep },
   pill: { alignSelf: 'flex-start', fontFamily: font.textBold, fontSize: 12, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', marginTop: 6 },
   quote: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, backgroundColor: palette.paper, borderRadius: 12, padding: 12, marginBottom: 10 },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
@@ -522,8 +513,8 @@ const styles = StyleSheet.create({
   reportText: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft },
   amount: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   empty: { alignItems: 'center', gap: 8, padding: 22, marginBottom: 12 },
-  emptyIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  help: { flexDirection: 'row', gap: 10, marginTop: 18, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  emptyIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  help: { flexDirection: 'row', gap: 10, marginTop: 18, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   helpText: { flex: 1, fontFamily: font.textMedium, fontSize: 13, lineHeight: 19, color: palette.inkMuted },
 });
 

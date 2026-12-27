@@ -106,7 +106,7 @@ export default function StrategyGuide() {
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
       <ScreenHeader title={s.title} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 110 + fabRoom, gap: 14 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 110 + fabRoom, gap: 14 }} showsVerticalScrollIndicator={false}>
         <View style={styles.top}>
           <View style={[styles.icon, { backgroundColor: tint.bg }]}>
             <Icon name={ICON[s.id] ?? ('bulb' as IconName)} size={24} color={tint.fg} />
@@ -207,12 +207,12 @@ function SectionHead({ icon, title, right }: { icon: IconName; title: string; ri
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   lead: { ...type.body, fontSize: 16, lineHeight: 25, color: palette.ink },
-  section: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
+  section: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   h3: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, backgroundColor: palette.paper },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12, backgroundColor: palette.paper },
   stepNo: { width: 26, height: 26, borderRadius: 13, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' },
   stepNoText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft },
   stepText: { flex: 1, fontFamily: font.textSemi, fontSize: 14.5, lineHeight: 20, color: palette.ink },

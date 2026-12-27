@@ -109,7 +109,7 @@ export function AdminHome() {
           </View>
         </Animated.View>
 
-        <Animated.View style={[{ paddingHorizontal: 20 }, body]}>
+        <Animated.View style={[{ paddingHorizontal: 24 }, body]}>
           {error ? <Problem text={error} onRetry={() => void load()} /> : null}
           {!d && !error ? <Loading /> : null}
           {d ? (
@@ -385,9 +385,9 @@ function Bars({ values, color, label }: { values: number[]; color: string; label
 }
 
 const st = StyleSheet.create({
-  hero: { paddingHorizontal: 20, paddingBottom: 4 },
+  hero: { paddingHorizontal: 24, paddingBottom: 4 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#FF5A4E',
     borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center',
@@ -396,7 +396,7 @@ const st = StyleSheet.create({
   kicker: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkMuted, marginTop: 22 },
   hello: { ...type.hero, fontSize: 30, lineHeight: 36, marginTop: 2 },
   lead: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  act: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1 },
+  act: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
   act_ok: { backgroundColor: palette.surface, borderColor: palette.line },
   act_red: { backgroundColor: '#FFF7F6', borderColor: 'rgba(217,83,74,0.22)' },
   act_amber: { backgroundColor: '#FFFBF0', borderColor: 'rgba(242,163,58,0.3)' },

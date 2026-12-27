@@ -90,7 +90,7 @@ export default function PlansScreen() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Plans" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
       >
@@ -311,7 +311,7 @@ function Buy({ plan, days, o, onClose, onDone }: { plan: Plan; days: number; o: 
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 22, padding: 18, gap: 6, marginTop: 4 },
+  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', borderRadius: 16, padding: 18, gap: 6, marginTop: 4 },
   kicker: { ...type.overline, color: '#6A55C8' },
   heroTitle: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 24, color: palette.ink },
   heroText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft },
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   heroBtnText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
   info: { flexDirection: 'row', gap: 10, backgroundColor: palette.sky, borderRadius: 16, padding: 12 },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
-  card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 12, borderWidth: 1, borderColor: palette.line },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: 'transparent' },
   cardTop: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   planIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   planName: { fontFamily: font.display, fontSize: 20, color: palette.ink },
@@ -338,12 +338,12 @@ const styles = StyleSheet.create({
   payTitle: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
   pill: { borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 3 },
   pillText: { fontFamily: font.textBold, fontSize: 11.5 },
-  small: { height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: palette.paper, justifyContent: 'center' },
+  small: { height: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.paper, justifyContent: 'center' },
   smallText: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
   scrim: { flex: 1, backgroundColor: 'rgba(15,22,38,0.45)', justifyContent: 'flex-end' },
   panel: { backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, padding: 20, maxHeight: '90%' },
   panelTitle: { fontFamily: font.display, fontSize: 20, color: palette.ink },
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   input: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 46 },
 });

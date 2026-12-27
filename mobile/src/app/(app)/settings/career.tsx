@@ -134,6 +134,6 @@ export default function CareerSettings() {
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 16 },
-  tip: { flexDirection: 'row', gap: 9, alignItems: 'flex-start', backgroundColor: '#FDF4DF', borderRadius: 14, padding: 12, marginTop: 10 },
+  tip: { flexDirection: 'row', gap: 9, alignItems: 'flex-start', backgroundColor: '#FDF4DF', borderRadius: 12, padding: 12, marginTop: 10 },
   tipText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: '#7A4E0A' },
 });

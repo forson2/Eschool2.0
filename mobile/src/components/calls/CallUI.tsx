@@ -275,8 +275,8 @@ function AddPeople({ open, have, room, onClose, onAdd }: { open: boolean; have: 
 
 const st = StyleSheet.create({
   incoming: {
-    position: 'absolute', left: 12, right: 12, zIndex: 50, padding: 16, borderRadius: 24, backgroundColor: palette.surface,
-    borderWidth: 1, borderColor: palette.line, boxShadow: '0px 18px 40px -16px rgba(13, 23, 48, 0.45)',
+    position: 'absolute', left: 12, right: 12, zIndex: 50, padding: 16, borderRadius: 16, backgroundColor: palette.surface,
+    borderWidth: 1, borderColor: 'transparent', boxShadow: '0px 18px 40px -16px rgba(13, 23, 48, 0.45)',
   },
   inName: { fontFamily: font.textBold, fontSize: 16.5, color: palette.ink },
   inWhat: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 18, color: palette.inkMuted, marginTop: 2 },
@@ -305,6 +305,6 @@ const st = StyleSheet.create({
   box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   hint: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkMuted, paddingVertical: 10 },
-  addBtn: { marginTop: 12, height: 52, borderRadius: 18, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { marginTop: 12, height: 52, borderRadius: 16, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   addBtnText: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
 });

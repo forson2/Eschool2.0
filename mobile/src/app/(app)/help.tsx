@@ -8,7 +8,7 @@ import { tap } from '@/components/auth/Buttons';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceRow, Sheet, useToast } from '@/components/settings/kit';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type, isDark } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import {
   CATEGORIES, PRIORITIES, TEACHER_CATEGORIES, TEACHER_FAQ, TEACHER_PRIORITIES, TEACHER_TOPICS, TOPICS, faq, matchFaq, parseTime, statusOf, when,
@@ -232,7 +232,7 @@ export default function HelpScreen() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Help & Support" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -557,25 +557,25 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
-  safety: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: palette.dangerSoft, marginTop: 8 },
+  safety: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 12, backgroundColor: palette.dangerSoft, marginTop: 8 },
   hero: { marginTop: 2 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },
   heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
   tabs: { flexDirection: 'row', gap: 6, paddingVertical: 14 },
-  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 42, paddingHorizontal: 8, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft, flexShrink: 1 },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 44, paddingHorizontal: 8, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 0 },
+  tabOn: { backgroundColor: isDark ? palette.blue : '#14193B' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft, flexShrink: 1 },
   count: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   countText: { fontFamily: font.textBold, fontSize: 10.5, color: palette.inkSoft },
-  card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   h2: { fontFamily: font.textBold, fontSize: 17, color: palette.ink },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   fchip: { height: 32, paddingHorizontal: 11, borderRadius: radii.pill, backgroundColor: palette.paper, justifyContent: 'center' },
   fchipOn: { backgroundColor: palette.ink },
   fchipText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft },
-  ticket: { borderRadius: 18, borderWidth: 1, borderColor: palette.line, padding: 12, gap: 10 },
+  ticket: { borderRadius: 16, borderWidth: 1, borderColor: palette.line, padding: 12, gap: 10 },
   ticketHead: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   tIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   tSubject: { fontFamily: font.textBold, fontSize: 15, lineHeight: 21, color: palette.ink },
@@ -585,17 +585,17 @@ const styles = StyleSheet.create({
   step: { alignItems: 'center', gap: 4 },
   stepDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: palette.line, alignItems: 'center', justifyContent: 'center' },
   stepLine: { flex: 1, height: 2, backgroundColor: palette.line, marginBottom: 18 },
-  msgMe: { backgroundColor: palette.blueSoft, borderRadius: 14, padding: 12, gap: 4 },
-  msgTeam: { backgroundColor: palette.mint, borderRadius: 14, padding: 12, gap: 4 },
+  msgMe: { backgroundColor: palette.blueSoft, borderRadius: 12, padding: 12, gap: 4 },
+  msgTeam: { backgroundColor: palette.mint, borderRadius: 12, padding: 12, gap: 4 },
   msgText: { ...type.body, fontSize: 14.5, lineHeight: 21, color: palette.ink },
-  wait: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: palette.paper, borderRadius: 14, padding: 10 },
+  wait: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: palette.paper, borderRadius: 12, padding: 10 },
   acts: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  small: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 13 },
+  small: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 12 },
   smallText: { fontFamily: font.textBold, fontSize: 13 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.paper, borderRadius: 26, paddingHorizontal: 14, height: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.paper, borderRadius: 16, paddingHorizontal: 14, height: 48 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, height: '100%' },
   group: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
-  q: { backgroundColor: palette.paper, borderRadius: 14, padding: 12, gap: 8 },
+  q: { backgroundColor: palette.paper, borderRadius: 12, padding: 12, gap: 8 },
   qHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   qText: { flex: 1, fontFamily: font.textBold, fontSize: 14.5, lineHeight: 20, color: palette.ink },
   answer: { ...type.body, fontSize: 14.5, lineHeight: 21 },
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   err: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.danger },
   select: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   selectText: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
-  suggest: { backgroundColor: palette.sky, borderRadius: 14, padding: 12, gap: 6 },
+  suggest: { backgroundColor: palette.sky, borderRadius: 12, padding: 12, gap: 6 },
   prios: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   prio: { width: '48%', flexGrow: 1, borderRadius: 16, borderWidth: 1.5, borderColor: palette.line, padding: 10, gap: 4 },
   prioDot: { width: 9, height: 9, borderRadius: 5 },
@@ -616,6 +616,6 @@ const styles = StyleSheet.create({
   sendText: { fontFamily: font.textBold, fontSize: 15, color: '#fff' },
   bad: { backgroundColor: palette.dangerSoft, borderRadius: 12, padding: 10 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 24 },
-  emptyIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
 });

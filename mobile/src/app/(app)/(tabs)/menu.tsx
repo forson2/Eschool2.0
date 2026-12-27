@@ -49,7 +49,7 @@ function MenuPage() {
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Menu" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
         <Pressable
           testID="menu-me"
           onPress={() => open(settingsTo ?? '/settings')}
@@ -81,7 +81,7 @@ function MenuPage() {
 }
 
 const styles = StyleSheet.create({
-  me: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   name: { fontFamily: font.textBold, fontSize: 18, color: palette.ink },
   sub: { fontFamily: font.textMedium, fontSize: 13, color: palette.inkMuted, marginTop: 2 },
 });

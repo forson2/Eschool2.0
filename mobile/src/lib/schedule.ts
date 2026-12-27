@@ -61,8 +61,20 @@ export function timeRange(it: Item) {
 }
 export const lengthText = (min: number) => (min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`);
 
+/** The design kit's event colours (the server still sends its own; these replace them on screen). */
+export const KIND_COLORS: Record<string, string> = {
+  live: '#B3261E', lesson: '#0F766E', class: '#3B55D4', practical: '#0E6F86', exam: '#B4306B', deadline: '#8A5200',
+  marking: '#6D3FC4', meeting: '#2B6E99', office: '#475569', personal: '#475569', study: '#3F6B1F',
+};
+
 export function loadSchedule(api: EschoolApi, from: string, to: string) {
-  return api.old<Schedule>(`/api/teacher/schedule?from=${from}&to=${to}`);
+  return api.old<Schedule>(`/api/teacher/schedule?from=${from}&to=${to}`).then((s) => {
+    if (!s) return s;
+    const kinds: Schedule['kinds'] = {};
+    for (const [k, v] of Object.entries(s.kinds || {})) kinds[k] = { ...v, color: KIND_COLORS[k] ?? v.color };
+    const items = (s.items || []).map((it) => (it.kind && KIND_COLORS[it.kind] ? { ...it, color: KIND_COLORS[it.kind] } : it));
+    return { ...s, kinds, items };
+  });
 }
 
 export type EventForm = {

@@ -39,5 +39,5 @@ export function Wordmark({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  name: { fontFamily: font.textHeavy, includeFontPadding: false },
+  name: { fontFamily: font.brand, includeFontPadding: false },
 });

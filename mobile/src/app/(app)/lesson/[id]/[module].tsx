@@ -32,10 +32,10 @@ function leaveTo(nav: { getState: () => NavState | undefined }, courseId: string
   else router.replace({ pathname: '/course/[id]', params: { id: courseId } });
 }
 
-const INK = '#E8EDF2';
-const INK_SOFT = 'rgba(232, 237, 242, 0.66)';
-const CARD = 'rgba(255, 255, 255, 0.05)';
-const LINE = 'rgba(255, 255, 255, 0.10)';
+const INK = '#EDF0FB';
+const INK_SOFT = '#A9B1D3';
+const CARD = '#1A1F38';
+const LINE = '#2E3557';
 const GOOD = '#34D399';
 const BAD = '#F87171';
 
@@ -486,34 +486,34 @@ const styles = StyleSheet.create({
   h2: { fontFamily: font.display, fontSize: 26, lineHeight: 31, color: INK, textAlign: 'center' },
   lockBadge: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: CARD, borderWidth: 1, borderColor: LINE },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 },
-  close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
-  topSub: { fontFamily: font.textBold, fontSize: 11, letterSpacing: 1.2, color: INK_SOFT },
-  topTitle: { fontFamily: font.display, fontSize: 19, lineHeight: 24, color: INK, marginTop: 1 },
-  tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginTop: 12, padding: 4, borderRadius: 14, backgroundColor: CARD },
-  tab: { flex: 1, height: 38, borderRadius: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  tabOn: { backgroundColor: '#fff' },
-  tabText: { fontFamily: font.textBold, fontSize: 14, color: INK_SOFT },
-  readTrack: { height: 3, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 12 },
+  close: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  topSub: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: INK_SOFT },
+  topTitle: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: INK },
+  tabs: { flexDirection: 'row', gap: 6, marginHorizontal: 16, marginTop: 12, padding: 4, borderRadius: 12, backgroundColor: CARD },
+  tab: { flex: 1, height: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tabOn: { backgroundColor: '#4361EE' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: INK_SOFT },
+  readTrack: { height: 3, backgroundColor: LINE, marginTop: 12 },
   readFill: { height: 3 },
-  intro: { flexDirection: 'row', gap: 14, alignItems: 'center', padding: 16, borderRadius: 20, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, marginBottom: 14 },
+  intro: { flexDirection: 'row', gap: 14, alignItems: 'center', padding: 16, borderRadius: 16, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, marginBottom: 14 },
   introIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  introTitle: { fontFamily: font.display, fontSize: 19, lineHeight: 24, color: INK },
+  introTitle: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: INK },
   introText: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: INK_SOFT },
   retake: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)' },
   retakeText: { fontFamily: font.textBold, fontSize: 13, color: '#fff' },
-  q: { padding: 18, borderRadius: 20, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, marginBottom: 12 },
-  qNum: { fontFamily: font.textBold, fontSize: 11, letterSpacing: 1.2, color: INK_SOFT },
-  qText: { fontFamily: font.textSemi, fontSize: 17, lineHeight: 24, color: INK, marginTop: 6 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 14, borderWidth: 1.5, borderColor: LINE, backgroundColor: 'rgba(255,255,255,0.02)' },
+  q: { padding: 18, borderRadius: 16, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, marginBottom: 12 },
+  qNum: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: INK_SOFT },
+  qText: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: INK, marginTop: 8 },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, borderWidth: 1.5, borderColor: LINE, backgroundColor: 'rgba(255,255,255,0.02)' },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: 'rgba(255,255,255,0.32)', alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  optText: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, lineHeight: 21, color: INK },
+  optText: { flex: 1, fontFamily: font.text, fontSize: 16, lineHeight: 24, color: INK },
   verdict: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, marginTop: 12 },
   explain: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: INK_SOFT, marginTop: 6 },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: 'rgba(11, 22, 38, 0.96)', borderTopWidth: 1, borderTopColor: LINE, gap: 8 },
-  hint: { fontFamily: font.textSemi, fontSize: 13, color: '#FBBF24', textAlign: 'center' },
-  btn: { height: 54, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  btnText: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, backgroundColor: 'rgba(14, 17, 34, 0.97)', borderTopWidth: 1, borderTopColor: LINE, gap: 8 },
+  hint: { fontFamily: font.textSemi, fontSize: 13, color: '#F9B233', textAlign: 'center' },
+  btn: { height: 48, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btnText: { fontFamily: font.textSemi, fontSize: 16, color: '#fff' },
   note: {
     position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16,
     backgroundColor: '#3A2E0B', boxShadow: '0px 12px 32px -12px rgba(0,0,0,0.6)',

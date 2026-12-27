@@ -80,7 +80,7 @@ export default function People() {
       <FlatList
         data={people}
         keyExtractor={(p) => String(p.id)}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl

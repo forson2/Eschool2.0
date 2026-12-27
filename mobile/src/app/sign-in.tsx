@@ -12,7 +12,7 @@ import { FieldLink, RevealButton, TextField } from '@/components/auth/TextField'
 import { useEntrance } from '@/components/auth/useEntrance';
 import { useShake } from '@/components/motion';
 import { Wordmark } from '@/components/brand/Logo';
-import { font, palette, radii, type } from '@/constants/theme';
+import { brandBlue, font, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -176,7 +176,7 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.blue },
+  screen: { flex: 1, backgroundColor: brandBlue },
   art: { position: 'absolute', right: 10 },
   heroText: { position: 'absolute', left: 24, right: 24 },
   heroTitle: { ...type.hero, color: palette.onBlue },

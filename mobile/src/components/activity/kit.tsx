@@ -261,15 +261,15 @@ const styles = StyleSheet.create({
     borderRadius: 16, borderWidth: 1, borderColor: palette.lineStrong, backgroundColor: palette.surface, padding: 14,
     fontFamily: font.text, fontSize: 16, lineHeight: 23, color: palette.ink,
   },
-  note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 14, marginTop: 12 },
+  note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 12, marginTop: 12 },
   noteText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20 },
   btn: { height: 52, borderRadius: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnText: { fontFamily: font.textBold, fontSize: 15.5 },
-  topic: { borderRadius: 18, borderWidth: 1.5, padding: 16, gap: 6 },
+  topic: { borderRadius: 16, borderWidth: 1.5, padding: 16, gap: 6 },
   topicText: { fontFamily: font.display, fontSize: 21, lineHeight: 27, color: palette.ink },
   friend: {
     flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4, paddingRight: 14, height: 40, borderRadius: 20,
-    borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface,
+    borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface,
   },
   friendText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   toast: {

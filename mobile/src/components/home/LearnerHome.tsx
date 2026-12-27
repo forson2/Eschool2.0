@@ -2,7 +2,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, type LearnerShell } from '@eschool/shared';
 
@@ -11,7 +12,7 @@ import { useEntrance } from '@/components/auth/useEntrance';
 import { Avatar, Bar, IconBadge, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { PersonRow } from '@/components/home/PersonRow';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
-import { font, palette, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type, isDark } from '@/constants/theme';
 import {
   courseStatus,
   coursesToShow,
@@ -24,16 +25,20 @@ import {
 } from '@/lib/learner';
 import { useSession } from '@/lib/session';
 import { getCourses, stateFrom, type CourseSummary } from '@/lib/courses';
-import { grades as gradesOf, overview } from '@/lib/progress';
+import { grades as gradesOf, overview, shortCourseName } from '@/lib/progress';
 import { nairobiDateKey } from '@/lib/learner';
 import { loadSchedule, timeRange, type Schedule } from '@/lib/schedule';
 import { MenuButton } from '@/components/shell/MenuDrawer';
-import Svg, { Circle } from 'react-native-svg';
 import { Sheet } from '@/components/settings/kit';
 import { getItem, setItem } from '@/lib/storage';
-import { Tap } from '@/components/motion';
+import { FillBar, PopIn, Tap } from '@/components/motion';
+import { Note, Thread } from '@/components/kit';
+import { Wordmark } from '@/components/brand/Logo';
+import { COURSES } from '@/constants/courses';
 import { useFabRoom } from '@/components/shell/Notes';
-import { bgc, fgc } from '@/lib/appearance';
+import { fgc } from '@/lib/appearance';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 type Data = {
   shell: LearnerShell;
@@ -144,6 +149,8 @@ export function LearnerHome() {
   const shell = data?.shell;
   const stats = data && shell ? homeStats(data.items, shell) : null;
   const courses = data && shell ? coursesToShow(data.items, shell) : [];
+  // the course you're furthest into and haven't finished: the navy card at the top
+  const resume = courses.find((c) => c.enrollment.progress > 0 && c.enrollment.progress < 100) ?? null;
   const starter = data?.starter;
   const showStarter = !!starter?.success && !starter.all_done && (starter.steps || []).length > 0;
   const won = !!starter?.success && starter.just_finished && !hideWin;
@@ -164,6 +171,7 @@ export function LearnerHome() {
           {/* menu, the Eschool name, notifications and you; then search */}
           <View style={styles.topRow}>
             <MenuButton bare />
+            <Wordmark size={22} color={palette.ink} style={{ marginLeft: 2 }} />
             <View style={{ flex: 1 }} />
             <Pressable
               onPress={() => {
@@ -175,7 +183,7 @@ export function LearnerHome() {
               accessibilityLabel={data?.unread ? `Notifications, ${data.unread} unread` : 'Notifications'}
               style={({ pressed }) => [styles.bell, pressed && { backgroundColor: palette.blueSoft }]}
             >
-              <Icon name="bell" size={24} color={palette.ink} />
+              <Icon name="bell" size={24} color={palette.ink} stroke={2} />
               {data?.unread ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{data.unread > 9 ? '9+' : data.unread}</Text>
@@ -193,14 +201,20 @@ export function LearnerHome() {
               accessibilityLabel="Your profile"
               style={({ pressed }) => [styles.me, pressed && { opacity: 0.8 }]}
             >
-              <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
+              <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={36} />
             </Pressable>
           </View>
-          <Text style={styles.hello}>{timeGreeting()}</Text>
-          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>{name}</Text>
+          <Text style={styles.hello} accessibilityRole="header">
+            {timeGreeting()}, {name}
+          </Text>
+          {shell?.quote_text ? (
+            <Text style={styles.quote}>
+              “{shell.quote_text}” {shell.quote_author}
+            </Text>
+          ) : null}
           <View style={styles.searchRow}>
             <View style={styles.searchBox}>
-              <Icon name="search" size={20} color={palette.inkSoft} />
+              <Icon name="search" size={20} color={palette.inkSoft} stroke={2} />
               <TextInput
                 testID="home-search"
                 value={search}
@@ -209,7 +223,7 @@ export function LearnerHome() {
                   router.navigate({ pathname: '/courses', params: { q: search.trim() } });
                   setSearch('');
                 }}
-                placeholder="Search courses, subjects…"
+                placeholder="Search courses"
                 placeholderTextColor={palette.inkFaint}
                 returnKeyType="search"
                 autoCorrect={false}
@@ -227,7 +241,7 @@ export function LearnerHome() {
               accessibilityLabel="Browse courses by grade and sort"
               style={({ pressed }) => [styles.filter, pressed && { backgroundColor: palette.blueSoft }]}
             >
-              <Icon name="sliders" size={20} color={palette.ink} />
+              <Icon name="sliders" size={20} color={palette.blueDeep} stroke={2} />
             </Pressable>
           </View>
           {showStarter && !won && starter ? (
@@ -248,17 +262,10 @@ export function LearnerHome() {
                 <Text style={styles.gsStripTitle}>
                   Getting started <Text style={styles.gsStripCount}>· {starter.done} of {starter.steps.length} done</Text>
                 </Text>
-                <Bar value={Math.round((100 * starter.done) / starter.steps.length)} color={palette.blue} height={5} />
+                <Thread total={starter.steps.length} done={starter.done} size={8} />
               </View>
-              <Icon name="chevronRight" size={17} color={palette.blue} stroke={2.3} />
+              <Icon name="chevronRight" size={18} color={palette.inkSoft} stroke={2} />
             </Pressable>
-          ) : shell?.quote_text ? (
-            <View style={styles.quoteCard}>
-              <Icon name="sparkle" size={16} color={palette.blue} />
-              <Text style={styles.quote}>
-                {shell.quote_text} <Text style={styles.quoteBy}>— {shell.quote_author}</Text>
-              </Text>
-            </View>
           ) : null}
         </Animated.View>
 
@@ -271,33 +278,26 @@ export function LearnerHome() {
             </View>
           ) : null}
 
+          {resume ? <ResumeCard enrollment={resume.enrollment} course={resume.course} /> : null}
+
           {stats ? (
-            <Pressable
+            <Tap
               testID="open-progress"
-              onPress={() => {
-                tap('light');
-                router.navigate('/progress');
-              }}
+              scaleTo={0.98}
+              onPress={() => router.navigate('/progress')}
               accessibilityRole="button"
               accessibilityLabel={`Your progress: ${stats.activeCourses} active courses, ${stats.avgProgress}% average progress, module streak ${stats.moduleStreak}. Open Progress`}
-              style={({ pressed }) => pressed && { transform: [{ scale: 0.99 }], opacity: 0.95 }}
+              style={styles.prog}
             >
-              <Surface style={styles.prog}>
-                <View style={styles.progTop}>
-                  <Ring pct={stats.avgProgress} />
-                  <View style={{ flex: 1, gap: 10 }}>
-                    <MiniStat icon="book" bg={palette.sky} fg="#2F6FC2" value={String(stats.activeCourses)} label={stats.activeCourses === 1 ? 'Active course' : 'Active courses'} />
-                    <MiniStat
-                      icon="flame"
-                      bg={palette.peach}
-                      fg="#C8602D"
-                      value={`${stats.moduleStreak} ${stats.moduleStreak === 1 ? 'day' : 'days'}`}
-                      label="Module streak"
-                    />
-                  </View>
+              {/* the progress card: average progress as a ring, then active courses and the module streak */}
+              <View style={styles.progTop}>
+                <Ring pct={stats.avgProgress} />
+                <View style={{ flex: 1, gap: 12 }}>
+                  <MiniStat icon="book" bg={palette.blueSoft} fg={palette.blue} value={String(stats.activeCourses)} label={stats.activeCourses === 1 ? 'Active course' : 'Active courses'} />
+                  <MiniStat icon="flame" bg={palette.butter} fg={fgc('#B45309')} value={`${stats.moduleStreak} ${stats.moduleStreak === 1 ? 'day' : 'days'}`} label="Module streak" />
                 </View>
-              </Surface>
-            </Pressable>
+              </View>
+            </Tap>
           ) : null}
 
           <Animated.View style={later}>
@@ -332,39 +332,40 @@ export function LearnerHome() {
               <>
                 <SectionTitle title="My courses" action="All courses" onAction={() => router.push('/courses')} />
                 {courses.length ? (
-                  <Surface>
-                    {courses.map(({ enrollment, course }, i) => {
+                  <View style={{ gap: 12 }}>
+                    {courses.map(({ enrollment, course }) => {
                       const status = courseStatus(enrollment.progress);
+                      const tint = status === 'Completed' ? palette.teal : course.color || palette.blue;
                       return (
-                        <Pressable
+                        <Tap
                           key={course.id}
-                          onPress={() => {
-                            tap('light');
-                            router.push({ pathname: '/course/[id]', params: { id: course.id } });
-                          }}
-                          style={({ pressed }) => [styles.course, i > 0 && styles.divider, pressed && { opacity: 0.7 }]}
+                          scaleTo={0.98}
+                          onPress={() => router.push({ pathname: '/course/[id]', params: { id: course.id } })}
+                          style={styles.course}
                           accessibilityRole="button"
                           accessibilityLabel={`${course.name}, ${status}, ${enrollment.progress}%`}
                         >
-                          <IconBadge name={course.icon} color={course.color} bg={`${course.color}18`} size={46} />
-                          <View style={{ flex: 1, gap: 6 }}>
-                            <Text style={styles.courseName} numberOfLines={2}>
-                              {course.name}
-                            </Text>
-                            <View style={styles.courseMeta}>
-                              <View style={{ flex: 1 }}>
-                                <Bar value={enrollment.progress} color={status === 'Completed' ? palette.teal : palette.blue} />
-                              </View>
-                              <Text style={styles.coursePct}>{enrollment.progress}%</Text>
+                          <View style={styles.courseTop}>
+                            <View style={[styles.courseTile, { backgroundColor: tint }]}>
+                              <Icon name={course.icon} size={22} color={fgc('#fff')} stroke={2} />
                             </View>
-                            <Text style={[styles.status, status === 'Completed' && { color: palette.teal }, status === 'In progress' && { color: palette.blue }]}>
-                              {status === 'Completed' ? '✓ Completed' : status}
-                            </Text>
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text style={styles.courseName} numberOfLines={2}>
+                                {shortCourseName(course.name)}
+                              </Text>
+                              <Text style={[styles.status, status === 'Completed' && { color: palette.teal }]}>
+                                {course.name.match(/Grade\s+\d+/i)?.[0] ?? course.code} · {status}
+                              </Text>
+                            </View>
+                            <Text style={styles.coursePct}>{enrollment.progress}%</Text>
                           </View>
-                        </Pressable>
+                          <View style={styles.track}>
+                            <FillBar value={enrollment.progress} color={tint} />
+                          </View>
+                        </Tap>
                       );
                     })}
-                  </Surface>
+                  </View>
                 ) : (
                   <Surface style={styles.empty}>
                     <IconBadge name="book" size={52} />
@@ -392,19 +393,19 @@ export function LearnerHome() {
                     </View>
                   </View>
                   {requests ? (
-                    <Pressable
+                    <Tap
                       onPress={() => router.push('/profile')}
                       accessibilityRole="button"
                       testID="friend-requests-link"
-                      style={({ pressed }) => [styles.requests, pressed && { opacity: 0.8 }]}
+                      style={styles.requests}
                     >
-                      <Icon name="userPlus" size={18} color={palette.blue} />
                       <Text style={styles.requestsText}>
                         {requests} friend request{requests === 1 ? '' : 's'} waiting
                       </Text>
-                      <Text style={styles.review}>Review</Text>
-                      <Icon name="chevronRight" size={16} color={palette.blue} stroke={2.2} />
-                    </Pressable>
+                      <View style={styles.review}>
+                        <Text style={styles.reviewText}>Review</Text>
+                      </View>
+                    </Tap>
                   ) : null}
                   {data.people.length ? (
                     <View style={styles.divider}>
@@ -418,15 +419,27 @@ export function LearnerHome() {
                   )}
                 </Surface>
 
-                <View style={[styles.account, { marginBottom: 20 + fabRoom }]}>
-                  <Text style={styles.meta} numberOfLines={1}>
-                    Signed in as {shell?.email ?? user?.email}
-                  </Text>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <PillButton label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
-                    <PillButton label="Sign out" tone="quiet" onPress={signOut} />
+                <Surface style={[styles.account, { marginBottom: 20 + fabRoom }]}>
+                  <View style={styles.accountTop}>
+                    <Avatar url={shell?.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={44} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.accountName} numberOfLines={1}>
+                        {[shell?.firstname || user?.firstname, shell?.lastname || user?.lastname].filter(Boolean).join(' ')}
+                      </Text>
+                      <Text style={styles.meta} numberOfLines={1}>
+                        Signed in as {shell?.email ?? user?.email}
+                      </Text>
+                    </View>
                   </View>
-                </View>
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <PillButton label="Settings" tone="soft" onPress={() => router.push('/settings')} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <PillButton label="Sign out" tone="soft" onPress={signOut} />
+                    </View>
+                  </View>
+                </Surface>
               </>
             ) : null}
           </Animated.View>
@@ -436,17 +449,50 @@ export function LearnerHome() {
   );
 }
 
-/** Average progress as a soft ring, the number in the middle. */
+/** "Pick up where you left off": the navy key-moment card, the amber thread of modules and the reward-amber button. */
+function ResumeCard({ enrollment, course }: { enrollment: { completed: unknown[]; currentModule: number; progress: number }; course: (typeof COURSES)[number] }) {
+  const total = course.modules || 1;
+  const at = Math.min(total, (enrollment.currentModule ?? 0) + 1);
+  return (
+    <PopIn style={styles.resume} testID="resume-card">
+      <View style={styles.resumeMark} pointerEvents="none" />
+      <Text style={styles.resumeKicker}>Pick up where you left off</Text>
+      <Text style={styles.resumeTitle} numberOfLines={2}>
+        {shortCourseName(course.name)}
+      </Text>
+      <Text style={styles.resumeMeta}>
+        Module {at} of {total} · {enrollment.progress}%
+      </Text>
+      <Thread total={total} done={enrollment.completed?.length ?? 0} onDark style={{ marginTop: 12 }} />
+      <Tap
+        onPress={() => router.push({ pathname: '/lesson/[id]/[module]', params: { id: course.id, module: String(enrollment.currentModule ?? 0) } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Continue ${course.name}, module ${at}`}
+        style={styles.resumeBtn}
+      >
+        <Text style={styles.resumeBtnText}>Continue lesson</Text>
+      </Tap>
+    </PopIn>
+  );
+}
+
+/** Average progress as a ring that fills when the screen opens, the number in the middle. */
 function Ring({ pct, size = 104, stroke = 10 }: { pct: number; size?: number; stroke?: number }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(100, pct));
+  const reduce = useReducedMotion();
+  const fill = useSharedValue(reduce ? p : 0);
+  useEffect(() => {
+    fill.set(reduce ? p : withDelay(150, withTiming(p, { duration: 700, easing: Easing.bezier(0.32, 0.72, 0, 1) })));
+  }, [fill, p, reduce]);
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: c * (1 - fill.get() / 100) }));
   return (
     <View style={{ width: size, height: size }} accessible accessibilityLabel={`Average progress: ${p}%`}>
       <Svg width={size} height={size}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={palette.blueSoft} strokeWidth={stroke} fill="none" />
         {p > 0 ? (
-          <Circle
+          <AnimatedCircle
             cx={size / 2}
             cy={size / 2}
             r={r}
@@ -454,7 +500,8 @@ function Ring({ pct, size = 104, stroke = 10 }: { pct: number; size?: number; st
             strokeWidth={stroke}
             fill="none"
             strokeLinecap="round"
-            strokeDasharray={`${(c * p) / 100} ${c}`}
+            strokeDasharray={`${c} ${c}`}
+            animatedProps={arc}
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         ) : null}
@@ -467,16 +514,18 @@ function Ring({ pct, size = 104, stroke = 10 }: { pct: number; size?: number; st
   );
 }
 
-/** One number beside the ring: a soft icon tile, the value, and what it is. */
+/** One number beside the ring: an icon tile, the value, and what it is. */
 function MiniStat({ icon, bg, fg, value, label }: { icon: IconName; bg: string; fg: string; value: string; label: string }) {
   return (
     <View style={styles.mini} accessible accessibilityLabel={`${label}: ${value}`}>
       <View style={[styles.miniIcon, { backgroundColor: bg }]}>
-        <Icon name={icon} size={18} color={fg} stroke={2} />
+        <Icon name={icon} size={20} color={fg} stroke={2} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.miniValue}>{value}</Text>
-        <Text style={styles.miniLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.miniLabel} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
     </View>
   );
@@ -557,22 +606,19 @@ function QuickActions() {
       <SectionTitle title="Quick actions" />
       <View style={styles.quickGrid}>
         {QUICK.map((q) => (
-          <Pressable
+          <Tap
             key={q.key}
             testID={`quick-${q.key}`}
-            onPress={() => {
-              tap('light');
-              router.push(q.to as never);
-            }}
+            onPress={() => router.push(q.to as never)}
             accessibilityRole="button"
             accessibilityLabel={q.label}
-            style={({ pressed }) => [styles.quick, pressed && { transform: [{ scale: 0.97 }], backgroundColor: bgc('#F7F9FD') }]}
+            style={styles.quick}
           >
-            <View style={[styles.quickIcon, { backgroundColor: q.bg }]}>
-              <Icon name={q.icon} size={24} color={q.fg} />
+            <View style={styles.quickIcon}>
+              <Icon name={q.icon} size={24} color={palette.blue} stroke={2} />
             </View>
             <Text style={styles.quickLabel} numberOfLines={2}>{q.label}</Text>
-          </Pressable>
+          </Tap>
         ))}
       </View>
     </>
@@ -586,33 +632,41 @@ function ScoreStats({ items, email, userId, catalog }: { items: Record<string, s
   const ov = overview(state, catalog);
   const results = g.subjects.reduce((t, s) => t + s.items.length, 0);
   const avg = g.subjects.length ? Math.round(g.totalScore / g.subjects.length) : 0;
-  const cells: { label: string; value: string; sub: string; icon: IconName; bg: string; fg: string }[] = [
-    { label: 'Overall grade', value: g.overallGrade, sub: g.gradedCount ? `${g.overallPercent}% average` : 'After your first quiz', icon: 'award', bg: palette.mint, fg: fgc('#1E8E74') },
-    { label: 'Total score', value: g.subjects.length ? `${g.totalScore}` : '—', sub: g.subjects.length ? `of ${g.totalPossible} · avg ${avg}%` : 'No results yet', icon: 'target', bg: palette.sky, fg: fgc('#2F6FC2') },
-    { label: 'Assessments', value: String(results), sub: `${ov.enrolled.length} course${ov.enrolled.length === 1 ? '' : 's'}`, icon: 'check', bg: palette.lilac, fg: fgc('#6550C4') },
-    { label: 'Quiz streak', value: String(ov.quiz.current), sub: ov.quiz.line, icon: 'flame', bg: palette.peach, fg: fgc('#C8602D') },
-  ];
+  const word = !g.gradedCount ? 'No grade yet' : g.overallPercent >= 80 ? 'Excellent' : g.overallPercent >= 65 ? 'Good' : g.overallPercent >= 50 ? 'Fair' : 'Needs work';
   return (
     <View>
-      <SectionTitle title="Academic strength" action="Grades" onAction={() => router.navigate('/progress')} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-        {cells.map((c) => (
-          <Tap scaleTo={0.97}
-            key={c.label}
-            onPress={() => router.navigate('/progress')}
-            accessibilityRole="button"
-            accessibilityLabel={`${c.label}: ${c.value}, ${c.sub}. Open Progress`}
-            style={({ pressed }) => [styles.scoreCard]}
-          >
-            <View style={[styles.scoreIcon, { backgroundColor: c.bg }]}>
-              <Icon name={c.icon} size={19} color={c.fg} stroke={2} />
-            </View>
-            <Text style={styles.scoreValue} numberOfLines={1}>{c.value}</Text>
-            <Text style={styles.scoreLabel}>{c.label}</Text>
-            <Text style={styles.scoreSub} numberOfLines={1}>{c.sub}</Text>
-          </Tap>
-        ))}
-      </ScrollView>
+      <SectionTitle title="Academic strength" action="Full report" onAction={() => router.navigate('/progress')} />
+      <Tap
+        scaleTo={0.98}
+        onPress={() => router.navigate('/progress')}
+        accessibilityRole="button"
+        accessibilityLabel={`Overall grade ${g.overallGrade}, ${word}. Total score ${g.totalScore} of ${g.totalPossible}. ${results} assessments. Quiz streak ${ov.quiz.current}. Open Progress`}
+        style={styles.strength}
+        testID="academic-strength"
+      >
+        <View style={styles.strengthTop}>
+          <View style={styles.gradeBox}>
+            <Text style={styles.gradeText} numberOfLines={1} adjustsFontSizeToFit>
+              {g.overallGrade}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.strengthWord}>{word}</Text>
+            <Text style={styles.strengthSub}>{g.subjects.length ? `Total score ${g.totalScore} out of ${g.totalPossible} · avg ${avg}%` : 'Your grade shows after your first quiz'}</Text>
+          </View>
+        </View>
+        <View style={styles.strengthRow}>
+          <Text style={styles.strengthLabel}>Assessments completed</Text>
+          <Text style={styles.strengthValue}>{results}</Text>
+        </View>
+        <View style={styles.strengthRow}>
+          <Text style={styles.strengthLabel}>Quiz streak</Text>
+          <Text style={styles.strengthValue}>
+            {ov.quiz.current} {ov.quiz.current === 1 ? 'day' : 'days'}
+          </Text>
+        </View>
+        {ov.quiz.line ? <Note kind="warn" icon="flame" text={ov.quiz.line} style={{ marginTop: 12 }} /> : null}
+      </Tap>
     </View>
   );
 }
@@ -682,15 +736,17 @@ function RecentActivity({ items, email }: { items: Record<string, string | null>
   return (
     <>
       <SectionTitle title="Recent activity" />
-      <Surface style={{ paddingHorizontal: 16, paddingVertical: list.length ? 6 : 0 }}>
+      <Surface style={{ paddingHorizontal: 16, paddingTop: list.length ? 8 : 0 }}>
         {list.length ? (
           <>
             {list.slice(0, all ? list.length : 5).map((a, i) => {
               const kind = actType(a);
+              const bad = kind === 'quiz-fail' || kind === 'event-incomplete';
+              const good = kind === 'quiz-pass' || kind === 'complete' || kind === 'event-completed';
               return (
-                <View key={i} style={[styles.act, i > 0 && styles.divider]}>
-                  <View style={[styles.actIcon, kind === 'quiz-fail' || kind === 'event-incomplete' ? { backgroundColor: palette.dangerSoft } : null]}>
-                    <Icon name={ACT_ICON[kind ?? ''] ?? 'clock'} size={17} color={kind === 'quiz-fail' || kind === 'event-incomplete' ? palette.danger : palette.blue} />
+                <View key={i} style={styles.act}>
+                  <View style={[styles.actIcon, bad ? { backgroundColor: palette.dangerSoft } : good ? { backgroundColor: palette.mint } : null]}>
+                    <Icon name={ACT_ICON[kind ?? ''] ?? 'clock'} size={18} color={bad ? palette.danger : good ? palette.teal : palette.blue} stroke={2} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.actText}>{actText(a)}</Text>
@@ -700,9 +756,9 @@ function RecentActivity({ items, email }: { items: Record<string, string | null>
               );
             })}
             {list.length > 5 ? (
-              <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
+              <Tap onPress={() => setAll((v) => !v)} accessibilityRole="button" style={styles.more}>
                 <Text style={styles.moreText}>{all ? 'Show less' : `Show all ${list.length}`}</Text>
-              </Pressable>
+              </Tap>
             ) : null}
           </>
         ) : (
@@ -782,8 +838,11 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
   const weekday = picked ? new Date(Date.UTC(y, m - 1, picked)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }) : '';
   return (
     <>
-      <SectionTitle title={`${MONTHS[m - 1]} ${y}`} action="Full calendar" onAction={() => router.push('/schedule')} />
-      <Surface style={{ padding: 14 }}>
+      <SectionTitle title="Calendar" action="Full calendar" onAction={() => router.push('/schedule')} />
+      <Surface style={{ padding: 16 }}>
+        <Text style={styles.calMonth}>
+          {MONTHS[m - 1]} {y}
+        </Text>
         <View style={styles.calRow}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
             <Text key={d} style={styles.calHead}>{d}</Text>
@@ -809,7 +868,7 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
                   style={styles.calCell}
                 >
                   <View style={[styles.calDay, isToday && styles.calToday, on && styles.calPicked]}>
-                    <Text style={[styles.calNum, isToday && { color: palette.blue, fontFamily: font.textBold }, on && { color: fgc('#fff') }]}>{d}</Text>
+                    <Text style={[styles.calNum, (isToday || on) && { color: fgc('#fff'), fontFamily: font.textSemi }]}>{d}</Text>
                   </View>
                   {ev || marks[d] ? (
                     <View style={[styles.calDot, ev?.some((e) => e.missed) && { backgroundColor: palette.danger }, !ev && marks[d] && { backgroundColor: marks[d][0].color }]} />
@@ -875,25 +934,25 @@ function MonthCalendar({ items, email, schedule }: { items: Record<string, strin
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
-  heroInner: { paddingHorizontal: 20, paddingBottom: 8 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  me: { width: 46, height: 46, marginLeft: 6 },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, marginBottom: 6 },
-  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 16, borderRadius: 26, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, paddingVertical: 0 },
-  filter: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  prog: { padding: 0, overflow: 'hidden' },
-  progTop: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 },
+  heroInner: { paddingHorizontal: 24, paddingBottom: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 64, marginHorizontal: -10 },
+  me: { width: 36, height: 36, marginLeft: 4, marginRight: 4 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 24, marginBottom: 8 },
+  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
+  searchInput: { flex: 1, fontFamily: font.text, fontSize: 14, color: palette.ink, paddingVertical: 0 },
+  filter: { width: 50, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.blueSoft },
+  prog: { borderRadius: 16, backgroundColor: palette.surface, overflow: 'hidden' },
+  progTop: { flexDirection: 'row', alignItems: 'center', gap: 20, padding: 16 },
   progFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 13, borderTopWidth: 1, borderTopColor: palette.line },
-  ringValue: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink, letterSpacing: -0.5 },
-  ringLabel: { fontFamily: font.textSemi, fontSize: 10.5, color: palette.inkMuted, marginTop: -2 },
+  ringValue: { fontFamily: font.display, fontSize: 24, lineHeight: 28, color: palette.ink },
+  ringLabel: { fontFamily: font.text, fontSize: 11, lineHeight: 14, color: palette.inkSoft },
   mini: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  miniIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  miniValue: { fontFamily: font.textHeavy, fontSize: 19, color: palette.ink, letterSpacing: -0.3 },
-  miniLabel: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted },
+  miniIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  miniValue: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: palette.ink },
+  miniLabel: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
   progressLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 },
   progressLinkText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
-  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  bell: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: 2,
@@ -909,58 +968,71 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontFamily: font.textHeavy, fontSize: 10, color: '#fff' },
-  hello: { fontFamily: font.textSemi, fontSize: 15, color: palette.inkMuted, marginTop: 14 },
-  name: { ...type.hero, fontSize: 30, lineHeight: 36, marginTop: 2 },
-  gsStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surface, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, marginTop: 16, borderWidth: 1, borderColor: palette.line },
-  gsStripIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
-  gsStripTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
-  gsStripCount: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkMuted },
-  quoteCard: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 18, padding: 14, marginTop: 16 },
-  quote: { flex: 1, fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
-  quoteBy: { fontFamily: font.textBold, fontSize: 13, color: palette.inkMuted },
-  sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
+  hello: { ...type.hero, marginTop: 8 },
+  gsStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surface, borderRadius: 16, padding: 16, marginTop: 16 },
+  gsStripIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  gsStripTitle: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  gsStripCount: { fontFamily: font.text, fontSize: 14, color: palette.inkSoft },
+  quote: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: 8 },
+  sheet: { flex: 1, paddingHorizontal: 24, paddingTop: 24 },
+  resume: { backgroundColor: isDark ? '#232B52' : '#14193B', borderRadius: 16, padding: 20, overflow: 'hidden', marginBottom: 24 },
+  resumeMark: { position: 'absolute', top: -40, right: -30, width: 120, height: 120, borderRadius: 16, backgroundColor: palette.blue, transform: [{ rotate: '45deg' }], opacity: 0.9 },
+  resumeKicker: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: '#C3CAEB' },
+  resumeTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: '#FFFFFF', marginTop: 4, maxWidth: '78%' },
+  resumeMeta: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: '#C3CAEB', marginTop: 16 },
+  resumeBtn: { height: 48, borderRadius: 12, backgroundColor: palette.amber, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  resumeBtnText: { fontFamily: font.textSemi, fontSize: 16, color: '#14193B' },
+  strength: { padding: 16, borderRadius: 16, backgroundColor: palette.surface },
+  strengthTop: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingBottom: 16, marginBottom: 8, borderBottomWidth: 1, borderBottomColor: palette.line },
+  gradeBox: { width: 72, height: 72, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  gradeText: { fontFamily: font.display, fontSize: 32, lineHeight: 38, color: palette.ink },
+  strengthWord: { ...type.h3 },
+  strengthSub: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: 4 },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
+  strengthLabel: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft },
+  strengthValue: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  track: { height: 8, borderRadius: 4, backgroundColor: palette.line, overflow: 'hidden' },
+  courseTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  courseTile: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  accountTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  accountName: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  quick: {
-    width: '31.5%', alignItems: 'center', gap: 9, paddingTop: 16, paddingBottom: 14, paddingHorizontal: 4, borderRadius: 20,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, boxShadow: '0px 6px 18px -14px rgba(13, 23, 48, 0.25)',
-  },
-  quickIcon: { width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontFamily: font.textSemi, fontSize: 12.5, lineHeight: 16, color: palette.inkSoft, textAlign: 'center' },
-  scoreCard: {
-    width: 150, padding: 14, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
-    boxShadow: '0px 6px 18px -14px rgba(13, 23, 48, 0.25)',
-  },
+  quick: { width: '31.5%', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 88, paddingVertical: 16, paddingHorizontal: 4, borderRadius: 16, backgroundColor: palette.surface },
+  quickIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink, textAlign: 'center' },
+  scoreCard: { width: 150, padding: 16, borderRadius: 16, backgroundColor: palette.surface },
   scoreIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   scoreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  scoreCell: { width: '48%', flexGrow: 1, borderRadius: 18, padding: 14 },
-  scoreValue: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink },
-  scoreLabel: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink, marginTop: 2 },
-  scoreSub: { fontFamily: font.textMedium, fontSize: 12, color: palette.inkSoft, marginTop: 2 },
-  act: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 12 },
-  actIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
-  actText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 19, color: palette.ink },
-  more: { alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderColor: palette.line },
-  moreText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
+  scoreCell: { width: '48%', flexGrow: 1, borderRadius: 16, padding: 14 },
+  scoreValue: { fontFamily: font.display, fontSize: 28, lineHeight: 32, color: palette.ink },
+  scoreLabel: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink, marginTop: 4 },
+  scoreSub: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, marginTop: 2 },
+  act: { flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 8 },
+  actIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  actText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  more: { alignItems: 'center', justifyContent: 'center', height: 48, borderRadius: 12, backgroundColor: palette.fill, marginTop: 8, marginBottom: 16 },
+  moreText: { fontFamily: font.textSemi, fontSize: 16, color: palette.ink },
   calRow: { flexDirection: 'row' },
-  calHead: { flex: 1, textAlign: 'center', fontFamily: font.textBold, fontSize: 12, color: palette.inkMuted, paddingBottom: 8 },
-  calCell: { flex: 1, alignItems: 'center', height: 44 },
-  calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  calToday: { borderWidth: 2, borderColor: palette.blue },
-  calPicked: { backgroundColor: palette.blue, borderColor: palette.blue },
-  calNum: { fontFamily: font.textMedium, fontSize: 14, color: palette.ink },
+  calHead: { flex: 1, textAlign: 'center', fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, paddingBottom: 12 },
+  calCell: { flex: 1, alignItems: 'center', height: 48 },
+  calDay: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  calToday: { backgroundColor: palette.blue },
+  calMonth: { ...type.h3, marginBottom: 16 },
+  calPicked: { backgroundColor: palette.blueDeep },
+  calNum: { fontFamily: font.text, fontSize: 14, color: palette.ink },
   calDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.amber, marginTop: 1 },
   dayMarks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   dayMark: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   dayMarkDot: { width: 7, height: 7, borderRadius: 4 },
   dayMarkText: { fontFamily: font.textBold, fontSize: 12.5 },
-  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   planBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   planTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   planMeta: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
   planTag: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10 },
   planTagText: { fontFamily: font.textBold, fontSize: 11.5 },
   dayEmpty: { alignItems: 'center', paddingVertical: 14, gap: 4 },
-  dayCard: { marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: palette.paper, gap: 8 },
+  dayCard: { marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: palette.paper, gap: 8 },
   dayCardTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   dayEvent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   errorBox: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginBottom: 12 },
@@ -968,8 +1040,8 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', paddingVertical: 18 },
   stat: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   statRule: { width: StyleSheet.hairlineWidth, backgroundColor: palette.lineStrong, marginVertical: 4 },
-  statValue: { fontFamily: font.textHeavy, fontSize: 26, color: palette.ink, letterSpacing: -0.5 },
-  statLabel: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkSoft, marginTop: 2 },
+  statValue: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: palette.ink },
+  statLabel: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
   statHint: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkFaint, marginTop: 1 },
   win: { flexDirection: 'row', gap: 14, padding: 16, marginTop: 20, borderColor: '#BFE8E1', backgroundColor: '#F3FBF9' },
   winTitle: { fontFamily: font.display, fontSize: 19, color: palette.ink },
@@ -981,29 +1053,20 @@ const styles = StyleSheet.create({
   stepTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   stepDone: { color: palette.inkMuted },
   ep: { fontFamily: font.textBold, fontSize: 12, color: palette.teal, backgroundColor: palette.tealSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
-  meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted, marginTop: 1 },
-  course: { flexDirection: 'row', gap: 14, padding: 16, alignItems: 'flex-start' },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
-  courseName: { fontFamily: font.textBold, fontSize: 15.5, lineHeight: 21, color: palette.ink },
-  courseMeta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  coursePct: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft, minWidth: 36, textAlign: 'right' },
-  status: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted },
+  meta: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft, marginTop: 2 },
+  course: { padding: 16, borderRadius: 16, backgroundColor: palette.surface },
+  divider: { borderTopWidth: 1, borderTopColor: palette.line },
+  courseName: { fontFamily: font.textSemi, fontSize: 16, lineHeight: 24, color: palette.ink },
+  coursePct: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink, minWidth: 40, textAlign: 'right' },
+  status: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
   empty: { alignItems: 'center', padding: 24, gap: 8 },
-  emptyTitle: { fontFamily: font.display, fontSize: 20, color: palette.ink, marginTop: 4 },
-  emptyText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkMuted, textAlign: 'center' },
+  emptyTitle: { ...type.h3, marginTop: 8 },
+  emptyText: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft, textAlign: 'center' },
   friendHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
-  friendCount: { fontFamily: font.textHeavy, fontSize: 18, color: palette.ink },
-  requests: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: palette.blueSoft,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 14,
-  },
-  requestsText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, color: palette.blueInk },
-  review: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
-  account: { flexDirection: 'row', alignItems: 'center', gap: 12, justifyContent: 'space-between', marginTop: 32 },
+  friendCount: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  requests: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16 },
+  requestsText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
+  review: { height: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  reviewText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  account: { padding: 16, marginTop: 32 },
 });

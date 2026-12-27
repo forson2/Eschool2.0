@@ -1,4 +1,4 @@
-import { palette } from '@/constants/theme'; // first: text size and screen colours apply to every style built after it
+import { brandBlue, palette } from '@/constants/theme'; // first: text size and screen colours apply to every style built after it
 import {
   Nunito_500Medium,
   Nunito_600SemiBold,
@@ -28,6 +28,15 @@ export default function RootLayout() {
     Nunito_800ExtraBold,
     Nunito_800ExtraBold_Italic,
     Nunito_900Black,
+    // the design kit's faces, shipped in assets/fonts (SIL Open Font License)
+    Gabarito_500Medium: require('../../assets/fonts/Gabarito_500Medium.ttf'),
+    Gabarito_600SemiBold: require('../../assets/fonts/Gabarito_600SemiBold.ttf'),
+    Gabarito_700Bold: require('../../assets/fonts/Gabarito_700Bold.ttf'),
+    Gabarito_800ExtraBold: require('../../assets/fonts/Gabarito_800ExtraBold.ttf'),
+    OpenSans_400Regular: require('../../assets/fonts/OpenSans_400Regular.ttf'),
+    OpenSans_500Medium: require('../../assets/fonts/OpenSans_500Medium.ttf'),
+    OpenSans_600SemiBold: require('../../assets/fonts/OpenSans_600SemiBold.ttf'),
+    OpenSans_700Bold: require('../../assets/fonts/OpenSans_700Bold.ttf'),
   });
   const fontsReady = fontsLoaded || !!fontError;
 
@@ -39,7 +48,7 @@ export default function RootLayout() {
   return (
     <SessionProvider>
       <IntroProvider>
-        <View style={{ flex: 1, backgroundColor: palette.blue }}>
+        <View style={{ flex: 1, backgroundColor: brandBlue }}>
           {fontsReady ? <RootNavigator /> : null}
         </View>
       </IntroProvider>
@@ -58,12 +67,12 @@ function RootNavigator() {
             <Stack.Screen name="(app)" />
           </Stack.Protected>
           <Stack.Protected guard={!user}>
-            <Stack.Screen name="sign-in" options={{ contentStyle: { backgroundColor: palette.blue } }} />
-            <Stack.Screen name="register" options={{ contentStyle: { backgroundColor: palette.blue } }} />
-            <Stack.Screen name="forgot-password" options={{ contentStyle: { backgroundColor: palette.blue } }} />
+            <Stack.Screen name="sign-in" options={{ contentStyle: { backgroundColor: brandBlue } }} />
+            <Stack.Screen name="register" options={{ contentStyle: { backgroundColor: brandBlue } }} />
+            <Stack.Screen name="forgot-password" options={{ contentStyle: { backgroundColor: brandBlue } }} />
           </Stack.Protected>
           {/* Google sign-in's way back; listed last so a signed-out start still lands on sign-in */}
-          <Stack.Screen name="google" options={{ contentStyle: { backgroundColor: palette.blue } }} />
+          <Stack.Screen name="google" options={{ contentStyle: { backgroundColor: brandBlue } }} />
         </Stack>
       )}
       <Splash ready={!isLoading} target={user ? 'app' : 'auth'} />

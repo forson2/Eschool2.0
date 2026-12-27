@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
@@ -11,7 +11,7 @@ import { Avatar } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, useToast } from '@/components/settings/kit';
-import { font, palette, radii, statusBar } from '@/constants/theme';
+import { font, isDark, palette, statusBar, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { useFabRoom } from '@/components/shell/Notes';
 import { bgc, fgc } from '@/lib/appearance';
@@ -122,7 +122,7 @@ export default function Leaderboard() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Leaderboard" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={palette.blue} />}
@@ -154,7 +154,6 @@ export default function Leaderboard() {
                 </Text>
               </View>
               <View style={styles.ends}>
-                <Icon name="clock" size={14} color={palette.blueInk} />
                 <Text style={styles.endsText}>Ends in {daysLeft(board.month.seconds_left)}</Text>
               </View>
             </View>
@@ -164,25 +163,24 @@ export default function Leaderboard() {
             ) : null}
 
             {podium.length && !searching ? (
-              <View style={styles.podium} accessible accessibilityLabel={`Top ${podium.length}: ${podium.map((p, i) => `${i + 1}. ${p.name}, ${p.ep} EP`).join('; ')}`}>
-                {[1, 0, 2].filter((i) => podium[i]).map((i) => {
-                  const p = podium[i];
-                  const st = PODIUM[i];
-                  return (
-                    <Animated.View key={p.id} entering={FadeInDown.delay(80 * i).springify().dampingRatio(1)} style={styles.podiumCol}>
-                      <View style={[styles.podiumCard, i === 0 && styles.podiumFirst, { borderColor: i === 0 ? '#F3D48C' : palette.line }]}>
-                        <View style={[styles.medal, { backgroundColor: st.medal }]}>
-                          <Text style={styles.medalText}>{i + 1}</Text>
-                        </View>
-                        <Avatar url={p.avatar_url} initials={p.initials} id={p.id} size={i === 0 ? 84 : 68} />
-                        <Text style={[styles.podiumName, p.is_me && { color: palette.blue }]} numberOfLines={1}>{p.is_me ? 'You' : p.name.split(' ')[0]}</Text>
-                        <View style={[styles.podiumEpPill, { backgroundColor: st.bg }]}>
-                          <Text style={[styles.podiumEp, { color: st.ink }]}>{p.ep.toLocaleString()} EP</Text>
-                        </View>
+              <View style={styles.podiumBand}>
+                <View style={styles.podium} accessible accessibilityLabel={`Top ${podium.length}: ${podium.map((p, i) => `${i + 1}. ${p.name}, ${p.ep} EP`).join('; ')}`}>
+                  {[1, 0, 2].filter((i) => podium[i]).map((i) => {
+                    const p = podium[i];
+                    return (
+                      <View key={p.id} style={styles.podiumCol}>
+                        <Animated.View entering={FadeIn.delay(160 + 90 * i).duration(260)} style={{ alignItems: 'center' }}>
+                          <Avatar url={p.avatar_url} initials={p.initials} id={p.id} size={i === 0 ? 72 : 60} />
+                          <Text style={styles.podiumName} numberOfLines={1}>{p.is_me ? 'You' : p.name.split(' ')[0]}</Text>
+                          <Text style={styles.podiumEp}>{p.ep.toLocaleString()} EP</Text>
+                        </Animated.View>
+                        <Rise height={i === 0 ? 128 : i === 1 ? 88 : 64} delay={90 * i} color={i === 0 ? '#4361EE' : '#2B3568'}>
+                          <Text style={styles.podiumPlace}>{i + 1}</Text>
+                        </Rise>
                       </View>
-                    </Animated.View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
               </View>
             ) : null}
 
@@ -274,6 +272,17 @@ export default function Leaderboard() {
   );
 }
 
+/** A podium block that rises from the floor when the board opens. */
+function Rise({ height, delay, color, children }: { height: number; delay: number; color: string; children: ReactNode }) {
+  const reduce = useReducedMotion();
+  const h = useSharedValue(reduce ? height : 0);
+  useEffect(() => {
+    if (!reduce) h.set(withDelay(delay, withTiming(height, { duration: 420, easing: Easing.bezier(0.32, 0.72, 0, 1) })));
+  }, [delay, h, height, reduce]);
+  const anim = useAnimatedStyle(() => ({ height: h.get() }));
+  return <Animated.View style={[styles.podiumBlock, { backgroundColor: color }, anim]}>{children}</Animated.View>;
+}
+
 function Row({ e, first }: { e: Entry; first: boolean }) {
   return (
     <Pressable
@@ -334,30 +343,23 @@ function Callout({ icon, text, action, onAction }: { icon: 'eye' | 'briefcase'; 
 
 const styles = StyleSheet.create({
   small: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
-  month: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
-  monthName: { fontFamily: font.display, fontSize: 22, color: palette.ink },
-  ends: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 30, borderRadius: radii.pill, backgroundColor: palette.blueSoft },
-  endsText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.blueInk },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 34 },
-  podiumCol: { flex: 1 },
-  podiumCard: {
-    alignItems: 'center', paddingTop: 24, paddingBottom: 14, paddingHorizontal: 8, borderRadius: 20,
-    backgroundColor: palette.surface, borderWidth: 1,
-  },
-  podiumFirst: { paddingTop: 28, paddingBottom: 18, backgroundColor: '#FFFDF6' },
-  medal: { position: 'absolute', top: -13, alignSelf: 'center', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
-  medalText: { fontFamily: font.textHeavy, fontSize: 12.5, color: '#fff' },
-  podiumName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginTop: 8, maxWidth: '100%' },
-  podiumEpPill: { marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10 },
-  podiumEp: { fontFamily: font.textHeavy, fontSize: 12.5 },
-  podiumBlock: { width: '100%', borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 8 },
-  podiumPlace: { fontFamily: font.textHeavy, fontSize: 24 },
-  meCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  meRank: { fontFamily: font.textHeavy, fontSize: 24, color: palette.blue, minWidth: 48 },
-  meTitle: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, paddingHorizontal: 14, height: 48, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  month: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 24 },
+  monthName: { ...type.hero },
+  ends: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, height: 24, borderRadius: 6, backgroundColor: palette.butter },
+  endsText: { fontFamily: font.textSemi, fontSize: 12, color: fgc('#7A4B00') },
+  podiumBand: { marginHorizontal: -24, marginTop: 24, paddingHorizontal: 24, paddingTop: 32, backgroundColor: isDark ? '#0A0D1C' : '#14193B' },
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  podiumCol: { flex: 1, alignItems: 'center' },
+  podiumName: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: '#FFFFFF', marginTop: 8, maxWidth: '100%' },
+  podiumEp: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: '#C3CAEB', marginBottom: 8 },
+  podiumBlock: { width: '100%', borderTopLeftRadius: 12, borderTopRightRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  podiumPlace: { fontFamily: font.display, fontSize: 34, lineHeight: 40, color: '#FFFFFF' },
+  meCard: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 24, padding: 16, borderRadius: 16, backgroundColor: palette.surface },
+  meRank: { fontFamily: font.display, fontSize: 32, lineHeight: 38, color: palette.ink, minWidth: 56 },
+  meTitle: { fontFamily: font.textSemi, fontSize: 16, lineHeight: 24, color: palette.ink },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, outlineWidth: 0 },
-  list: { marginTop: 12, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
+  list: { marginTop: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.lineStrong },
   rank: { width: 28, textAlign: 'center', fontFamily: font.textHeavy, fontSize: 15, color: palette.inkMuted },
@@ -366,11 +368,11 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
   more: { alignItems: 'center', paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.lineStrong },
   moreText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
-  callout: { flexDirection: 'row', gap: 12, marginTop: 16, padding: 16, borderRadius: 18, backgroundColor: palette.blueSoft },
+  callout: { flexDirection: 'row', gap: 12, marginTop: 16, padding: 16, borderRadius: 16, backgroundColor: palette.blueSoft },
   calloutText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.blueInk },
-  smallBtn: { paddingHorizontal: 14, height: 38, borderRadius: radii.pill, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  smallBtn: { paddingHorizontal: 14, height: 38, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   smallBtnText: { fontFamily: font.textBold, fontSize: 13.5, color: '#fff' },
-  lastMonth: { marginTop: 18, padding: 16, borderRadius: 20, backgroundColor: palette.butter, gap: 10 },
+  lastMonth: { marginTop: 18, padding: 16, borderRadius: 16, backgroundColor: palette.butter, gap: 10 },
   lastTitle: { fontFamily: font.textBold, fontSize: 15, color: '#8A5A0B' },
   lastRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lastPlace: { width: 18, fontFamily: font.textHeavy, fontSize: 15, color: '#A8701A' },

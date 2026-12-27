@@ -17,7 +17,7 @@ import { ArrowRight, PrimaryButton, tap } from '@/components/auth/Buttons';
 import { CountryField } from '@/components/auth/CountryPicker';
 import { Backdrop, SHEET_OVERLAP } from '@/components/auth/Hero';
 import { RevealButton, TextField } from '@/components/auth/TextField';
-import { font, palette, radii, type } from '@/constants/theme';
+import { brandBlue, font, palette, radii, type } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 import { FillBar, useShake } from '@/components/motion';
 import { bgc } from '@/lib/appearance';
@@ -476,7 +476,7 @@ function Strength({ password }: { password: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.blue },
+  screen: { flex: 1, backgroundColor: brandBlue },
   topRow: { position: 'absolute', left: 16, right: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backBtn: {
     width: 42,
@@ -511,10 +511,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 16,
     backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: 'transparent',
     boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.04)',
   },
   roleOn: {

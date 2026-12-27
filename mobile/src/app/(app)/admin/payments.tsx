@@ -499,7 +499,7 @@ const st = StyleSheet.create({
   amount: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   month: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   track: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: palette.line },
-  banner: { fontFamily: font.textSemi, fontSize: 13.5, lineHeight: 19, color: '#8A5A00', backgroundColor: palette.butter, padding: 12, borderRadius: 14 },
+  banner: { fontFamily: font.textSemi, fontSize: 13.5, lineHeight: 19, color: '#8A5A00', backgroundColor: palette.butter, padding: 12, borderRadius: 12 },
   says: { padding: 10, borderRadius: 12, backgroundColor: palette.paper, gap: 2 },
   saysHead: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkMuted },
 });

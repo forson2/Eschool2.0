@@ -96,7 +96,7 @@ export default function TeacherProfile() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Profile" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
       >
@@ -619,16 +619,16 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: font.textHeavy, fontSize: 11, letterSpacing: 1, color: palette.blue },
   link: { fontFamily: font.textBold, color: palette.blue },
   tabs: { gap: 8, paddingVertical: 16 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
   tabN: { fontFamily: font.textHeavy, fontSize: 12, color: palette.blue },
   card: { padding: 16, gap: 6 },
-  rankCard: { flex: 1, padding: 14, borderRadius: 20, backgroundColor: palette.peach, gap: 2, justifyContent: 'center' },
+  rankCard: { flex: 1, padding: 14, borderRadius: 16, backgroundColor: palette.peach, gap: 2, justifyContent: 'center' },
   rankBig: { fontFamily: font.textHeavy, fontSize: 28, color: palette.ink },
   rankHuge: { fontFamily: font.textHeavy, fontSize: 40, color: palette.ink },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
-  stat: { width: '47%', flexGrow: 1, padding: 14, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 2 },
+  stat: { width: '47%', flexGrow: 1, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 2 },
   statIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   statNum: { fontFamily: font.textHeavy, fontSize: 20, color: palette.ink },
   medalItem: { width: 76, alignItems: 'center', gap: 6 },
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
   fact: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  vault: { padding: 18, borderRadius: 22, backgroundColor: '#1F2A44', gap: 6 },
+  vault: { padding: 18, borderRadius: 16, backgroundColor: '#1F2A44', gap: 6 },
   vaultEb: { fontFamily: font.textHeavy, fontSize: 11, letterSpacing: 1.2, color: '#FDE68A' },
   vaultTitle: { fontFamily: font.display, fontSize: 20, color: '#fff' },
   vaultText: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
   dpTitle: { fontFamily: font.textBold, fontSize: 14, color: '#fff', marginBottom: 2 },
   reply: { marginTop: 8, padding: 12, borderRadius: 12, backgroundColor: palette.paper, borderLeftWidth: 3, borderLeftColor: palette.blue, gap: 4 },
   replyHead: { fontFamily: font.textBold, fontSize: 12.5, color: palette.blue },
-  replyInput: { minHeight: 80, borderRadius: 14, padding: 12, backgroundColor: palette.paper, fontFamily: font.textMedium, fontSize: 14.5, color: palette.ink, textAlignVertical: 'top' },
+  replyInput: { minHeight: 80, borderRadius: 12, padding: 12, backgroundColor: palette.paper, fontFamily: font.textMedium, fontSize: 14.5, color: palette.ink, textAlignVertical: 'top' },
   pickPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },
   toggleBox: { marginBottom: 12, borderRadius: 16, backgroundColor: palette.paper, overflow: 'hidden' },
 });

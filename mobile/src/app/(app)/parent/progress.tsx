@@ -193,7 +193,7 @@ export default function LearnerProgress() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Learner progress" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -742,25 +742,25 @@ function Achievements({ d, first, filter, setFilter }: { d: Progress; first: str
 
 const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
-  range: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  range: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
   rangeOn: { backgroundColor: palette.blueSoft, borderColor: palette.blueSoft },
   rangeText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
-  small: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  small: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   smallText: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
   note: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft, marginTop: 8 },
   banner: { flexDirection: 'row', gap: 12, padding: 16, marginTop: 16, alignItems: 'center' },
   name: { fontFamily: font.display, fontSize: 20, color: palette.ink },
   status: { fontFamily: font.textBold, fontSize: 12, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
-  insight: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 14, padding: 12 },
+  insight: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 12, padding: 12 },
   insightText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  kpi: { width: '47%', flexGrow: 1, backgroundColor: palette.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: palette.line, gap: 2 },
+  kpi: { width: '47%', flexGrow: 1, backgroundColor: palette.surface, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: 'transparent', gap: 2 },
   kpiIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   kpiV: { fontFamily: font.textHeavy, fontSize: 20, color: palette.ink },
   kpiL: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
   kpiT: { fontFamily: font.textMedium, fontSize: 12, lineHeight: 16, color: palette.inkMuted, marginTop: 2 },
   tabs: { gap: 6, marginTop: 18, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   cardIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
@@ -769,10 +769,10 @@ const styles = StyleSheet.create({
   rowName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   rowV: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
   minis: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  mini: { flex: 1, minWidth: 80, backgroundColor: palette.paper, borderRadius: 14, padding: 10, alignItems: 'center' },
+  mini: { flex: 1, minWidth: 80, backgroundColor: palette.paper, borderRadius: 12, padding: 10, alignItems: 'center' },
   miniV: { fontFamily: font.textHeavy, fontSize: 18, color: palette.ink },
   miniL: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkMuted, textAlign: 'center', marginTop: 2 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, marginTop: 12 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, marginTop: 12 },
   searchInput: { flex: 1, height: 44, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   resultIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },

@@ -231,7 +231,7 @@ function Quiz({ title, sub, questions, color, glyph, daily, initial, passMark, o
           ) : null}
           {saveError ? <Text style={[styles.resText, { color: palette.danger, marginTop: 12 }]}>Your result couldn’t be saved. Check your connection.</Text> : null}
         </View>
-        <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ paddingHorizontal: 24 }}>
           <PrimaryButton title="Close" onPress={() => router.back()} style={passed ? { backgroundColor: palette.teal } : { backgroundColor: palette.ink }} />
         </View>
       </View>
@@ -386,7 +386,7 @@ function Message({ icon, title, text, tone = palette.inkSoft }: { icon: 'lock' |
         <Text style={styles.resTitle}>{title}</Text>
         <Text style={styles.resText}>{text}</Text>
       </Animated.View>
-      <View style={{ paddingHorizontal: 20 }}>
+      <View style={{ paddingHorizontal: 24 }}>
         <PrimaryButton title="Close" onPress={() => router.back()} style={{ backgroundColor: palette.ink }} />
       </View>
     </View>
@@ -406,17 +406,17 @@ function CloseOnly() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 28 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, minHeight: 48 },
-  close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 24, minHeight: 48 },
+  close: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontFamily: font.display, fontSize: 19, lineHeight: 24, color: palette.ink, marginTop: 1 },
   flame: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  segs: { flexDirection: 'row', gap: 4, paddingHorizontal: 20, marginTop: 16 },
+  segs: { flexDirection: 'row', gap: 4, paddingHorizontal: 24, marginTop: 16 },
   seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: palette.line },
   count: { ...type.overline },
   question: { fontFamily: font.display, fontSize: 25, lineHeight: 32, letterSpacing: -0.3, color: palette.ink, marginTop: 8 },
   opt: {
     flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16,
-    borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface,
+    borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface,
   },
   letter: { width: 30, height: 30, borderRadius: 10, borderWidth: 1.5, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
   letterText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   feedback: { marginTop: 16, padding: 16, borderRadius: 16, gap: 6 },
   fbTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 21 },
   fbText: { fontFamily: font.text, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, backgroundColor: 'rgba(247, 245, 240, 0.96)', borderTopWidth: 1, borderTopColor: palette.line },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, backgroundColor: 'rgba(247, 245, 240, 0.96)', borderTopWidth: 1, borderTopColor: palette.line },
   toast: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 16, height: 42, borderRadius: 21, justifyContent: 'center', backgroundColor: palette.ink },
   toastText: { fontFamily: font.textSemi, fontSize: 14, color: '#fff' },
   results: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },

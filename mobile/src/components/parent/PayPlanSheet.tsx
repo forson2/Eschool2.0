@@ -301,8 +301,8 @@ function Button({ title, onPress, quiet, busy, icon }: { title: string; onPress:
 const styles = StyleSheet.create({
   label: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: -6 },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
-  info: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft, backgroundColor: palette.sky, borderRadius: 14, padding: 12 },
-  opt: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  info: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft, backgroundColor: palette.sky, borderRadius: 12, padding: 12 },
+  opt: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   optOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   optTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', marginTop: 1 },

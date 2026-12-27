@@ -209,7 +209,7 @@ export default function GoalsTab() {
       <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="Goals & rewards" right={d?.children.length ? <PillButton testID="goals-new" label="Set a goal" onPress={() => openForm(d)} /> : undefined} />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); setSugs({}); await load(); setRefreshing(false); }} />}
       >
@@ -862,7 +862,7 @@ function RemoveSheet({ g, kid, onClose, onDone }: { g: Goal; kid?: Child; onClos
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet visible onClose={onClose} title="Remove this goal?">
+    <Sheet visible onClose={onClose} title="Are you sure you want to remove this goal?">
       <View style={{ gap: 12 }}>
         <Text style={styles.goalTitle}>{g.title}</Text>
         <Text style={type.body}>{kid?.first_name} is at {g.progress_text} ({g.pct}%). Removing it stops the goal and tells {kid?.first_name}. It stays in History.</Text>
@@ -920,16 +920,16 @@ const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.rose, borderRadius: 16, padding: 14, marginTop: 14, flexWrap: 'wrap' },
   bannerText: { flex: 1, minWidth: 180, fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.ink },
-  kid: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 8, paddingRight: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.line, maxWidth: 260 },
+  kid: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 8, paddingRight: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: 'transparent', maxWidth: 260 },
   kidOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   kidName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  kpi: { width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: palette.line },
+  kpi: { width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: 'transparent' },
   kpiIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   kpiV: { fontFamily: font.textHeavy, fontSize: 18, color: palette.ink },
   kpiL: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
   tabs: { gap: 6, marginTop: 18, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   count: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted, backgroundColor: palette.paper, minWidth: 20, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
@@ -942,17 +942,17 @@ const styles = StyleSheet.create({
   pct: { fontFamily: font.textHeavy, fontSize: 14, color: palette.ink },
   timeMark: { position: 'absolute', top: -3, width: 2, height: 16, borderRadius: 1, backgroundColor: palette.ink, opacity: 0.35 },
   pill: { fontFamily: font.textBold, fontSize: 11.5, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
-  reward: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: '#FFF5F8', borderRadius: 14, padding: 12 },
+  reward: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: '#FFF5F8', borderRadius: 12, padding: 12 },
   rewardText: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   quote: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft, fontStyle: 'italic' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardIcon: { width: 32, height: 32, borderRadius: 11, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
-  sug: { gap: 6, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  sug: { gap: 6, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   stepNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   stepNumText: { fontFamily: font.textHeavy, fontSize: 12.5, color: palette.blue },
-  fchip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  fchip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
   fchipOn: { backgroundColor: palette.blueSoft, borderColor: palette.blueSoft },
   fchipText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
   histRow: { flexDirection: 'row', gap: 10, padding: 14, alignItems: 'flex-start' },
@@ -966,19 +966,19 @@ const styles = StyleSheet.create({
   miniV: { fontFamily: font.textHeavy, fontSize: 16, color: palette.ink },
   rowName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   tip: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: palette.butter, borderRadius: 12, padding: 10 },
-  locked: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  locked: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   label: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: -4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  type: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  type: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   typeOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   targetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   unit: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
   input: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 46, backgroundColor: palette.surface },
   idea: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radii.pill, backgroundColor: '#FFF5F8', borderWidth: 1, borderColor: '#F7D5E0' },
   ideaText: { fontFamily: font.textBold, fontSize: 12.5, color: '#A63D60' },
-  preview: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 14, padding: 12 },
+  preview: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 12, padding: 12 },
   note: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
-  choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   choiceOn: { borderColor: palette.blue, backgroundColor: palette.blueSoft },
   choiceText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   choiceSub: { fontFamily: font.textMedium, fontSize: 11.5, color: palette.inkMuted, marginTop: 1 },

@@ -132,7 +132,7 @@ export default function TeacherLive() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Live classes" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
       >
@@ -356,16 +356,16 @@ const styles = StyleSheet.create({
   error: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  kpi: { width: '31%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 2 },
+  kpi: { width: '31%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 2 },
   kpiIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   kpiNum: { fontFamily: font.textHeavy, fontSize: 19, color: palette.ink },
   tabsRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  tabs: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, marginBottom: 12 },
+  tabs: { flexDirection: 'row', gap: 6, padding: 4, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', marginBottom: 12 },
   tab: { flex: 1, height: 36, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: palette.blueSoft },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   item: { padding: 14, gap: 10, borderWidth: 1, borderColor: palette.line },
-  date: { width: 52, height: 56, borderRadius: 14, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  date: { width: 52, height: 56, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   dateM: { fontFamily: font.textBold, fontSize: 11, color: palette.inkMuted, textTransform: 'uppercase' },
   dateD: { fontFamily: font.textHeavy, fontSize: 20, color: palette.ink, lineHeight: 24 },
   title: { fontFamily: font.textBold, fontSize: 15.5, lineHeight: 21, color: palette.ink },

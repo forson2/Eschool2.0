@@ -23,7 +23,7 @@ export function Cover({ r, height = 150, big }: { r: Resource; height?: number; 
       {pic && !broken ? (
         <Image source={{ uri: pic }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} onError={() => setBroken(true)} />
       ) : (
-        <View style={[styles.coverIcon, big && { width: 76, height: 76, borderRadius: 26 }]}>
+        <View style={[styles.coverIcon, big && { width: 76, height: 76, borderRadius: 16 }]}>
           <Icon name={k.icon} size={big ? 34 : 28} color={k.ink} stroke={1.8} />
         </View>
       )}
@@ -143,7 +143,7 @@ export function ResourceCard({ r, onLike, onSave }: { r: Resource; onLike: () =>
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: 64, height: 64, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   rowTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
@@ -152,9 +152,9 @@ const styles = StyleSheet.create({
   kind: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   kindText: { fontFamily: font.textBold, fontSize: 11 },
   rowActions: { gap: 6, alignItems: 'center' },
-  card: { backgroundColor: palette.surface, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: palette.line },
+  card: { backgroundColor: palette.surface, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'transparent' },
   cover: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  coverIcon: { width: 60, height: 60, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
+  coverIcon: { width: 60, height: 60, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontFamily: font.textBold, fontSize: 12 },
   size: { position: 'absolute', bottom: 10, right: 12, backgroundColor: 'rgba(31,42,68,0.55)', borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 3 },

@@ -169,7 +169,7 @@ export default function ScheduleScreen() {
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -198,7 +198,7 @@ export default function ScheduleScreen() {
             <Animated.View entering={FadeIn.duration(200)}>
               {teacher ? <Needs items={data.items} today={today} onOpen={setOpen} onStatus={setStatus} /> : null}
               {/* study plans */}
-              {teacher ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 14 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+              {teacher ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, marginTop: 14 }} contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }}>
                 <Pill label="Everything" selected={plan === 'all'} onPress={() => setPlan('all')} />
                 {(data.plans ?? []).map((p) => (
                   <Pill key={p.id} label={p.name} selected={plan === p.id} onPress={() => setPlan(plan === p.id ? 'all' : p.id)} />
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
   addBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.blue },
   newPlan: { paddingHorizontal: 14, height: 38, borderRadius: radii.pill, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.lineStrong, justifyContent: 'center' },
   newPlanText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
-  cal: { marginTop: 14, padding: 12, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  cal: { marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   calHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   calNav: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.paper },
   calTitle: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink, marginHorizontal: 4 },
@@ -930,23 +930,23 @@ const styles = StyleSheet.create({
   dayTitle: { fontFamily: font.display, fontSize: 19, color: palette.ink },
   markBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 30, borderRadius: radii.pill, backgroundColor: palette.blueSoft },
   markBtnText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.blueInk },
-  mark: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, marginBottom: 6 },
+  mark: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, marginBottom: 6 },
   markDot: { width: 9, height: 9, borderRadius: 5 },
   markText: { flex: 1, fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
-  event: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, paddingLeft: 12, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  event: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, paddingLeft: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   eventBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   eventTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   kindTag: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 },
   kindTagText: { fontFamily: font.textBold, fontSize: 12 },
   statusBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48, borderRadius: radii.button, borderWidth: 1.5 },
   statusText: { fontFamily: font.textBold, fontSize: 14.5 },
-  empty: { alignItems: 'center', gap: 10, padding: 22, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, marginTop: 6 },
+  empty: { alignItems: 'center', gap: 10, padding: 22, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', marginTop: 6 },
   emptyText: { ...type.small, textAlign: 'center', lineHeight: 19 },
-  primarySmall: { paddingHorizontal: 16, height: 40, borderRadius: radii.pill, backgroundColor: palette.blue, justifyContent: 'center' },
+  primarySmall: { paddingHorizontal: 16, height: 40, borderRadius: 12, backgroundColor: palette.blue, justifyContent: 'center' },
   primarySmallText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },
   hPills: { gap: 8, paddingTop: 8, paddingBottom: 14 },
-  needs: { marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: palette.butter, gap: 10 },
+  needs: { marginTop: 14, padding: 14, borderRadius: 16, backgroundColor: palette.butter, gap: 10 },
   needsTitle: { fontFamily: font.textBold, fontSize: 15, color: '#6B4A0B' },
   needRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   needBar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
@@ -954,8 +954,8 @@ const styles = StyleSheet.create({
   needBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 34, height: 34, borderRadius: 17 },
   swatchOn: { borderWidth: 3, borderColor: palette.surface, boxShadow: `0px 0px 0px 2px ${palette.ink}` },
-  goal: { padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },
-  goalIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  goal: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 10 },
+  goalIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   goalPct: { fontFamily: font.textHeavy, fontSize: 18 },
   goalTrack: { height: 8, borderRadius: 4, backgroundColor: palette.paper, overflow: 'hidden' },
   goalFill: { height: 8, borderRadius: 4 },

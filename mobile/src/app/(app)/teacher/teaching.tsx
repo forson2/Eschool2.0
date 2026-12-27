@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   form: { padding: 16, paddingBottom: 2 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },
-  fixed: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: palette.blueSoft, marginBottom: 14 },
+  fixed: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 12, backgroundColor: palette.blueSoft, marginBottom: 14 },
   fixedText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.blueInk },
   tp: { padding: 16, gap: 2 },
   tpHead: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },

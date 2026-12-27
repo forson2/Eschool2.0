@@ -211,7 +211,7 @@ export default function Announcements() {
 
 const st = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
-  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: palette.blueSoft },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: palette.blueSoft },
   chosenText: { flex: 1, fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
   reach: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted, marginTop: 10 },
   preview: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, backgroundColor: palette.paper, marginTop: 6 },

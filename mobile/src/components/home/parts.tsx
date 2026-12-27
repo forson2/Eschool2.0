@@ -98,24 +98,23 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button" style={({ pressed }) => [styles.sectionAction, pressed && { opacity: 0.6 }]}>
           <Text style={styles.sectionActionText}>{action}</Text>
-          <Icon name="chevronRight" size={16} color={palette.blue} stroke={2.2} />
         </Pressable>
       ) : null}
     </View>
   );
 }
 
-/** A soft round badge holding an icon. */
+/** A soft tile holding an icon (the kit's rounded square). */
 export function IconBadge({ name, color = palette.blue, bg = palette.blueSoft, size = 40 }: { name: IconName; color?: string; bg?: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: Math.min(12, Math.round(size * 0.3)), backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={name} size={size * 0.5} color={color} />
     </View>
   );
 }
 
 /** A thin progress bar. */
-export function Bar({ value, color = palette.blue, track = palette.line, height = 6 }: { value: number; color?: string; track?: string; height?: number }) {
+export function Bar({ value, color = palette.blue, track = palette.line, height = 8 }: { value: number; color?: string; track?: string; height?: number }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
     <View style={{ height, borderRadius: height / 2, backgroundColor: track, overflow: 'hidden' }}>
@@ -129,7 +128,7 @@ export function Surface({ children, style }: { children: ReactNode; style?: Styl
   return <View style={[styles.surface, style]}>{children}</View>;
 }
 
-/** A small pill button (Add friend, Accept, ...). */
+/** A small button inside cards (Add friend, Accept, ...): the kit's Main, Second, Quiet and Remove kinds. */
 export function PillButton({
   label,
   onPress,
@@ -145,12 +144,12 @@ export function PillButton({
 }) {
   const t = {
     blue: { bg: palette.blue, fg: fgc('#fff'), border: palette.blue },
-    soft: { bg: palette.blueSoft, fg: palette.blue, border: palette.blueSoft },
-    quiet: { bg: palette.surface, fg: palette.inkSoft, border: palette.lineStrong },
+    soft: { bg: palette.blueSoft, fg: palette.ink, border: palette.blueSoft },
+    quiet: { bg: palette.fill, fg: palette.ink, border: palette.fill },
     danger: { bg: palette.dangerSoft, fg: palette.danger, border: palette.dangerSoft },
   }[tone];
   return (
-    <Tap scaleTo={0.96}
+    <Tap scaleTo={0.97}
       onPress={() => {
         tap('light');
         onPress();
@@ -186,17 +185,11 @@ const styles = StyleSheet.create({
   avatar: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   initials: { fontFamily: font.textBold, color: '#fff' },
   // sections: clearly smaller than the page title, with the same room above every one
-  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, marginTop: 32 },
-  sectionTitle: { ...type.title, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 },
-  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  sectionActionText: { fontFamily: font.textSemi, fontSize: 14, color: palette.blue },
-  surface: {
-    backgroundColor: palette.surface,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: palette.line,
-    boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.04), 0px 8px 24px -16px rgba(13, 23, 48, 0.18)',
-  },
-  pill: { paddingHorizontal: 14, height: 34, borderRadius: radii.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  pillText: { fontFamily: font.textBold, fontSize: 13 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, marginTop: 32 },
+  sectionTitle: { ...type.title, flexShrink: 1 },
+  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 32 },
+  sectionActionText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.blueDeep },
+  surface: { backgroundColor: palette.surface, borderRadius: 16 },
+  pill: { paddingHorizontal: 16, height: 40, borderRadius: radii.button, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pillText: { fontFamily: font.textSemi, fontSize: 14 },
 });

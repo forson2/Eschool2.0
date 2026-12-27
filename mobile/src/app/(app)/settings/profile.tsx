@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8, marginBottom: 14 },
   complete: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16,
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent',
   },
   completeTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
   completeText: { ...type.small, marginTop: 3, lineHeight: 18 },

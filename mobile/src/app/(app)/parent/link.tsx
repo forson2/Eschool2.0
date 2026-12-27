@@ -275,7 +275,7 @@ export default function LinkChild() {
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
       <ScreenHeader title="Link a child" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={styles.lead}>Connect your child&apos;s eSchool account to yours to follow their grades, progress and plan. Your child takes part in every link, and you choose what you can see.</Text>
         <View style={[styles.tiles, { marginTop: 16 }]}>
           <Tile value={String(counts.active)} label="Active links" sub="Manage on My Children" bg={palette.mint} />
@@ -637,7 +637,7 @@ function Big({ title, onPress, quiet, disabled, busy, icon }: { title: string; o
 const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  safe: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: palette.blueSoft, borderRadius: 14, padding: 12 },
+  safe: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: palette.blueSoft, borderRadius: 12, padding: 12 },
   safeText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkSoft },
   cardTitle: { fontFamily: font.display, fontSize: 21, color: palette.ink },
   stepper: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -647,24 +647,24 @@ const styles = StyleSheet.create({
   dotText: { fontFamily: font.textHeavy, fontSize: 12.5, color: palette.inkMuted },
   stepLabel: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted },
   label: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: -4 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 14, borderRadius: radii.field, borderWidth: 1, borderColor: palette.lineStrong, backgroundColor: palette.surface },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 50, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, backgroundColor: palette.surface },
   searchInput: { flex: 1, height: 48, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   resultOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   resultName: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
-  empty: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkMuted, backgroundColor: palette.paper, borderRadius: 14, padding: 14 },
-  method: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 18, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  empty: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkMuted, backgroundColor: palette.paper, borderRadius: 12, padding: 14 },
+  method: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   tag: { alignSelf: 'flex-start', fontFamily: font.textBold, fontSize: 11.5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden', marginTop: 4 },
-  info: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 14, padding: 12 },
+  info: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 12, padding: 12 },
   infoText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft },
-  sent: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.mint, borderRadius: 14, padding: 12 },
+  sent: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: palette.mint, borderRadius: 12, padding: 12 },
   input: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 48, backgroundColor: palette.surface },
   code: { fontFamily: font.textHeavy, fontSize: 22, letterSpacing: 3, textAlign: 'center' },
-  linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: palette.paper },
+  linkBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 36, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.paper },
   linkBtnText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
   approval: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', borderRadius: 16, padding: 14 },
   rels: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rel: { height: 38, paddingHorizontal: 14, borderRadius: radii.pill, borderWidth: 1, borderColor: palette.lineStrong, justifyContent: 'center', backgroundColor: palette.surface },
+  rel: { height: 40, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, justifyContent: 'center', backgroundColor: palette.surface },
   relOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   relText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   perm: { flexDirection: 'row', alignItems: 'center', gap: 10 },

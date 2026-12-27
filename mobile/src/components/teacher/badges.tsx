@@ -124,7 +124,7 @@ export function LegendCard({ g, compact }: { g: Legend; compact?: boolean }) {
 
 const styles = StyleSheet.create({
   medal: { alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
-  badge: { padding: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },
+  badge: { padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 10 },
   badgeTop: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   title: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
   meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   have: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   need: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkSoft },
-  legend: { padding: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },
+  legend: { padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 10 },
   emblem: { width: 64, height: 64 },
   lock: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: palette.inkSoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.surface },
   legPill: { alignSelf: 'flex-start', fontFamily: font.textHeavy, fontSize: 10, letterSpacing: 1, color: '#9A6A10' },

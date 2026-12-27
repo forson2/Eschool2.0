@@ -34,8 +34,8 @@ export default function ComingSoon() {
 }
 
 const styles = StyleSheet.create({
-  card: { margin: 20, marginTop: 8, padding: 24, borderRadius: 24, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center' },
-  icon: { width: 72, height: 72, borderRadius: 24, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  card: { margin: 20, marginTop: 8, padding: 24, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center' },
+  icon: { width: 72, height: 72, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   title: { ...type.title, fontSize: 22, textAlign: 'center' },
   text: { ...type.body, fontSize: 15, textAlign: 'center', marginTop: 8 },
   note: { flexDirection: 'row', gap: 8, marginTop: 20, padding: 14, borderRadius: 16, backgroundColor: palette.paper, alignItems: 'flex-start' },

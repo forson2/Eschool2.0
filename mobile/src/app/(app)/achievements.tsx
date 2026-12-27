@@ -9,7 +9,7 @@ import { ProgressRing, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, Sheet } from '@/components/settings/kit';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { useQueryLike } from '@/lib/use-query-like';
 import { useSession } from '@/lib/session';
 import { Tap, FillBar } from '@/components/motion';
@@ -66,7 +66,7 @@ export default function Achievements() {
         <PageState loading={q.loading} error={q.error} onRetry={q.reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={q.loading} onRefresh={q.reload} tintColor={palette.blue} />}
         >
@@ -97,7 +97,7 @@ export default function Achievements() {
             </Pressable>
           ) : null}
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={{ marginHorizontal: -20 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={{ marginHorizontal: -24 }}>
             {[{ key: 'all', title: 'All' }, { key: 'earned', title: 'Earned' }, { key: 'next', title: 'In progress' }, ...d.categories].map((c) => (
               <Pressable
                 key={c.key}
@@ -232,28 +232,28 @@ function Fact({ label, value, bg }: { label: string; value: string; bg: string }
 
 const styles = StyleSheet.create({
   small: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  summaryTitle: { fontFamily: font.textBold, fontSize: 17, color: palette.ink },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
+  summaryTitle: { ...type.h3 },
   summaryRow: { flexDirection: 'row', gap: 8 },
   fact: { flex: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 8 },
   factValue: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   factLabel: { fontFamily: font.textMedium, fontSize: 11, color: palette.inkSoft },
-  next: { marginTop: 14, padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  next: { marginTop: 14, padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   nextKicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted },
   nextTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   nextPct: { fontFamily: font.textHeavy, fontSize: 15, color: palette.blueInk },
-  filters: { gap: 8, paddingHorizontal: 20, marginTop: 18 },
-  filter: { paddingHorizontal: 14, height: 36, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, justifyContent: 'center' },
+  filters: { gap: 8, paddingHorizontal: 24, marginTop: 18 },
+  filter: { paddingHorizontal: 14, height: 40, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, justifyContent: 'center' },
   filterOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   filterText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   sectionTitle: { fontFamily: font.display, fontSize: 19, color: palette.ink, marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '31.5%', flexGrow: 0, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 8, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  tile: { width: '31.5%', flexGrow: 0, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 8, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   tileTitle: { fontFamily: font.textBold, fontSize: 12.5, lineHeight: 16, color: palette.ink, textAlign: 'center', marginTop: 8, minHeight: 32 },
   tier: { fontFamily: font.textBold, fontSize: 11, letterSpacing: 0.3, marginTop: 2 },
   newTag: { position: 'absolute', top: 8, right: 8, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: palette.danger, zIndex: 1 },
   newText: { fontFamily: font.textHeavy, fontSize: 9.5, color: '#fff', letterSpacing: 0.5 },
-  lock: { position: 'absolute', right: -2, bottom: -2, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: palette.line },
-  sheetFact: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  lock: { position: 'absolute', right: -2, bottom: -2, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'transparent' },
+  sheetFact: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   sheetFactText: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
 });

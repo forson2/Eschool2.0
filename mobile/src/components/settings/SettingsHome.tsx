@@ -264,15 +264,15 @@ function Segment({ on, delay }: { on: boolean; delay: number }) {
 
 const styles = StyleSheet.create({
   identity: {
-    flexDirection: 'row', alignItems: 'center', gap: 15, padding: 16, borderRadius: 24,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 15, padding: 16, borderRadius: 16,
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent',
   },
   name: { ...type.title, fontSize: 23, lineHeight: 28 },
   email: { ...type.small, marginTop: 1 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 9 },
   meta: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line },
   metaText: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkSoft, letterSpacing: 0.2 },
-  protect: { marginTop: 12, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  protect: { marginTop: 12, padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   protectHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   protectTitle: { flex: 1, fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   protectScore: { fontFamily: font.display, fontSize: 20, color: palette.blueInk },

@@ -89,8 +89,8 @@ export default function NotificationSettings() {
 
 const styles = StyleSheet.create({
   inbox: {
-    flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, borderRadius: 22,
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18, borderRadius: 16,
+    backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent',
   },
   stat: { alignItems: 'flex-start' },
   statNum: { ...type.title, fontSize: 32, lineHeight: 36 },

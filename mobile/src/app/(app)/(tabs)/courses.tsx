@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
 import { Chip, CourseGlyph, Facts, ProgressRing, Segmented, tint, toneOf } from '@/components/courses/parts';
-import { Bar, IconBadge, PillButton, Surface } from '@/components/home/parts';
+import { IconBadge, PillButton, Surface } from '@/components/home/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { fromFa, Icon } from '@/components/Icon';
 import { font, palette, radii, statusBar, type } from '@/constants/theme';
@@ -18,7 +18,8 @@ import {
   type CourseSummary, type Enrollment, type SavedState,
 } from '@/lib/courses';
 import { useCourseList } from '@/lib/use-courses';
-import { Tap, PopIn } from '@/components/motion';
+import { FillBar, Tap, PopIn } from '@/components/motion';
+import { Tag as KitTag } from '@/components/kit';
 import { useFabRoom } from '@/components/shell/Notes';
 import { bgc, fgc } from '@/lib/appearance';
 
@@ -97,8 +98,11 @@ export default function Courses() {
 
   const header = (
     <View>
+      <Text style={styles.h1} accessibilityRole="header">
+        Learn through courses
+      </Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
-      <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
+      <View style={{ paddingHorizontal: 24, marginTop: 18 }}>
         <Segmented
           value={tab}
           onChange={setTab}
@@ -229,46 +233,38 @@ function CourseRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
   const done = isCompleted(e, c.modules.length);
   const tone = toneOf(c.category);
   return (
-    <Pressable
-      onPress={() => {
-        tap('light');
-        router.push({ pathname: '/course/[id]', params: { id: c.id } });
-      }}
+    <Tap
+      scaleTo={0.98}
+      onPress={() => router.push({ pathname: '/course/[id]', params: { id: c.id } })}
       accessibilityRole="button"
       accessibilityLabel={`${c.name}. ${c.stats.lessons} lessons.${e ? ` ${done ? 'Completed' : `${e.progress}% done`}.` : ''}`}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={styles.row}
     >
-      <View style={[styles.glyph, { backgroundColor: tone.bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Icon name={fromFa(c.icon)} size={22} color={tone.fg} stroke={1.9} />
-      </View>
-      <View style={{ flex: 1, gap: 3 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={styles.rowKicker} numberOfLines={1}>
-            {[c.grade, c.category].filter(Boolean).join(' · ')}
-          </Text>
-          {/* nearly every course is marked new, so only Completed and Popular are shown */}
-          {done ? (
-            <View style={[styles.pill, { backgroundColor: bgc('#E7F6EC') }]}><Text style={[styles.pillText, { color: fgc('#166534') }]}>Completed</Text></View>
-          ) : c.popular ? (
-            <View style={[styles.pill, { backgroundColor: bgc('#FEF3C7') }]}><Text style={[styles.pillText, { color: fgc('#8A5300') }]}>Popular</Text></View>
-          ) : null}
+      <View style={styles.rowTop}>
+        <View style={[styles.glyph, { backgroundColor: tone.solid }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon name={fromFa(c.icon)} size={26} color={fgc('#fff')} stroke={2} />
         </View>
-        <Text style={styles.rowTitle} numberOfLines={2}>
-          {c.subject}
-        </Text>
-        {e && !done ? (
-          <View style={styles.rowProgress}>
-            <View style={{ flex: 1 }}>
-              <Bar value={e.progress} color={palette.blue} track={palette.blueSoft} height={5} />
-            </View>
-            <Text style={styles.rowPct}>{e.progress}%</Text>
-          </View>
-        ) : (
-          <Facts items={[`${c.stats.lessons} lessons`, `${c.stats.exercises} exercises`, c.stats.duration]} />
-        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
+            {c.subject}
+          </Text>
+          <Text style={styles.rowKicker} numberOfLines={1}>
+            {[c.grade, c.code].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        {/* nearly every course is marked new, so only Completed and Popular are shown */}
+        {done ? <KitTag label="Completed" kind="good" /> : c.popular ? <KitTag label="Popular" kind="warn" /> : null}
       </View>
-      <Icon name="chevronRight" size={18} color={palette.inkFaint} stroke={2} />
-    </Pressable>
+      <View style={styles.rowFoot}>
+        <Facts items={[`${c.stats.lessons} lessons`, `${c.stats.exercises} exercises`, !e && c.stats.duration]} color={palette.inkSoft} />
+        {e && !done ? <Text style={styles.rowPct}>{e.progress}%</Text> : null}
+      </View>
+      {e && !done ? (
+        <View style={styles.track}>
+          <FillBar value={e.progress} color={tone.solid} />
+        </View>
+      ) : null}
+    </Tap>
   );
 }
 
@@ -289,7 +285,7 @@ function Activities({ state }: { state: SavedState }) {
   const muddy = read<Muddy[]>('muddy', []).filter((x) => !x.done).length;
   const shown = ACTIVITIES.filter((a) => filter === 'all' || a.who === filter || a.who === 'both');
   return (
-    <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
+    <View style={{ paddingHorizontal: 24, marginTop: 18 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Surface style={styles.actStat}>
           <Text style={styles.actStatNum}>{thisWeek}</Text>
@@ -412,15 +408,15 @@ function QuizRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
       accessibilityRole="button"
       accessibilityState={{ disabled: off }}
       accessibilityLabel={`${c.name} quiz, ${c.quiz_count} questions${today.locked ? `, ${today.passed ? 'passed' : 'not passed'} today` : ''}`}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed, off && { opacity: 0.5 }]}
+      style={[styles.row, styles.quizRow, off && { opacity: 0.5 }]}
     >
-      <CourseGlyph icon={c.icon} color={c.color} />
+      <CourseGlyph icon={c.icon} color={c.color} solid size={48} />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[type.overline, { color: c.color }]} numberOfLines={1}>
-            {[c.grade, 'QUIZ'].filter(Boolean).join(' · ').toUpperCase()}
+          <Text style={styles.rowKicker} numberOfLines={1}>
+            {[c.grade, 'Quiz'].filter(Boolean).join(' · ')}
           </Text>
-          {today.locked ? <Tag label={today.passed ? 'Passed today' : 'Not passed today'} color={today.passed ? palette.teal : palette.danger} /> : null}
+          {today.locked ? <KitTag label={today.passed ? 'Passed today' : 'Not passed'} kind={today.passed ? 'good' : 'bad'} /> : null}
         </View>
         <Text style={styles.rowTitle} numberOfLines={2}>
           {c.subject} quiz
@@ -429,14 +425,6 @@ function QuizRow({ c, e }: { c: CourseSummary; e?: Enrollment }) {
       </View>
       <Icon name={today.locked ? 'lock' : 'chevronRight'} size={18} color={palette.inkFaint} stroke={2} />
     </Pressable>
-  );
-}
-
-function Tag({ label, color }: { label: string; color: string }) {
-  return (
-    <View style={{ paddingHorizontal: 7, height: 19, borderRadius: 6, backgroundColor: tint(color, 0.13), justifyContent: 'center' }}>
-      <Text style={{ fontFamily: font.textBold, fontSize: 10.5, color, letterSpacing: 0.3 }}>{label}</Text>
-    </View>
   );
 }
 
@@ -490,7 +478,7 @@ function MyLearning({ items, onBrowse }: { items: { e: Enrollment; c: CourseSumm
     );
   }
   return (
-    <View style={{ paddingHorizontal: 20, gap: 12, marginTop: 18 }}>
+    <View style={{ paddingHorizontal: 24, gap: 12, marginTop: 18 }}>
       {items.map(({ e, c }) => {
         const done = isCompleted(e, c.modules.length);
         return (
@@ -547,62 +535,65 @@ function NotReady({ list }: { list: { country: string; country_name: string; com
 }
 
 const styles = StyleSheet.create({
-  subtitle: { ...type.body, fontSize: 15, lineHeight: 22, paddingHorizontal: 20, marginTop: -4 },
+  h1: { ...type.hero, paddingHorizontal: 24, marginTop: 8 },
+  subtitle: { ...type.body, paddingHorizontal: 24, marginTop: 8 },
   center: { alignItems: 'center', gap: 14, padding: 32 },
   errorText: { ...type.body, textAlign: 'center' },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginTop: 18, height: 50,
-    paddingHorizontal: 16, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 24, marginTop: 24, height: 50,
+    paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong,
   },
-  searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, height: '100%', outlineStyle: 'none' } as object,
-  chips: { gap: 8, paddingHorizontal: 20, paddingVertical: 14 },
-  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 6 },
+  searchInput: { flex: 1, fontFamily: font.text, fontSize: 14, color: palette.ink, height: '100%', outlineStyle: 'none' } as object,
+  chips: { gap: 8, paddingHorizontal: 24, paddingVertical: 14 },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, marginBottom: 6 },
   sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   sortText: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 10, paddingVertical: 14, paddingHorizontal: 14,
-    backgroundColor: palette.surface, borderRadius: 18, borderWidth: 1, borderColor: palette.line,
+    marginHorizontal: 24, marginTop: 12, padding: 16, backgroundColor: palette.surface, borderRadius: 16,
   },
-  rowPressed: { backgroundColor: '#F7F9FC' },
-  glyph: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  rowKicker: { flexShrink: 1, fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
+  rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  quizRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowFoot: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
+  track: { height: 8, borderRadius: 4, backgroundColor: palette.line, overflow: 'hidden', marginTop: 12 },
+  glyph: { width: 56, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  rowKicker: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: 2 },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   pillText: { fontFamily: font.textBold, fontSize: 11 },
-  rowTitle: { fontFamily: font.textBold, fontSize: 16.5, lineHeight: 21, color: palette.ink },
+  rowTitle: { ...type.h3 },
   rowProgress: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  rowPct: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft, minWidth: 34, textAlign: 'right' },
-  resume: { marginHorizontal: 20, marginTop: 18, borderRadius: 24, padding: 18, overflow: 'hidden', gap: 16 },
+  rowPct: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink, marginLeft: 'auto' },
+  resume: { marginHorizontal: 24, marginTop: 18, borderRadius: 16, padding: 18, overflow: 'hidden', gap: 16 },
   resumeGlow: { position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -70, top: -90, opacity: 0.55 },
   resumeOver: { fontFamily: font.textSemi, fontSize: 13, color: 'rgba(255,255,255,0.75)' },
   resumeTitle: { fontFamily: font.display, fontSize: 24, lineHeight: 29, letterSpacing: -0.3, color: '#fff', marginTop: 3 },
   resumeSub: { fontFamily: font.textMedium, fontSize: 13.5, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
-  resumeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14, backgroundColor: '#fff' },
+  resumeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 12, backgroundColor: '#fff' },
   resumeBtnText: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   mine: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, backgroundColor: palette.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, backgroundColor: palette.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: 'transparent',
   },
   mineAction: { fontFamily: font.textBold, fontSize: 13, marginTop: 2 },
-  empty: { marginHorizontal: 20, marginTop: 18, alignItems: 'center', padding: 28, gap: 6 },
+  empty: { marginHorizontal: 24, marginTop: 18, alignItems: 'center', padding: 28, gap: 6 },
   emptyTitle: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: palette.ink, marginTop: 10, textAlign: 'center' },
   emptyText: { ...type.body, fontSize: 14.5, lineHeight: 21, textAlign: 'center' },
   actStat: { flex: 1, padding: 14, gap: 2 },
   actStatNum: { fontFamily: font.display, fontSize: 28, lineHeight: 32, color: palette.ink },
   actStatLabel: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
-  act: { padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, gap: 10 },
+  act: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', gap: 10 },
   actIcon: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   actGo: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   actDesc: { fontFamily: font.text, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
   logRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   logIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   logTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
-  daily: { marginHorizontal: 20, marginTop: 4, marginBottom: 14, borderRadius: 24, padding: 18, gap: 14, backgroundColor: '#B45309', overflow: 'hidden' },
+  daily: { marginHorizontal: 24, marginTop: 4, marginBottom: 14, borderRadius: 16, padding: 18, gap: 14, backgroundColor: '#B45309', overflow: 'hidden' },
   dailyIcon: { width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   dailyOver: { fontFamily: font.textBold, fontSize: 11, letterSpacing: 1.3, color: 'rgba(255,255,255,0.72)' },
   dailyTitle: { fontFamily: font.display, fontSize: 24, lineHeight: 29, color: '#fff', marginTop: 2 },
   dailySub: { fontFamily: font.textSemi, fontSize: 13.5, color: 'rgba(255,255,255,0.85)', marginTop: 1 },
   dailyText: { fontFamily: font.text, fontSize: 14.5, lineHeight: 21, color: 'rgba(255,255,255,0.9)' },
-  dailyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14, backgroundColor: '#fff' },
+  dailyBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 12, backgroundColor: '#fff' },
   dailyBtnText: { fontFamily: font.textBold, fontSize: 15, color: '#7C3A06' },
   scrim: { flex: 1, backgroundColor: 'rgba(13, 23, 48, 0.36)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, padding: 20, gap: 2 },

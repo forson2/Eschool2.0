@@ -52,7 +52,7 @@ export function AdminInbox() {
       <FlatList
         data={d?.conversations ?? []}
         keyExtractor={(x) => String(x.id)}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.blue} />}
         ListHeaderComponent={

@@ -143,8 +143,8 @@ function Btn({ title, onPress, icon, disabled }: { title: string; onPress: () =>
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
-  ic: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  box: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
+  ic: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   h2: { flex: 1, fontFamily: font.textBold, fontSize: 16.5, lineHeight: 22, color: palette.ink },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   label: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink, marginTop: 4 },

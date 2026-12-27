@@ -10,7 +10,7 @@ import { CourseGlyph, ProgressRing, Segmented, tint } from '@/components/courses
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, type IconName } from '@/components/Icon';
 import { PageState, Sheet, styles as kit, useToast } from '@/components/settings/kit';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type, isDark } from '@/constants/theme';
 import type { CourseSummary, SavedState } from '@/lib/courses';
 import {
   courseOf,
@@ -116,7 +116,7 @@ export function ProgressScreen({ tab: isTab = false }: { tab?: boolean }) {
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -130,11 +130,15 @@ export function ProgressScreen({ tab: isTab = false }: { tab?: boolean }) {
             />
           }
         >
-          <Animated.View entering={FadeInDown.springify().dampingRatio(1)}>
+          <Text style={styles.h1} accessibilityRole="header">
+            Your report card
+          </Text>
+          <Text style={styles.lead}>Courses, grades, points and study time in one place.</Text>
+          <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={{ marginTop: 24 }}>
             <WeekCard ep={ep} rank={rank} onSetGoal={() => setGoalOpen(true)} />
           </Animated.View>
 
-          <View style={{ marginTop: 18 }}>
+          <View style={{ marginTop: 24 }}>
             <Segmented<Tab>
               value={tab}
               onChange={setTab}
@@ -195,21 +199,21 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <View style={styles.levelPill}>
-            <Icon name="star" size={13} color={palette.blue} stroke={2.2} />
+            <Icon name="star" size={13} color={palette.amber} stroke={2.2} />
             <Text style={styles.levelText}>Level {ep.level}</Text>
           </View>
           <Text style={styles.weekTotalLabel}>
-            <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{ep.total.toLocaleString()}</Text> EP in total
+            <Text style={{ fontFamily: font.textBold, color: '#FFFFFF' }}>{ep.total.toLocaleString()}</Text> EP in total
           </Text>
         </View>
       </View>
       {rank ? (
         <Pressable onPress={() => router.push('/leaderboard')} accessibilityRole="button" accessibilityLabel="Open the leaderboard" style={({ pressed }) => [styles.rank, pressed && { opacity: 0.8 }]}>
           <View style={styles.rankIcon}>
-            <Icon name="trophy" size={16} color="#B7791F" />
+            <Icon name="trophy" size={16} color="#F9B233" />
           </View>
           <Text style={styles.rankText}>{rank.ep > 0 ? `#${rank.rank} of ${rank.total} this month` : 'Earn EP this month to get a rank'}</Text>
-          <Icon name="chevronRight" size={15} color={palette.inkFaint} stroke={2.2} />
+          <Icon name="chevronRight" size={15} color="#C3CAEB" stroke={2.2} />
         </Pressable>
       ) : null}
 
@@ -217,7 +221,7 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
         <View style={{ marginTop: 18 }}>
           <View style={styles.goalRow}>
             <Text style={styles.goalText}>
-              Goal <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{w.goal.toLocaleString()} EP</Text>
+              Goal <Text style={{ fontFamily: font.textBold, color: '#FFFFFF' }}>{w.goal.toLocaleString()} EP</Text>
             </Text>
             <Text style={styles.goalText}>{w.percent ?? 0}%</Text>
           </View>
@@ -238,7 +242,7 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
             accessibilityRole="button"
             style={({ pressed }) => [styles.goalBtn, pressed && { opacity: 0.85 }]}
           >
-            <Icon name="target" size={16} color={palette.blue} />
+            <Icon name="target" size={16} color="#14193B" />
             <Text style={styles.goalBtnText}>Set my goal</Text>
           </Pressable>
         </View>
@@ -250,7 +254,7 @@ function WeekCard({ ep, rank, onSetGoal }: { ep: EpSummary | null; rank: Rank; o
 function GoalBar({ percent }: { percent: number }) {
   return (
     <View style={styles.goalTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
-      <FillBar value={percent} color={palette.blue} style={{ borderRadius: 5 }} delay={150} />
+      <FillBar value={percent} color={palette.amber} style={{ borderRadius: 4 }} delay={150} />
     </View>
   );
 }
@@ -662,37 +666,40 @@ function TimeStat({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  headBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  week: { borderRadius: 22, padding: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  weekKicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted },
-  weekEp: { fontFamily: font.textHeavy, fontSize: 44, lineHeight: 50, color: palette.ink, marginTop: 4, letterSpacing: -1 },
-  weekEpUnit: { fontFamily: font.textBold, fontSize: 18, color: palette.inkMuted, letterSpacing: 0 },
+  headBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  h1: { ...type.hero, marginTop: 8 },
+  lead: { ...type.body, marginTop: 8 },
+  // the navy key-moment card (the kit's 30% navy)
+  week: { borderRadius: 16, padding: 20, backgroundColor: isDark ? '#232B52' : '#14193B' },
+  weekKicker: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: '#C3CAEB' },
+  weekEp: { fontFamily: font.display, fontSize: 40, lineHeight: 48, color: '#FFFFFF', marginTop: 4 },
+  weekEpUnit: { fontFamily: font.text, fontSize: 18, color: '#C3CAEB' },
   weekTotal: { fontFamily: font.display, fontSize: 24, color: palette.ink },
-  weekTotalLabel: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
-  levelPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: palette.blueSoft },
-  levelText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
-  rankIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: palette.butter, alignItems: 'center', justifyContent: 'center' },
-  rank: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: palette.line },
-  rankText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  weekTotalLabel: { fontFamily: font.text, fontSize: 12, color: '#C3CAEB' },
+  levelPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 28, borderRadius: 8, backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+  levelText: { fontFamily: font.textSemi, fontSize: 13, color: '#FFFFFF' },
+  rankIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(249, 178, 51, 0.16)', alignItems: 'center', justifyContent: 'center' },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(255, 255, 255, 0.12)' },
+  rankText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, color: '#FFFFFF' },
   goalRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  goalText: { fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkSoft },
-  goalTrack: { height: 10, borderRadius: 5, backgroundColor: palette.blueSoft, overflow: 'hidden' },
+  goalText: { fontFamily: font.text, fontSize: 14, color: '#C3CAEB' },
+  goalTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255, 255, 255, 0.16)', overflow: 'hidden' },
   goalFill: { height: 10, borderRadius: 5, backgroundColor: palette.blue },
-  weekFoot: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkSoft, lineHeight: 18 },
-  goalBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.blueSoft, paddingHorizontal: 14, height: 40, borderRadius: radii.pill },
-  goalBtnText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
+  weekFoot: { fontFamily: font.text, fontSize: 14, color: '#C3CAEB', lineHeight: 20 },
+  goalBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.amber, paddingHorizontal: 16, height: 44, borderRadius: 12 },
+  goalBtnText: { fontFamily: font.textSemi, fontSize: 14, color: '#14193B' },
   goalInputRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, justifyContent: 'center', marginVertical: 6 },
   goalInput: { fontFamily: font.display, fontSize: 54, color: palette.ink, minWidth: 140, textAlign: 'center', outlineWidth: 0, borderBottomWidth: 2, borderColor: palette.lineStrong },
   goalUnit: { fontFamily: font.textBold, fontSize: 20, color: palette.inkMuted },
   presets: { flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 14, flexWrap: 'wrap' },
-  preset: { height: 40, minWidth: 56, paddingHorizontal: 12, borderRadius: radii.pill, borderWidth: 1, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface },
+  preset: { height: 40, minWidth: 56, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface },
   presetOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   presetText: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
-  lockNote: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FDF4DF', borderRadius: 14, padding: 12, marginTop: 18, marginBottom: 12 },
+  lockNote: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FDF4DF', borderRadius: 12, padding: 12, marginTop: 18, marginBottom: 12 },
   lockText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: '#7A4E0A' },
-  card: { backgroundColor: palette.surface, borderRadius: 22, borderWidth: 1, borderColor: palette.line, padding: 18 },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16 },
   cardKicker: { ...type.overline },
-  cardTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink, marginBottom: 12 },
+  cardTitle: { ...type.h3, marginBottom: 16 },
   cardLine: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkSoft, marginTop: 4, lineHeight: 20 },
   cardSmall: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
   miniRow: { flexDirection: 'row', gap: 8, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: palette.line },
@@ -717,24 +724,24 @@ const styles = StyleSheet.create({
   stack: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: palette.paper, gap: 2 },
   statusNum: { fontFamily: font.display, fontSize: 26, color: palette.ink },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  emptyBtn: { paddingHorizontal: 16, height: 40, borderRadius: radii.pill, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  emptyBtn: { paddingHorizontal: 16, height: 40, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   emptyBtnText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
   courseRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   courseName: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   courseFacts: { flexDirection: 'row', gap: 12, marginTop: 8, flexWrap: 'wrap' },
   courseFact: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted },
   courseFactNum: { fontFamily: font.textBold, color: palette.ink },
-  gradeBig: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  gradeBig: { width: 76, height: 76, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   gradeBigText: { fontFamily: font.display, fontSize: 34 },
   subjectHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  gradeChip: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  gradeChip: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   gradeChipText: { fontFamily: font.textHeavy, fontSize: 17 },
   subjectPct: { fontFamily: font.display, fontSize: 22, color: palette.ink },
   items: { borderTopWidth: 1, borderColor: palette.line, paddingVertical: 6 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 9 },
   itemText: { flex: 1, fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkSoft },
   itemPct: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink, fontVariant: ['tabular-nums'] },
-  how: { padding: 16, borderRadius: 18, backgroundColor: '#EEF2FB' },
+  how: { padding: 16, borderRadius: 16, backgroundColor: '#EEF2FB' },
   howTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.blueInk, marginBottom: 6 },
   howText: { fontFamily: font.text, fontSize: 13.5, lineHeight: 20, color: palette.inkSoft },
   timeBig: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: palette.ink, marginTop: 2, marginBottom: 14 },

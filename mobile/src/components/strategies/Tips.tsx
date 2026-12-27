@@ -265,20 +265,20 @@ export function Tips({ hub }: { hub: Hub }) {
 }
 
 const styles = StyleSheet.create({
-  box: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
+  box: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   h2: { fontFamily: font.textBold, fontSize: 16.5, color: palette.ink },
   h3: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
   area: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 100, textAlignVertical: 'top' },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: palette.paper },
+  select: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 42, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.paper },
   selectText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
   primary: { height: 48, borderRadius: radii.button, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontFamily: font.textBold, fontSize: 15, color: '#fff' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { height: 34, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center', alignItems: 'center' },
+  pill: { height: 34, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center', alignItems: 'center' },
   pillOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   pillText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
-  empty: { alignItems: 'center', gap: 6, padding: 30, backgroundColor: palette.surface, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.lineStrong },
-  tip: { backgroundColor: palette.surface, borderRadius: 20, padding: 14, gap: 10, borderWidth: 1, borderColor: palette.line },
+  empty: { alignItems: 'center', gap: 6, padding: 30, backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.lineStrong },
+  tip: { backgroundColor: palette.surface, borderRadius: 16, padding: 14, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   tipHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: palette.lilac, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: font.textBold, fontSize: 14, color: '#6A55C8' },
@@ -294,6 +294,6 @@ const styles = StyleSheet.create({
   confirm: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   smallBtn: { height: 32, paddingHorizontal: 12, borderRadius: 11, backgroundColor: palette.paper, justifyContent: 'center' },
   smallText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.ink },
-  more: { height: 46, borderRadius: radii.button, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  more: { height: 46, borderRadius: radii.button, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: font.textBold, fontSize: 14.5, color: palette.blue },
 });

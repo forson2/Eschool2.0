@@ -141,9 +141,9 @@ export function allEvents(d: Dashboard): Ev[] {
 export const isOn = (x: { status?: string }) => !['completed', 'missed'].includes(x.status ?? '');
 /** The old colours: live red, lesson green, own events indigo, done grey, missed amber. */
 export function evColor(x: Ev): string {
-  if (x.status === 'completed') return '#94a3b8';
-  if (x.status === 'missed' || x.status === 'review') return '#f59e0b';
-  return x.type === 'live' ? '#ef4444' : x.type === 'lesson' ? '#10b981' : '#6366f1';
+  if (x.status === 'completed') return '#14713A';
+  if (x.status === 'missed' || x.status === 'review') return '#B45309';
+  return x.type === 'live' ? '#B3261E' : x.type === 'lesson' ? '#0F766E' : '#3B55D4';
 }
 export const evTitle = (x: Ev) => (x.type === 'lesson' ? `${x.subject}${x.student ? ` · ${x.student}` : ''}` : x.title);
 

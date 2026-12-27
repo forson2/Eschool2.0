@@ -12,7 +12,7 @@ import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { Sheet, useConfirm, useToast } from '@/components/settings/kit';
 import { MenuButton } from '@/components/shell/MenuDrawer';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, radii, statusBar, type, isDark } from '@/constants/theme';
 import { API_URL } from '@/lib/config';
 import {
   classStatus, ordinal, privateWords,
@@ -71,7 +71,7 @@ export function ProfileScreen({ id, tab }: { id?: number; tab?: boolean }) {
         left={tab ? <MenuButton testID="profile-open-menu" /> : undefined}
       />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
@@ -177,26 +177,38 @@ function Full({ ctx, onReload, toast }: { ctx: ProfileCtx; onReload: () => Promi
 
   return (
     <Animated.View entering={FadeIn.duration(200)}>
-      <Surface style={styles.head}>
-        <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+      {/* the navy hero: your badge picture big, its name, and your name */}
+      <View style={styles.hero}>
+        <View style={styles.heroMark} pointerEvents="none" />
+        <View style={{ alignItems: 'center', gap: 4 }}>
           {learner ? (
             <View style={styles.dp} accessibilityLabel={ctx.dp?.badge ? `Profile picture: the ${ctx.dp.badge.title} badge` : 'No badge yet'}>
               <SvgUri uri={`${API_URL}/badge-dp/${uid}.svg?v=${ctx.dp?.badge?.key ?? 'starter'}&d=16`} width="100%" height="100%" />
             </View>
           ) : (
-            <Avatar url={ctx.avatar_url} initials={(ctx.firstname?.[0] ?? ctx.username?.[0] ?? '?').toUpperCase()} id={uid} size={72} />
+            <Avatar url={ctx.avatar_url} initials={(ctx.firstname?.[0] ?? ctx.username?.[0] ?? '?').toUpperCase()} id={uid} size={96} />
           )}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name} numberOfLines={2} testID="profile-name">{name}</Text>
-            {learner && ctx.dp?.badge ? (
-              <Text style={styles.meta}>
-                <Text style={{ fontFamily: font.textBold, color: palette.ink }}>{ctx.dp.badge.title}</Text>{' · '}
-                <Text style={{ fontFamily: font.textBold, color: ctx.dp.badge.tier_color || palette.amber }}>{ctx.dp.badge.tier_label}</Text> badge
-              </Text>
-            ) : null}
-            {ctx.is_own_profile && learner ? <Text style={[styles.meta, { fontSize: 12 }]}>Your newest Legendary badge is always your picture</Text> : null}
-          </View>
+          {learner && ctx.dp?.badge ? (
+            <Text style={styles.heroBadge}>
+              {ctx.dp.badge.title} · {ctx.dp.badge.tier_label}
+            </Text>
+          ) : null}
+          <Text style={styles.name} numberOfLines={2} testID="profile-name">{name}</Text>
+          {ctx.is_own_profile && learner ? <Text style={styles.heroNote}>Your newest Legendary badge is always your picture</Text> : null}
         </View>
+      </View>
+
+      <View style={styles.head}>
+        {ctx.is_own_profile ? (
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <PillButton label="Edit profile" onPress={() => router.push('/settings/profile')} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <PillButton label="Settings" tone="soft" onPress={() => router.push('/settings')} />
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.counts}>
           {learner ? (
@@ -221,9 +233,13 @@ function Full({ ctx, onReload, toast }: { ctx: ProfileCtx; onReload: () => Promi
 
         {ctx.is_own_profile && counts.requests > 0 ? (
           <Pressable onPress={() => setFriendsOpen('requests')} accessibilityRole="button" style={({ pressed }) => [styles.banner, pressed && { opacity: 0.85 }]} testID="requests-banner">
-            <Icon name="userPlus" size={18} color={palette.blueInk} />
-            <Text style={[styles.label, { flex: 1, color: palette.blueInk }]}>{plural(counts.requests, 'friend request')} waiting for you</Text>
-            <Text style={styles.link}>Review</Text>
+            <View style={styles.bannerIcon}>
+              <Icon name="userPlus" size={20} color={palette.blue} stroke={2} />
+            </View>
+            <Text style={[styles.label, { flex: 1 }]}>{plural(counts.requests, 'friend request')} waiting for you</Text>
+            <View style={styles.review}>
+              <Text style={styles.reviewText}>Review</Text>
+            </View>
           </Pressable>
         ) : null}
 
@@ -233,15 +249,10 @@ function Full({ ctx, onReload, toast }: { ctx: ProfileCtx; onReload: () => Promi
 
         <Bio ctx={ctx} toast={toast} />
 
-        {ctx.is_own_profile ? (
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            <PillButton label="Edit profile" tone="soft" onPress={() => router.push('/settings/profile')} />
-            <PillButton label="Settings" tone="quiet" onPress={() => router.push('/settings')} />
-          </View>
-        ) : (
+        {ctx.is_own_profile ? null : (
           <Actions ctx={ctx} toast={toast} onCounts={(f, l) => setCounts((c) => ({ ...c, friends: f ?? c.friends, learners: l ?? c.learners }))} />
         )}
-      </Surface>
+      </View>
 
       {learner ? (
         <>
@@ -1020,49 +1031,56 @@ function RatingsTab({ uid, own, toast }: { uid: number; own: boolean; toast: Toa
 const styles = StyleSheet.create({
   error: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
-  head: { padding: 18, marginTop: 8, gap: 12 },
-  dp: { width: 84, height: 84 },
+  hero: { marginTop: 8, borderRadius: 16, paddingVertical: 28, paddingHorizontal: 20, backgroundColor: isDark ? '#232B52' : '#14193B', overflow: 'hidden' },
+  heroMark: { position: 'absolute', width: 180, height: 180, borderRadius: 24, right: -70, top: -80, backgroundColor: '#4361EE', opacity: 0.35, transform: [{ rotate: '45deg' }] },
+  heroBadge: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: '#F9B233', marginTop: 8, textAlign: 'center' },
+  heroNote: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: '#C3CAEB', textAlign: 'center', marginTop: 2 },
+  head: { marginTop: 16, gap: 16 },
+  dp: { width: 140, height: 140 },
   previewPic: { width: 110, height: 110, alignSelf: 'center' },
-  name: { fontFamily: font.display, fontSize: 24, lineHeight: 29, color: palette.ink },
-  counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
-  countText: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkSoft },
-  countNum: { fontFamily: font.textHeavy, color: palette.ink },
+  name: { fontFamily: font.display, fontSize: 28, lineHeight: 34, color: '#FFFFFF', textAlign: 'center' },
+  counts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8 },
+  countText: { fontFamily: font.text, fontSize: 14, color: palette.inkSoft },
+  countNum: { fontFamily: font.display, fontSize: 18, color: palette.ink },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { alignSelf: 'flex-start', fontFamily: font.textBold, fontSize: 12, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
+  pill: { alignSelf: 'flex-start', fontFamily: font.textSemi, fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   label: type.label,
   meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
   overline: { ...type.overline, fontSize: 11 },
   h3: { fontFamily: font.textHeavy, fontSize: 16, color: palette.ink },
   link: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: palette.blueSoft },
-  more: { height: 36, minWidth: 44, paddingHorizontal: 12, borderRadius: radii.pill, borderWidth: 1, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, backgroundColor: palette.surface },
+  bannerIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  review: { height: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  reviewText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  more: { height: 40, minWidth: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface },
   moreDots: { fontFamily: font.textHeavy, fontSize: 16, color: palette.inkSoft, marginTop: -4 },
   input: { minHeight: 84, borderRadius: radii.field, borderWidth: 1, borderColor: palette.lineStrong, padding: 12, fontFamily: font.text, fontSize: 15, color: palette.ink, textAlignVertical: 'top', backgroundColor: palette.surface },
   tabs: { gap: 8, paddingVertical: 16 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 0 },
+  tabOn: { backgroundColor: isDark ? palette.blue : '#14193B' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
   note: { padding: 24, marginTop: 16, gap: 14, alignItems: 'stretch' },
   noteIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   noteTitle: { fontFamily: font.display, fontSize: 21, lineHeight: 27, color: palette.ink, textAlign: 'center' },
   empty: { padding: 24, alignItems: 'center', gap: 12 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   // white cards like the rest of the app; the colour stays only in the small icon tile
-  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 18, padding: 14, gap: 2, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  tile: { flexGrow: 1, flexBasis: '45%', borderRadius: 16, padding: 14, gap: 2, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   tileIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   tileValue: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink, marginTop: 4 },
-  lvl: { width: 58, height: 58, borderRadius: 18, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  lvl: { width: 58, height: 58, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   lvlSmall: { fontFamily: font.textBold, fontSize: 10, color: palette.blueInk, letterSpacing: 0.8 },
   lvlNum: { fontFamily: font.textHeavy, fontSize: 22, color: palette.blueInk, lineHeight: 26 },
   rank: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: palette.line },
   rankNum: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink },
   bigNum: { fontFamily: font.textHeavy, fontSize: 30, color: palette.ink },
   medal: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  lbRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  lbRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   lbRank: { width: 24, fontFamily: font.textHeavy, fontSize: 15, color: palette.inkSoft, textAlign: 'center' },
   frRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.line },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: 'transparent', backgroundColor: palette.surface },
   choiceOn: { borderColor: palette.blue, backgroundColor: palette.blueSoft },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: palette.lineStrong },
   radioOn: { borderColor: palette.blue, backgroundColor: palette.blue },

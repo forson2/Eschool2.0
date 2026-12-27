@@ -14,7 +14,7 @@ import type { Hub, Tab } from '@/components/strategies/hub';
 import { Tips } from '@/components/strategies/Tips';
 import { Flashcards, ModalButton, QuizRunner, Result, ToolModal } from '@/components/strategies/ToolModal';
 import { Tools } from '@/components/strategies/Tools';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type, isDark } from '@/constants/theme';
 import type { Course } from '@/lib/courses';
 import { useSession } from '@/lib/session';
 import {
@@ -320,7 +320,7 @@ export default function StrategiesScreen() {
       <ScreenHeader title="Strategies" />
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -399,22 +399,22 @@ function Stat({ icon, bg, fg, value, label }: { icon: IconName; bg: string; fg: 
 
 const styles = StyleSheet.create({
   hero: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  stat: { flex: 1, padding: 12, gap: 2, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  stat: { flex: 1, padding: 12, gap: 2, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   statIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink, marginTop: 14 },
   heroText: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft, marginTop: 2 },
-  heroStats: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingVertical: 10, paddingHorizontal: 6, marginTop: 16 },
+  heroStats: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 6, marginTop: 16 },
   statLine: { width: 1, height: 28, backgroundColor: palette.lineStrong },
   statValue: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 23, color: palette.ink },
   statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
   tabs: { gap: 8, paddingTop: 16, paddingBottom: 14 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  tabText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkSoft },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: 'transparent', borderWidth: 0 },
+  tabOn: { backgroundColor: isDark ? palette.blue : '#14193B' },
+  tabText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
   tabCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   tabCountText: { fontFamily: font.textBold, fontSize: 11, color: palette.inkSoft },
-  flash: { backgroundColor: palette.sky, borderRadius: 20, padding: 18, gap: 10 },
+  flash: { backgroundColor: palette.sky, borderRadius: 16, padding: 18, gap: 10 },
   flashFront: { fontFamily: font.textBold, fontSize: 16.5, lineHeight: 23, color: palette.ink },
   foot: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' },
 });

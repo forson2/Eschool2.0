@@ -581,7 +581,7 @@ function Rate({ cid, mine, onRated }: { cid: number; mine: { stars: number; comm
     }
   };
   return (
-    <View style={[styles.card, { marginHorizontal: 20, marginTop: 16 }]} testID="live-rate">
+    <View style={[styles.card, { marginHorizontal: 24, marginTop: 16 }]} testID="live-rate">
       <Text style={styles.h3}>{mine ? `Your rating: ${mine.stars * 2}/10. You can change it.` : 'How was this class?'}</Text>
       {!mine ? <Text style={styles.muted}>Your rating helps Eschool rate teachers.</Text> : null}
       <View style={styles.stars} accessibilityRole="radiogroup">
@@ -623,7 +623,7 @@ function Rate({ cid, mine, onRated }: { cid: number; mine: { stars: number; comm
 
 const styles = StyleSheet.create({
   top: { backgroundColor: BG, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 10 },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontFamily: font.textBold, fontSize: 16, color: '#fff' },
   topSub: { fontFamily: font.textMedium, fontSize: 12.5, color: '#AEB7CC' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.14)' },
@@ -638,16 +638,16 @@ const styles = StyleSheet.create({
   ovBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 18, borderRadius: radii.pill, backgroundColor: '#fff', marginTop: 8 },
   ovBtnText: { fontFamily: font.textBold, fontSize: 14, color: BG },
   recDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 4, borderColor: '#F0726A', backgroundColor: '#D9483F' },
-  consent: { backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginTop: 4 },
+  consent: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6, marginTop: 4 },
   chips: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 6 },
   ovChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(15,22,38,0.65)', borderRadius: radii.pill, paddingHorizontal: 9, paddingVertical: 4 },
   ovChipText: { fontFamily: font.textBold, fontSize: 11.5, color: '#fff' },
   sound: { position: 'absolute', bottom: 10, right: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 6 },
   soundText: { fontFamily: font.textBold, fontSize: 12.5, color: BG },
   elapsed: { position: 'absolute', bottom: 12, left: 12, fontFamily: font.textSemi, fontSize: 12, color: '#fff' },
-  note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: palette.dangerSoft, marginHorizontal: 20, marginTop: 12, borderRadius: 14, padding: 10 },
+  note: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: palette.dangerSoft, marginHorizontal: 24, marginTop: 12, borderRadius: 12, padding: 10 },
   body: { padding: 20, gap: 14 },
-  card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   h3: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   muted: { ...type.small, fontSize: 13.5, lineHeight: 19 },
@@ -656,7 +656,7 @@ const styles = StyleSheet.create({
   handText: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
   chatState: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted, marginLeft: 'auto' },
   chat: { gap: 8 },
-  msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 8, borderRadius: 14 },
+  msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 8, borderRadius: 12 },
   msgMine: { backgroundColor: palette.blueSoft },
   msgTeacher: { backgroundColor: palette.butter },
   msgName: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },

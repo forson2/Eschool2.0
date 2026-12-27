@@ -8,7 +8,7 @@ import { SettingsPage } from '@/components/settings/kit';
 import PARENT from '@/data/parentPolicies.json';
 import TEACHER from '@/data/teacherPolicies.json';
 import { useSession } from '@/lib/session';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import { fgc } from '@/lib/appearance';
 
 /** Policies: the privacy policy and the terms of service, word for word from the old parent (or teacher) Settings page. */
@@ -49,7 +49,7 @@ export default function Policies() {
 const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   tabs: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  tab: { height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, justifyContent: 'center' },
+  tab: { height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, justifyContent: 'center' },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   h: { fontFamily: font.textBold, fontSize: 16, color: palette.ink, marginTop: 10 },

@@ -98,7 +98,7 @@ export default function Notifications() {
         <FlatList
           data={list}
           keyExtractor={(n) => String(n.id)}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -182,15 +182,15 @@ export default function Notifications() {
 
 const styles = StyleSheet.create({
   viewProfile: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
-  error: { marginHorizontal: 20, marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: palette.dangerSoft, color: palette.danger, fontFamily: font.textMedium },
+  error: { marginHorizontal: 24, marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: palette.dangerSoft, color: palette.danger, fontFamily: font.textMedium },
   item: {
     flexDirection: 'row',
     gap: 12,
     padding: 14,
-    borderRadius: 18,
+    borderRadius: 16,
     backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: 'transparent',
   },
   unread: { borderColor: '#C9D7FB', backgroundColor: '#FAFCFF' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

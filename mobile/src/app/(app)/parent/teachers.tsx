@@ -167,7 +167,7 @@ export default function ParentTeachers() {
     }
   };
   const withdraw = async (e: Eng) => {
-    const a = await confirm({ title: 'Withdraw this request?', message: 'The teacher will be told. Nothing has been charged.', confirm: 'Withdraw', danger: true });
+    const a = await confirm({ title: 'Are you sure you want to withdraw this request?', message: 'The teacher will be told. Nothing has been charged.', confirm: 'Withdraw', danger: true });
     if (a.ok) await act(() => api.old(`/api/tutoring/${e.id}/cancel`, { method: 'POST' }), 'Request withdrawn.');
   };
   const cancelLesson = async (s: Session) => {
@@ -199,7 +199,7 @@ export default function ParentTeachers() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Teachers" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -1158,25 +1158,25 @@ const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   tabs: { gap: 6, marginTop: 18, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   count: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted, backgroundColor: palette.paper, minWidth: 20, textAlign: 'center', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999, overflow: 'hidden' },
   cardTitle: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
-  kidChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, borderRadius: radii.pill, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  kidChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, borderRadius: radii.pill, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   kidChipOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   kidChipText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowName: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   rowV: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
   warnTag: { fontFamily: font.textBold, fontSize: 11.5, color: '#9A6A10' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, marginTop: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, marginTop: 14 },
   searchInput: { flex: 1, height: 46, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
-  chip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  chip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
   chipOn: { backgroundColor: palette.blueSoft, borderColor: palette.blueSoft },
   chipText: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft },
   rating: { fontFamily: font.textBold, fontSize: 13, color: '#B7791F', marginTop: 2 },
-  match: { gap: 6, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  match: { gap: 6, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { fontFamily: font.textBold, fontSize: 12, color: palette.blueInk, backgroundColor: palette.blueSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   facts: { flexDirection: 'row', gap: 8 },
@@ -1192,12 +1192,12 @@ const styles = StyleSheet.create({
   stepBar: { height: 4, borderRadius: 2, backgroundColor: palette.line },
   stepText: { fontFamily: font.textBold, fontSize: 11, color: palette.inkFaint },
   callout: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: palette.sky, borderRadius: 12, padding: 10 },
-  box: { gap: 6, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  box: { gap: 6, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   boxH: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   body: { fontFamily: font.textMedium, fontSize: 14.5, lineHeight: 21, color: palette.inkSoft },
   sub: { fontFamily: font.textBold, fontSize: 12, letterSpacing: 0.6, color: palette.inkMuted, textTransform: 'uppercase' },
   nav: { width: 34, height: 34, borderRadius: 12, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
-  day: { gap: 6, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: palette.line },
+  day: { gap: 6, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: palette.line },
   dayN: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
   ls: { gap: 3, paddingLeft: 10, borderLeftWidth: 4, borderRadius: 4 },
   link: { fontFamily: font.textBold, fontSize: 13, color: palette.danger },
@@ -1207,10 +1207,10 @@ const styles = StyleSheet.create({
   payRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
   label: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: -4 },
   input: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 46, backgroundColor: palette.surface },
-  est: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  est: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   estV: { fontFamily: font.textHeavy, fontSize: 15, color: palette.ink },
   callRow: { flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'center', backgroundColor: palette.paper, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  msg: { borderRadius: 14, padding: 10, gap: 3, maxWidth: '86%' },
+  msg: { borderRadius: 12, padding: 10, gap: 3, maxWidth: '86%' },
   msgT: { alignSelf: 'flex-start', backgroundColor: palette.paper },
   msgC: { alignSelf: 'flex-end', backgroundColor: palette.blueSoft },
   msgWho: { fontFamily: font.textBold, fontSize: 11, color: palette.inkMuted },

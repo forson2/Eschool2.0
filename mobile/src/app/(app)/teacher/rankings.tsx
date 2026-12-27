@@ -68,7 +68,7 @@ export default function TeacherRankings() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Rankings" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); setSubject(''); await load(''); setRefreshing(false); }} tintColor={palette.blue} />}
@@ -250,7 +250,7 @@ function ScoreParts({ me }: { me: Me }) {
 
 function Chips({ label, options, value, onChange }: { label: string; options: [string, string][]; value: string; onChange: (v: string) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginBottom: 10 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }} accessibilityLabel={label}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, marginBottom: 10 }} contentContainerStyle={{ paddingHorizontal: 24, gap: 6 }} accessibilityLabel={label}>
       {options.map(([v, l]) => (
         <Pressable key={v || 'all'} onPress={() => { tap('select'); onChange(v); }} accessibilityRole="button" accessibilityState={{ selected: value === v }} style={[styles.chip, value === v && styles.chipOn]}>
           <Text style={[styles.chipText, value === v && { color: palette.blue }]}>{l}</Text>
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
   levelChip: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, backgroundColor: palette.butter, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginTop: 4 },
   levelChipText: { fontFamily: font.textBold, fontSize: 12.5, color: '#9A6A10' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  stat: { width: '47%', flexGrow: 1, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  stat: { width: '47%', flexGrow: 1, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   statNum: { fontFamily: font.textHeavy, fontSize: 19, color: palette.ink },
   statLabel: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkMuted },
   title: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   body: { ...type.body, fontSize: 14.5, lineHeight: 21, marginBottom: 10 },
   countLine: { fontFamily: font.textBold, fontSize: 13.5, color: '#9A6A10', marginBottom: 10 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  lv: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14 },
+  lv: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12 },
   lvNow: { backgroundColor: palette.blueSoft },
   lvNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   lvNumText: { fontFamily: font.textHeavy, fontSize: 13, color: palette.inkSoft },
@@ -312,9 +312,9 @@ const styles = StyleSheet.create({
   tierKey: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 10 },
   tierKeyItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, marginVertical: 10 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, marginVertical: 10 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
-  chip: { height: 34, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, justifyContent: 'center' },
+  chip: { height: 34, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', justifyContent: 'center' },
   chipOn: { backgroundColor: palette.blueSoft, borderColor: palette.blueSoft },
   chipText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },

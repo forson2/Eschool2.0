@@ -230,7 +230,7 @@ export default function ManageLearner() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Manage learner" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 120 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { if (active == null) return; setRefreshing(true); await load(active, dirty); setRefreshing(false); }} />}
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 14, marginTop: 14, flexWrap: 'wrap' },
   bannerText: { flex: 1, minWidth: 180, fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.ink },
   tabs: { gap: 6, marginTop: 18, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   badge: { fontFamily: font.textBold, fontSize: 11, color: '#fff', backgroundColor: palette.danger, minWidth: 18, textAlign: 'center', paddingHorizontal: 5, borderRadius: 999, overflow: 'hidden' },
@@ -790,7 +790,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowName: { fontFamily: font.textBold, fontSize: 14.5, color: palette.ink },
   role: { fontFamily: font.textBold, fontSize: 11, color: palette.inkMuted, textTransform: 'capitalize' },
-  mode: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   modeOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: palette.blue },
@@ -811,7 +811,7 @@ const styles = StyleSheet.create({
   dayHead: { fontFamily: font.textBold, fontSize: 12, letterSpacing: 0.6, color: palette.inkMuted, textTransform: 'uppercase', marginTop: 12, marginBottom: 2 },
   act: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   actText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 19, color: palette.ink },
-  msg: { borderRadius: 14, padding: 10, gap: 3, maxWidth: '86%' },
+  msg: { borderRadius: 12, padding: 10, gap: 3, maxWidth: '86%' },
   msgChild: { alignSelf: 'flex-end', backgroundColor: palette.blueSoft },
   msgThem: { alignSelf: 'flex-start', backgroundColor: palette.paper },
   msgWho: { fontFamily: font.textBold, fontSize: 11, color: palette.inkMuted },

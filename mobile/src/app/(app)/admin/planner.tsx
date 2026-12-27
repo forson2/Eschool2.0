@@ -382,7 +382,7 @@ function PlanSheet({ day, quiz, onClose, onSaved }: { day: string; quiz: DayDeta
 const st = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 10 },
   monthText: { fontFamily: font.display, fontSize: 19, color: palette.ink },
-  nav: { width: 40, height: 40, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  nav: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row' },
   wd: { flex: 1, textAlign: 'center', fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted, paddingVertical: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
@@ -400,7 +400,7 @@ const st = StyleSheet.create({
   barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
   bar: { width: '70%', borderRadius: 4 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  q: { padding: 12, borderRadius: 14, backgroundColor: palette.paper, marginBottom: 8 },
+  q: { padding: 12, borderRadius: 12, backgroundColor: palette.paper, marginBottom: 8 },
   qText: { fontFamily: font.textSemi, fontSize: 14.5, lineHeight: 20, color: palette.ink },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   radioOn: { backgroundColor: palette.teal, borderColor: palette.teal },

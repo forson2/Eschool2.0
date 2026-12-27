@@ -9,50 +9,42 @@ import { MenuButton } from '@/components/shell/MenuDrawer';
 import { useSession } from '@/lib/session';
 import { palette, type } from '@/constants/theme';
 
-/** Back button (not on the tab screens, which may put their own button there), a serif title and an optional action, on paper. */
+/**
+ * The design kit's top bar: 64 high, the Back chevron (or, on a learner's tab screens, the menu button), the page name
+ * in Gabarito and an optional action on the right. On paper, with nothing boxed in.
+ */
 export function ScreenHeader({ title, right, back = true, left }: { title: string; right?: ReactNode; back?: boolean; left?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { user } = useSession();
   // a learner's tab screens (no Back) get the side menu's button there
-  const lead = left ?? (!back && user?.role === 'student' ? <MenuButton testID={`open-menu-${title.toLowerCase()}`} /> : undefined);
+  const lead = left ?? (!back && user?.role === 'student' ? <MenuButton testID={`open-menu-${title.toLowerCase()}`} bare /> : undefined);
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + 8 }]}>
-      <View style={[styles.row, !back && !right && !lead && { minHeight: 0 }]}>
-        {back ? (
+    <View style={[styles.wrap, { paddingTop: insets.top }]}>
+      {back ? (
         <Pressable
           onPress={() => {
             tap('light');
             router.back();
           }}
-          hitSlop={10}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Back"
           style={({ pressed }) => [styles.back, pressed && { backgroundColor: palette.blueSoft }]}
         >
-          <Icon name="chevronLeft" size={22} color={palette.ink} stroke={2.2} />
+          <Icon name="chevronLeft" size={24} color={palette.ink} stroke={2} />
         </Pressable>
-        ) : lead ?? <View />}
-        {right}
-      </View>
-      <Text style={styles.title} accessibilityRole="header">
+      ) : (lead ?? null)}
+      <Text style={[styles.title, !back && !lead && { marginLeft: 4 }]} accessibilityRole="header" numberOfLines={1}>
         {title}
       </Text>
+      {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 20, paddingBottom: 12, backgroundColor: palette.paper },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  back: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
-  },
-  title: { ...type.hero, fontSize: 34, lineHeight: 40, marginTop: 14 },
+  wrap: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, minHeight: 64, backgroundColor: palette.paper },
+  back: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { ...type.h3, flex: 1, marginLeft: 2 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

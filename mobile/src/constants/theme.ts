@@ -1,77 +1,84 @@
 /**
  * Eschool app design system: "clean and calm", made for students.
  *
- * White and near-white surfaces, soft pastel tints to tell areas apart, one friendly blue for actions, mint for
- * success. Text is a soft navy, never pure black. One rounded typeface (Nunito) everywhere: heavier weights for
- * titles, so nothing looks like a bank statement. Colour is used sparingly; space does most of the work.
+ * The "Eschool learner app" design kit: 60% calm neutrals (page #F1F4FC, white cards), 30% blue and navy, 10%
+ * tassel amber for progress and rewards. Gabarito for headings, Open Sans for reading. 32 between sections, 24 at
+ * the screen edges, 16 inside cards; corners 12 for controls and 16 for cards.
  */
 import { installAppearance, isDark, SIZED, textScale } from '@/lib/appearance';
 
 export const lightPalette = {
-  /** Eschool blue, a little softer: buttons, links, the selected tab. */
-  blue: '#3D6EF5',
-  blueDeep: '#2F5BD8',
-  /** Headings on pastel blue (was a dark navy card colour). */
-  blueInk: '#24418F',
-  blueSoft: '#EAF0FF',
-  blueGlow: 'rgba(61, 110, 245, 0.16)',
-  teal: '#22A88E',
-  tealSoft: '#E2F6F0',
-  amber: '#F2A33A',
-  danger: '#D9534A',
-  dangerSoft: '#FDEDEB',
+  /** Eschool blue: main buttons, the selected tab, active states. */
+  blue: '#4361EE',
+  /** Link text and pressed blue. */
+  blueDeep: '#3451D9',
+  /** Navy: headings on tints, the "key moment" cards. */
+  blueInk: '#14193B',
+  /** Blue tint: quiet buttons, selected rows, icon tiles. */
+  blueSoft: '#E4EAFD',
+  blueGlow: 'rgba(67, 97, 238, 0.16)',
+  /** Success. */
+  teal: '#14713A',
+  tealSoft: '#DDF5E5',
+  /** Tassel amber: progress and rewards only. */
+  amber: '#F9B233',
+  danger: '#C42B2B',
+  dangerSoft: '#FDE5E5',
 
-  /** Pastel tints for cards and icon tiles. */
-  sky: '#E6F3FF',
-  mint: '#E3F6EE',
-  peach: '#FFEEE4',
-  butter: '#FFF6DA',
-  lilac: '#EFEDFB',
-  rose: '#FDECF1',
+  /** Quiet tints for icon tiles and message boxes. */
+  sky: '#E4EAFD',
+  mint: '#DDF5E5',
+  peach: '#FDEBDD',
+  butter: '#FFF1D2',
+  lilac: '#ECE6FA',
+  rose: '#FBE6EF',
 
   /** Background and surfaces. */
-  paper: '#F6F8FC',
+  paper: '#F1F4FC',
   surface: '#FFFFFF',
   /** Text, from strongest to faintest. */
-  ink: '#1F2A44',
-  inkSoft: '#4A5572',
-  inkMuted: '#7A839A',
-  inkFaint: '#A8AFC0',
-  /** Hairlines and field borders. */
-  line: 'rgba(31, 42, 68, 0.07)',
-  lineStrong: 'rgba(31, 42, 68, 0.14)',
+  ink: '#14193B',
+  inkSoft: '#555C7D',
+  inkMuted: '#555C7D',
+  inkFaint: '#8A91B0',
+  /** Dividers, progress tracks and field borders. */
+  line: '#DDE2F0',
+  /** Quiet buttons and soft insets. */
+  fill: '#EDF0F9',
+  lineStrong: '#8A91B0',
   onBlue: '#FFFFFF',
-  onBlueSoft: 'rgba(255, 255, 255, 0.78)',
+  onBlueSoft: 'rgba(255, 255, 255, 0.82)',
 } as const;
 
 /** The same colours for the dark screen (Settings > Appearance). */
 export const darkPalette: { readonly [K in keyof typeof lightPalette]: string } = {
-  blue: '#5B86FF',
-  blueDeep: '#4A74F0',
-  blueInk: '#B4C6FF',
-  blueSoft: '#1D2A4A',
-  blueGlow: 'rgba(91, 134, 255, 0.22)',
-  teal: '#34C4A6',
-  tealSoft: '#15352F',
-  amber: '#F2A33A',
-  danger: '#EF6B62',
-  dangerSoft: '#3A2022',
-  sky: '#172A40',
-  mint: '#16322A',
+  blue: '#4361EE',
+  blueDeep: '#9DB0FF',
+  blueInk: '#C3CAEB',
+  blueSoft: '#28315C',
+  blueGlow: 'rgba(67, 97, 238, 0.24)',
+  teal: '#6FD69A',
+  tealSoft: '#173626',
+  amber: '#F9B233',
+  danger: '#FF9E9E',
+  dangerSoft: '#421F29',
+  sky: '#232B52',
+  mint: '#173626',
   peach: '#3A2A20',
-  butter: '#383120',
-  lilac: '#262340',
-  rose: '#3A2029',
-  paper: '#0E131D',
-  surface: '#171E2B',
-  ink: '#E9EDF6',
-  inkSoft: '#BAC2D5',
-  inkMuted: '#8B94AA',
-  inkFaint: '#5F687E',
-  line: 'rgba(255, 255, 255, 0.08)',
-  lineStrong: 'rgba(255, 255, 255, 0.16)',
+  butter: '#3D3013',
+  lilac: '#2C2650',
+  rose: '#3A2030',
+  paper: '#0E1122',
+  surface: '#1A1F38',
+  ink: '#EDF0FB',
+  inkSoft: '#A9B1D3',
+  inkMuted: '#A9B1D3',
+  inkFaint: '#7079A3',
+  line: '#2E3557',
+  fill: '#262C4A',
+  lineStrong: '#7079A3',
   onBlue: '#FFFFFF',
-  onBlueSoft: 'rgba(255, 255, 255, 0.78)',
+  onBlueSoft: 'rgba(255, 255, 255, 0.82)',
 };
 
 export const palette: { readonly [K in keyof typeof lightPalette]: string } = isDark ? darkPalette : lightPalette;
@@ -88,24 +95,31 @@ installAppearance();
  * Titles are Bold, labels SemiBold, body Medium; ExtraBold is kept for big numbers only.
  */
 export const font = {
-  display: 'Nunito_700Bold',
+  /** Headings: Gabarito. */
+  display: 'Gabarito_700Bold',
+  displayMedium: 'Gabarito_600SemiBold',
   displayItalic: 'Nunito_800ExtraBold_Italic',
-  text: 'Nunito_500Medium',
-  textMedium: 'Nunito_500Medium',
-  textSemi: 'Nunito_600SemiBold',
-  textBold: 'Nunito_700Bold',
-  textHeavy: 'Nunito_800ExtraBold',
+  /** Everything you read: Open Sans. */
+  text: 'OpenSans_400Regular',
+  textMedium: 'OpenSans_500Medium',
+  textSemi: 'OpenSans_600SemiBold',
+  textBold: 'OpenSans_700Bold',
+  /** Big numbers and grades. */
+  textHeavy: 'Gabarito_700Bold',
+  /** The Eschool wordmark keeps its own rounded face. */
+  brand: 'Nunito_800ExtraBold',
 } as const;
 
 /** Type scale: friendly and roomy; titles are heavy but not shouty. */
 const baseType = {
-  hero: { fontFamily: font.display, fontSize: 32, lineHeight: 38, letterSpacing: -0.4, color: palette.ink },
-  title: { fontFamily: font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.3, color: palette.ink },
+  hero: { fontFamily: font.display, fontSize: 28, lineHeight: 32, color: palette.ink },
+  title: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink },
+  h3: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: palette.ink },
   body: { fontFamily: font.text, fontSize: 16, lineHeight: 24, color: palette.inkSoft },
   label: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
-  small: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, letterSpacing: 0.1, color: palette.inkMuted },
+  small: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkMuted },
   /** Small group labels ("Learning", "Your recent results"): sentence case, no shouting capitals. */
-  overline: { fontFamily: font.textSemi, fontSize: 13, lineHeight: 18, letterSpacing: 0.1, color: palette.inkMuted },
+  overline: { fontFamily: font.textSemi, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
 } as const;
 
 /** Sized to the chosen text size, and marked so StyleSheets that spread them don't size them again. */
@@ -120,7 +134,7 @@ function sized<T extends Record<string, { fontSize: number; lineHeight: number }
 export const type = sized(baseType);
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radii = { field: 16, button: 18, sheet: 30, pill: 999 } as const;
+export const radii = { field: 12, button: 12, card: 16, sheet: 24, pill: 999 } as const;
 
 /**
  * Motion. Springs settle without overshoot (damping ratio 1) unless a gesture threw them; press feedback
@@ -154,3 +168,6 @@ export const colors = {
 } as const;
 
 export const radius = { md: 12, lg: 16 } as const;
+
+/** The opening animation's blue (app icon, system splash, the logo screen): kept as it was. */
+export const brandBlue = '#3D6EF5';

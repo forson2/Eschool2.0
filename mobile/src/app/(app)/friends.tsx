@@ -72,7 +72,7 @@ export default function Friends() {
           data={people}
           keyExtractor={(p) => String(p.id)}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 24 + fabRoom, flexGrow: 1 }}
           ListHeaderComponent={
             <Text style={styles.label}>{q.trim() ? 'Results' : 'People you may know'}</Text>
           }
@@ -97,14 +97,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginHorizontal: 20,
+    marginHorizontal: 24,
     marginBottom: 8,
     paddingHorizontal: 16,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 12,
     backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.line,
+    borderWidth: 1.5,
+    borderColor: palette.lineStrong,
   },
   input: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, outlineStyle: 'none' } as object,
   label: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 16, marginBottom: 4 },

@@ -149,7 +149,7 @@ export default function ResourceScreen() {
 
 const styles = StyleSheet.create({
   top: { backgroundColor: '#0F1626', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 10 },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   topTitle: { flex: 1, fontFamily: font.textBold, fontSize: 16, color: '#fff' },
   topSub: { fontFamily: font.textSemi, fontSize: 12.5, color: '#AEB7CC', marginRight: 6 },
   stage: { backgroundColor: '#0F1626', overflow: 'hidden' },
@@ -159,11 +159,11 @@ const styles = StyleSheet.create({
   kindRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   kind: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
   kindText: { fontFamily: font.textBold, fontSize: 12 },
-  chip: { backgroundColor: palette.surface, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: palette.line },
+  chip: { backgroundColor: palette.surface, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: 'transparent' },
   chipText: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkSoft },
   title: { fontFamily: font.display, fontSize: 24, lineHeight: 30, color: palette.ink },
   actions: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  card: { backgroundColor: palette.surface, borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: palette.line, marginTop: 4 },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: 'transparent', marginTop: 4 },
   desc: { ...type.body, fontSize: 15, lineHeight: 23 },
   note: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingHorizontal: 4 },
   noteText: { ...type.small, flex: 1 },

@@ -474,7 +474,7 @@ const st = StyleSheet.create({
   name: { fontFamily: font.display, fontSize: 21, lineHeight: 26, color: palette.ink },
   reason: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.danger },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  alert: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 14, backgroundColor: palette.butter },
+  alert: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, borderRadius: 12, backgroundColor: palette.butter },
   alertText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
   amount: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   val: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkMuted, maxWidth: 170, textAlign: 'right' },

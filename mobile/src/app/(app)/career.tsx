@@ -10,7 +10,7 @@ import { ProgressRing, Segmented, tint } from '@/components/courses/parts';
 import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { Icon, fromFa } from '@/components/Icon';
 import { PageState, Sheet, useToast } from '@/components/settings/kit';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { font, palette, statusBar, type } from '@/constants/theme';
 import {
   EXPLORE,
   FIELDS,
@@ -98,7 +98,7 @@ export default function CareerScreen() {
         <PageState loading={!error} error={error} onRetry={reload} />
       ) : (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 140 }}
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 140 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={palette.blue} />}
@@ -161,7 +161,7 @@ function Mine({ c, onTab }: { c: CareerState; onTab: (t: Tab) => void }) {
   return (
     <View style={{ gap: 14 }}>
       {career ? (
-        <View style={[styles.hero, { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line }]} testID="career-hero">
+        <View style={[styles.hero, { backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' }]} testID="career-hero">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <ProgressRing value={c.readiness ?? 0} size={86} stroke={8} color={career.color} label={`${c.readiness ?? 0}%`} />
             <View style={{ flex: 1 }}>
@@ -303,7 +303,7 @@ function Mine({ c, onTab }: { c: CareerState; onTab: (t: Tab) => void }) {
       <View style={styles.card}>
         <Text style={styles.kicker}>Career of the week</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          <View style={[styles.levelIcon, { backgroundColor: tint(feat.career.color, 0.14), width: 44, height: 44, borderRadius: 14 }]}>
+          <View style={[styles.levelIcon, { backgroundColor: tint(feat.career.color, 0.14), width: 44, height: 44, borderRadius: 12 }]}>
             <Icon name={fromFa(feat.career.icon)} size={20} color={feat.career.color} />
           </View>
           <View style={{ flex: 1 }}>
@@ -446,7 +446,7 @@ function Explore({ saved, onSave }: { saved: number[]; onSave: (id: number) => v
         <Icon name="search" size={18} color={palette.inkMuted} />
         <TextInput value={q} onChangeText={setQ} placeholder="Search careers or skills" placeholderTextColor={palette.inkFaint} accessibilityLabel="Search careers or skills" style={styles.searchInput} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24, marginTop: 12 }} contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }}>
         {[['all', 'All'], ['saved', `Saved${saved.length ? ` · ${saved.length}` : ''}`], ...Object.entries(FIELDS).map(([k, v]) => [k, v.label])].map(([k, label]) => (
           <Pressable key={k} onPress={() => setField(k)} accessibilityRole="button" accessibilityState={{ selected: field === k }} style={[styles.chip, field === k && styles.chipOn]}>
             <Text style={[styles.chipText, field === k && { color: fgc('#fff') }]}>{label}</Text>
@@ -458,7 +458,7 @@ function Explore({ saved, onSave }: { saved: number[]; onSave: (id: number) => v
           list.map((c) => (
             <View key={c.id} style={[styles.card, styles.exploreRow]}>
               <Pressable testID="explore-career" onPress={() => setOpen(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { opacity: 0.85 }]}>
-                <View style={[styles.levelIcon, { width: 44, height: 44, borderRadius: 14, backgroundColor: palette.blueSoft }]}>
+                <View style={[styles.levelIcon, { width: 44, height: 44, borderRadius: 12, backgroundColor: palette.blueSoft }]}>
                   <Icon name={fromFa(c.icon)} size={20} color={palette.blue} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -636,10 +636,10 @@ function Fact({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   small: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, lineHeight: 17 },
   kicker: { ...type.overline },
-  hero: { padding: 18, borderRadius: 24 },
+  hero: { padding: 18, borderRadius: 16 },
   heroTitle: { fontFamily: font.display, fontSize: 24, color: palette.ink, marginTop: 2 },
   fact: { fontFamily: font.textMedium, fontSize: 13.5, lineHeight: 19, color: palette.inkSoft, marginTop: 8 },
-  card: { padding: 16, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  card: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   h3: { fontFamily: font.textBold, fontSize: 16.5, color: palette.ink },
   h4: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 16, marginBottom: 4 },
   li: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: 3 },
@@ -652,21 +652,21 @@ const styles = StyleSheet.create({
   letter: { fontFamily: font.textHeavy, fontSize: 20 },
   track: { height: 7, borderRadius: 4, backgroundColor: palette.paper, overflow: 'hidden', marginTop: 6 },
   fill: { height: 7, borderRadius: 4 },
-  boost: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: palette.butter, marginTop: 14 },
+  boost: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: palette.butter, marginTop: 14 },
   boostText: { flex: 1, fontFamily: font.textSemi, fontSize: 13.5, lineHeight: 19, color: '#7A4E0A' },
   link: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
   step: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   stepText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 19, color: palette.ink },
-  level: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, marginTop: 6 },
+  level: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12, marginTop: 6 },
   levelIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dist: { flexDirection: 'row', gap: 4, height: 70, alignItems: 'flex-end', marginTop: 12, marginBottom: 6 },
   distCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
   distBar: { width: '100%', borderRadius: 4 },
-  option: { padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  option: { padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   optionText: { fontFamily: font.textSemi, fontSize: 14.5, lineHeight: 20, color: palette.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, outlineWidth: 0 },
-  chip: { paddingHorizontal: 14, height: 36, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, justifyContent: 'center' },
+  chip: { paddingHorizontal: 14, height: 40, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, justifyContent: 'center' },
   chipOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   chipText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   exploreRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -676,6 +676,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: palette.blueSoft },
   tagText: { fontFamily: font.textSemi, fontSize: 12.5, color: palette.blueInk },
-  btn: { paddingHorizontal: 16, height: 42, borderRadius: radii.pill, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  btn: { paddingHorizontal: 16, height: 42, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
 });

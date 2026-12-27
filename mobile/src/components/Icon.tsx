@@ -5,7 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
  * `fromFa` maps the Font Awesome names the old app stores (notifications, Getting started steps) to these.
  */
 export type IconName =
-  | 'bell' | 'book' | 'calculator' | 'hands' | 'language' | 'cubes' | 'userPlus' | 'users' | 'target' | 'briefcase'
+  | 'info' | 'alertCircle' | 'home' | 'bell' | 'book' | 'calculator' | 'hands' | 'language' | 'cubes' | 'userPlus' | 'users' | 'target' | 'briefcase'
   | 'family' | 'key' | 'phone' | 'trophy' | 'star' | 'check' | 'flame' | 'megaphone' | 'message' | 'calendar'
   | 'award' | 'chevronRight' | 'chevronLeft' | 'search' | 'sparkle' | 'x' | 'logout' | 'shield' | 'coins' | 'chart'
   | 'video' | 'clock' | 'alert' | 'flag' | 'gift' | 'crown' | 'lock' | 'rocket' | 'bulb' | 'play' | 'xCircle' | 'link' | 'device'
@@ -88,6 +88,9 @@ const P: Record<IconName, React.ReactNode> = {
   bulb: <><Path d="M9 18h6M10 21h4" /><Path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></>,
   play: <><Circle cx={12} cy={12} r={9} /><Path d="m10 8.5 5.5 3.5-5.5 3.5z" /></>,
   xCircle: <><Circle cx={12} cy={12} r={9} /><Path d="m9 9 6 6M15 9l-6 6" /></>,
+  home: <Path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-4v-6.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V21H5a2 2 0 0 1-2-2z" />,
+  info: <><Circle cx={12} cy={12} r={9} /><Path d="M12 11v5.5M12 7.5h.01" /></>,
+  alertCircle: <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5V13M12 16.5h.01" /></>,
   link: <><Path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" /><Path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></>,
   device: <><Rect x={6} y={2.5} width={12} height={19} rx={2.5} /><Path d="M11 18.5h2" /></>,
   atom: <><Circle cx={12} cy={12} r={1.4} /><Path d="M12 3.5c2.2 0 4 3.8 4 8.5s-1.8 8.5-4 8.5-4-3.8-4-8.5 1.8-8.5 4-8.5z" transform="rotate(60 12 12)" /><Path d="M12 3.5c2.2 0 4 3.8 4 8.5s-1.8 8.5-4 8.5-4-3.8-4-8.5 1.8-8.5 4-8.5z" transform="rotate(-60 12 12)" /><Path d="M12 3.5c2.2 0 4 3.8 4 8.5s-1.8 8.5-4 8.5-4-3.8-4-8.5 1.8-8.5 4-8.5z" /></>,

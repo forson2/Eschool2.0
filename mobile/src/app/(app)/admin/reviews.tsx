@@ -243,7 +243,7 @@ function WordsSheet({ open, onClose, onSaved }: { open: boolean; onClose: () => 
 const st = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   link: { fontFamily: font.textBold, color: palette.blue },
-  reply: { padding: 12, borderRadius: 14, backgroundColor: palette.paper, gap: 4 },
+  reply: { padding: 12, borderRadius: 12, backgroundColor: palette.paper, gap: 4 },
   replyHead: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkMuted },
   words: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
   word: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 30, borderRadius: radii.pill, backgroundColor: palette.paper, borderWidth: 1, borderColor: palette.line },

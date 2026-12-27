@@ -47,7 +47,7 @@ export function Chips<K extends string>({ items, value, onChange, testPrefix }: 
   items: { key: K; label: string; n?: number; red?: boolean }[]; value: K; onChange: (k: K) => void; testPrefix?: string;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ marginHorizontal: -20 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} style={{ marginHorizontal: -24 }}>
       {items.map((it) => {
         const on = it.key === value;
         return (
@@ -291,19 +291,19 @@ export function AskSheet({ ask, onClose }: { ask: Ask | null; onClose: (done: bo
 
 export const s = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  kpi: { width: '47%', flexGrow: 1, minHeight: 104, padding: 14, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  kpi: { width: '47%', flexGrow: 1, minHeight: 104, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   kpiOn: { borderColor: palette.blue, backgroundColor: '#F7F9FF' },
   kpiLabel: { fontFamily: font.textSemi, fontSize: 12.5, lineHeight: 16, color: palette.inkMuted },
   kpiValue: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink, marginTop: 8 },
   kpiSub: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: palette.inkMuted, marginTop: 2 },
-  chips: { gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  chips: { gap: 8, paddingHorizontal: 24, paddingVertical: 4 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   chipOn: { backgroundColor: palette.ink, borderColor: palette.ink },
   chipText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink },
   chipN: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkMuted },
   tag: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 8, alignSelf: 'flex-start' },
   tagText: { fontFamily: font.textBold, fontSize: 11.5 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: 46 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 60 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
@@ -311,7 +311,7 @@ export const s = StyleSheet.create({
   rowTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
   rowMeta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted, marginTop: 1 },
   below: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  empty: { alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 20 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 24 },
   emptyText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.inkMuted, textAlign: 'center' },
   problem: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   problemText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
@@ -323,7 +323,7 @@ export const s = StyleSheet.create({
   boxOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   checkText: { flex: 1, fontFamily: font.textSemi, fontSize: 15, lineHeight: 20, color: palette.ink },
   err: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.danger, marginTop: 6 },
-  card: { backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.line, overflow: 'hidden' },
+  card: { backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderColor: 'transparent', overflow: 'hidden' },
   muted: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkMuted },
   body: { ...type.body, fontSize: 15, lineHeight: 22 },
 });

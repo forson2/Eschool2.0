@@ -251,7 +251,7 @@ export default function ParentSupport() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Help & Support" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={palette.blue} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -496,7 +496,7 @@ function Choice({ on, label, onPress, small }: { on: boolean; label: string; onP
 const styles = StyleSheet.create({
   lead: { ...type.body, fontSize: 15, lineHeight: 22 },
   tabs: { gap: 6, marginTop: 16, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   fresh: { fontFamily: font.textBold, fontSize: 11, color: '#fff', backgroundColor: palette.danger, minWidth: 18, textAlign: 'center', paddingHorizontal: 5, borderRadius: 999, overflow: 'hidden' },
@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
   tTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   pill: { fontFamily: font.textBold, fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   tBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong, paddingTop: 12 },
-  msg: { borderRadius: 14, padding: 12, gap: 4, maxWidth: '92%' },
+  msg: { borderRadius: 12, padding: 12, gap: 4, maxWidth: '92%' },
   msgMe: { alignSelf: 'flex-end', backgroundColor: palette.blueSoft },
   msgTeam: { alignSelf: 'flex-start', backgroundColor: palette.paper },
   msgWho: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkMuted },
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   wait: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: palette.butter, borderRadius: 12, padding: 10 },
   input: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: radii.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, minHeight: 46, backgroundColor: palette.surface },
   inputBad: { borderColor: palette.danger },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong, marginTop: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong, marginTop: 14 },
   searchInput: { flex: 1, height: 46, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
   groupTitle: { fontFamily: font.display, fontSize: 19, color: palette.ink },
   q: { padding: 14, gap: 8 },
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
   stepNumText: { fontFamily: font.textHeavy, fontSize: 12, color: palette.blue },
   label: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: -4 },
   err: { fontFamily: font.textSemi, fontSize: 13, color: palette.danger },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1.5, borderColor: palette.line, backgroundColor: palette.surface },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.surface },
   choiceOn: { borderColor: palette.blue, backgroundColor: '#F6F8FF' },
   choiceText: { flexShrink: 1, fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },

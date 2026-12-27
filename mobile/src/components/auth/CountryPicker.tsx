@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.surface,
     borderRadius: radii.field,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: 'transparent',
     paddingHorizontal: 16,
     boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.04)',
   },
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.field,
     backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: palette.line,
+    borderColor: 'transparent',
   },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink, outlineStyle: 'none' } as object,
   row: {

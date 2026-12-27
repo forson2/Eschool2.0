@@ -153,12 +153,12 @@ export default function ParentSettings() {
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   name: { fontFamily: font.display, fontSize: 20, color: palette.ink },
   email: { fontFamily: font.textMedium, fontSize: 13.5, color: palette.inkMuted, marginTop: 2 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   meta: { fontFamily: font.textBold, fontSize: 11.5, color: palette.inkSoft, backgroundColor: palette.paper, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill, overflow: 'hidden' },
-  complete: { marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: palette.mint, gap: 8 },
+  complete: { marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: palette.mint, gap: 8 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   completeTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   completePct: { fontFamily: font.textHeavy, fontSize: 15, color: '#1F8A6A' },

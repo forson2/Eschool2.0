@@ -5,7 +5,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { tap } from '@/components/auth/Buttons';
 import { fromFa, Icon } from '@/components/Icon';
-import { font, motion, palette, radii } from '@/constants/theme';
+import { font, motion, palette, isDark } from '@/constants/theme';
 import { Tap } from '@/components/motion';
 import { bgc, fgc } from '@/lib/appearance';
 
@@ -80,7 +80,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
-/** Two or three tabs with a sliding white thumb. */
+/** Tabs as words, the open one on a navy pill that glides across (the kit's tabs). */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string; badge?: number }[]; onChange: (v: T) => void }) {
   const idx = Math.max(0, options.findIndex((o) => o.value === value));
   const x = useSharedValue(idx);
@@ -106,7 +106,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
             accessibilityState={{ selected: on }}
             style={styles.segItem}
           >
-            <Text style={[styles.segText, on && { color: palette.ink }]}>{o.label}</Text>
+            <Text style={[styles.segText, on && { color: fgc('#fff') }]}>{o.label}</Text>
             {o.badge ? (
               <View style={[styles.segBadge, on && { backgroundColor: palette.blue }]}>
                 <Text style={[styles.segBadgeText, on && { color: fgc('#fff') }]}>{o.badge}</Text>
@@ -124,7 +124,7 @@ export function Facts({ items, color = palette.inkMuted }: { items: (string | fa
   const list = items.filter(Boolean) as string[];
   return (
     <Text style={[styles.facts, { color }]} numberOfLines={1}>
-      {list.join('  ·  ')}
+      {list.join(' · ')}
     </Text>
   );
 }
@@ -132,30 +132,28 @@ export function Facts({ items, color = palette.inkMuted }: { items: (string | fa
 const styles = StyleSheet.create({
   ringText: { fontFamily: font.textBold, color: palette.ink, letterSpacing: -0.3 },
   chip: {
-    height: 36, paddingHorizontal: 15, borderRadius: radii.pill, borderWidth: 1, borderColor: palette.lineStrong,
+    height: 40, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong,
     backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center',
   },
   chipOn: { backgroundColor: palette.blue, borderColor: palette.blue },
-  chipText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
+  chipText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   chipTextOn: { color: '#fff' },
-  seg: { flexDirection: 'row', backgroundColor: 'rgba(13, 23, 48, 0.06)', borderRadius: 14, padding: 4, height: 46 },
-  segThumb: {
-    position: 'absolute', top: 4, left: 4, bottom: 4, borderRadius: 11, backgroundColor: palette.surface,
-    boxShadow: '0px 1px 2px rgba(13, 23, 48, 0.08), 0px 4px 12px -6px rgba(13, 23, 48, 0.2)',
-  },
+  seg: { flexDirection: 'row', borderRadius: 12, padding: 4, height: 52, marginHorizontal: -4 },
+  segThumb: { position: 'absolute', top: 4, left: 4, bottom: 4, borderRadius: 12, backgroundColor: isDark ? palette.blue : '#14193B' },
   segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  segText: { fontFamily: font.textBold, fontSize: 14, color: palette.inkMuted },
+  segText: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkSoft },
   segBadge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: 'rgba(13, 23, 48, 0.08)', alignItems: 'center', justifyContent: 'center' },
   segBadgeText: { fontFamily: font.textBold, fontSize: 11, color: palette.inkSoft },
-  facts: { fontFamily: font.textMedium, fontSize: 13, letterSpacing: 0.1 },
+  facts: { flexShrink: 1, fontFamily: font.text, fontSize: 14, lineHeight: 20 },
 });
 
 /** A calm colour per subject area (instead of a different colour for every course), so the list reads as one. */
-const TONES: [RegExp, { fg: string; bg: string }][] = [
-  [/social|religio|\bcre\b|geograph|history|business|community/i, { fg: fgc('#B86A12'), bg: bgc('#FCF1E3') }],
-  [/math/i, { fg: fgc('#2F5FD0'), bg: bgc('#EAF0FD') }],
-  [/scien|ict|computer|tech|agric/i, { fg: fgc('#0F8A77'), bg: bgc('#E4F5F1') }],
-  [/language|english|kiswahili|french/i, { fg: fgc('#6A4FD0'), bg: bgc('#EFEBFC') }],
-  [/creative|art|music|sport/i, { fg: fgc('#C2417A'), bg: bgc('#FCEAF2') }],
+const TONES: [RegExp, { fg: string; bg: string; solid: string }][] = [
+  [/social|religio|\bcre\b|geograph|history|business|community/i, { fg: fgc('#B86A12'), bg: bgc('#FCF1E3'), solid: '#B45309' }],
+  [/math/i, { fg: fgc('#2F5FD0'), bg: bgc('#EAF0FD'), solid: '#4361EE' }],
+  [/scien|ict|computer|tech|agric/i, { fg: fgc('#0F8A77'), bg: bgc('#E4F5F1'), solid: '#0F766E' }],
+  [/language|english|kiswahili|french/i, { fg: fgc('#6A4FD0'), bg: bgc('#EFEBFC'), solid: '#6D3FC4' }],
+  [/creative|art|music|sport/i, { fg: fgc('#C2417A'), bg: bgc('#FCEAF2'), solid: '#B4306B' }],
 ];
-export const toneOf = (category: string) => TONES.find(([re]) => re.test(category))?.[1] ?? { fg: fgc('#4B5873'), bg: bgc('#EEF1F6') };
+/** fg/bg: soft tints for text and tiles; solid: the kit's subject colour for a filled tile (the same on both screens). */
+export const toneOf = (category: string) => TONES.find(([re]) => re.test(category))?.[1] ?? { fg: fgc('#4B5873'), bg: bgc('#EEF1F6'), solid: '#2B6E99' };

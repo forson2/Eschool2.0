@@ -6,7 +6,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useShare
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/components/auth/Buttons';
-import { CapMark } from '@/components/brand/Logo';
+import { Wordmark } from '@/components/brand/Logo';
 import { Avatar } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
 import { useConfirm } from '@/components/settings/kit';
@@ -241,11 +241,9 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
           <Animated.View {...pan.panHandlers} style={[styles.panel, { width: panel, paddingTop: insets.top + 16 }, slide]} accessibilityViewIsModal testID="menu-drawer">
             {/* the mark, and the button that folds the menu away */}
             <View style={styles.top}>
-              <View style={styles.mark} accessible accessibilityRole="image" accessibilityLabel="Eschool">
-                <CapMark size={24} color="#fff" />
-              </View>
+              <Wordmark size={26} color={palette.ink} />
               <Pressable onPress={() => close()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close the menu" testID="menu-close" style={({ pressed }) => [styles.fold, pressed && { backgroundColor: palette.blueSoft }]}>
-                <MenuLines />
+                <Icon name="x" size={22} color={palette.ink} stroke={2} />
               </Pressable>
             </View>
 
@@ -289,8 +287,8 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   line: { height: 2.4, borderRadius: 2 },
-  menuBare: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
-  menuBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  menuBare: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  menuBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dim: { backgroundColor: 'rgba(13, 23, 48, 0.36)' },
   panel: {
     position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: palette.surface, overflow: 'hidden',
@@ -300,18 +298,18 @@ const styles = StyleSheet.create({
   mark: { width: 44, height: 44, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   fold: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 14, paddingBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 14, borderRadius: 14, marginVertical: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, marginVertical: 0 },
   rowOn: { backgroundColor: palette.blueSoft },
   rowPressed: { backgroundColor: '#F3F5FA' },
-  label: { flex: 1, fontFamily: font.textSemi, fontSize: 15.5, color: palette.inkSoft },
-  labelOn: { color: palette.blue, fontFamily: font.textBold },
+  label: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink },
+  labelOn: { color: palette.ink, fontFamily: font.textSemi },
   dot: { position: 'absolute', top: -2, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: palette.danger, borderWidth: 1.5, borderColor: '#fff' },
   sub: { marginLeft: 23, paddingLeft: 12, borderLeftWidth: 1.5, borderColor: palette.line, marginVertical: 2 },
   subRow: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, marginVertical: 1 },
   subLabel: { fontFamily: font.textMedium, fontSize: 14.5, color: palette.inkSoft },
   foot: { paddingHorizontal: 14, paddingBottom: 8 },
   rule: { height: 1, backgroundColor: palette.line, marginHorizontal: 8, marginBottom: 8 },
-  me: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, backgroundColor: palette.paper },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingTop: 14, backgroundColor: palette.paper },
   name: { fontFamily: font.textBold, fontSize: 15.5, color: palette.ink },
   email: { fontFamily: font.textMedium, fontSize: 12.5, color: palette.inkMuted, marginTop: 1 },
   more: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center', gap: 3 },

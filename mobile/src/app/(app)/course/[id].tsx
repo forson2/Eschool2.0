@@ -16,6 +16,8 @@ import { cloneState, enroll, isCompleted, isLocked, moduleTitle, passMark, quizL
 import { useSession } from '@/lib/session';
 import { useCourse } from '@/lib/use-courses';
 import { Tap } from '@/components/motion';
+import { Tag as KitTag, Thread } from '@/components/kit';
+import { ScreenHeader } from '@/components/home/ScreenHeader';
 import { useFabRoom } from '@/components/shell/Notes';
 import { bgc } from '@/lib/appearance';
 
@@ -42,12 +44,12 @@ export default function CourseScreen() {
 
   if (!course || !state) {
     return (
-      <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.screen}>
         <StatusBar style={statusBar} />
-        <BackButton />
+        <ScreenHeader title="Course" />
         {error ? (
           <View style={styles.center}>
-            <Text style={styles.body}>{error}</Text>
+            <Text style={[type.body, { textAlign: 'center' }]}>{error}</Text>
             <PillButton label="Try again" tone="soft" onPress={reload} />
           </View>
         ) : (
@@ -86,19 +88,17 @@ export default function CourseScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar style={statusBar} />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 120 + fabRoom }} showsVerticalScrollIndicator={false}>
-        <BackButton />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 + fabRoom }} showsVerticalScrollIndicator={false}>
+        <ScreenHeader title={course.subject} />
 
-        <Animated.View entering={FadeInDown.springify().dampingRatio(1)} style={styles.head}>
-          <View style={[styles.glyph, { backgroundColor: toneOf(course.category).bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon name={fromFa(course.icon)} size={30} color={toneOf(course.category).fg} stroke={1.9} />
+        {/* the blue course header: subject, what it covers, and the amber thread of modules passed */}
+        <Animated.View entering={FadeIn.duration(220)} style={styles.head}>
+          <View style={styles.kickerRow}>
+            <Icon name={fromFa(course.icon)} size={24} color="#fff" stroke={2} />
+            <Text style={styles.kicker}>{[course.code, course.grade].filter(Boolean).join(' · ')}</Text>
           </View>
-          <Text style={styles.kicker}>{[course.grade, course.category].filter(Boolean).join(' · ')}</Text>
           <Text style={styles.title} accessibilityRole="header">
             {course.subject}
-          </Text>
-          <Text style={styles.code}>
-            {course.name} · {course.code}
           </Text>
           <Text style={styles.body} numberOfLines={more ? undefined : 3}>
             {course.description}
@@ -108,6 +108,10 @@ export default function CourseScreen() {
               <Text style={styles.more}>{more ? 'Show less' : 'Read more'}</Text>
             </Pressable>
           ) : null}
+          <Thread total={count} done={enr?.completed.length ?? 0} onDark style={{ marginTop: 20 }} />
+          <Text style={styles.threadText}>
+            {enr ? `${enr.completed.length} of ${count} modules passed · ${done ? 100 : enr.progress}%` : `${count} modules · ${course.name}`}
+          </Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(60).springify().dampingRatio(1)}>
@@ -143,10 +147,10 @@ export default function CourseScreen() {
           </Animated.View>
         ) : null}
 
-        <View style={{ paddingHorizontal: 20 }}>
+        <View style={{ paddingHorizontal: 24 }}>
           <SectionTitle title="Modules" />
         </View>
-        <Surface style={{ marginHorizontal: 20, paddingVertical: 6 }}>
+        <Surface style={{ marginHorizontal: 24, paddingVertical: 6 }}>
           {course.modules.map((m, i) => (
             <ModuleRow key={i} course={course} enr={enr} idx={i} onOpen={() => open(i)} onLocked={() => showNote(enr ? 'Complete the previous module first.' : 'Start the course to open its modules.')} />
           ))}
@@ -169,30 +173,12 @@ export default function CourseScreen() {
   );
 }
 
-function BackButton() {
-  return (
-    <Pressable
-      onPress={() => {
-        tap('light');
-        if (router.canGoBack()) router.back();
-        else router.replace('/courses');
-      }}
-      hitSlop={10}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      style={({ pressed }) => [styles.back, pressed && { backgroundColor: palette.blueSoft }]}
-    >
-      <Icon name="chevronLeft" size={22} color={palette.ink} stroke={2.2} />
-    </Pressable>
-  );
-}
-
 /** The course quiz: open to everyone (it starts the course), one attempt a day. */
 function QuizCard({ course, enr }: { course: Course; enr?: Enrollment }) {
   const n = course.quiz_questions.length;
   const lock = quizLock(enr, course.quiz_questions);
   return (
-    <View style={{ paddingHorizontal: 20 }}>
+    <View style={{ paddingHorizontal: 24 }}>
       <SectionTitle title="Course quiz" />
       <Tap scaleTo={0.985}
         onPress={() => {
@@ -227,21 +213,16 @@ function QuizCard({ course, enr }: { course: Course; enr?: Enrollment }) {
 }
 
 /** One fact about the course in its own small card: a soft icon, the number, and what it counts. */
-function Stat({ icon, value, label, tone }: { icon: IconName; value: number | string; label: string; tone: { fg: string; bg: string } }) {
+function Stat({ value, label }: { icon: IconName; value: number | string; label: string; tone: { fg: string; bg: string } }) {
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
-      <View style={[styles.statIcon, { backgroundColor: tone.bg }]}>
-        <Icon name={icon} size={18} color={tone.fg} stroke={2} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
-        <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
-      </View>
+      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
 
-/** A step on the course path: done (teal tick), current (ring), open, or locked (shakes when tapped). */
+/** A step on the course path, a dot on the thread: passed (amber), up next (blue), open, or locked (shakes when tapped). */
 function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr?: Enrollment; idx: number; onOpen: () => void; onLocked: () => void }) {
   const m = course.modules[idx];
   const reduce = useReducedMotion();
@@ -272,28 +253,13 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
       style={({ pressed }) => [styles.mod, pressed && !locked && { backgroundColor: bgc('#F7F9FC') }]}
     >
       <View style={styles.track}>
-        {idx > 0 ? <View style={[styles.line, { top: 0, height: 20 }, completed || current ? { backgroundColor: tint(toneOf(course.category).fg, 0.5) } : null]} /> : null}
-        {!last ? <View style={[styles.line, { top: 20, bottom: 0 }, completed ? { backgroundColor: tint(toneOf(course.category).fg, 0.5) } : null]} /> : null}
-        <View
-          style={[
-            styles.node,
-            completed && { backgroundColor: palette.teal, borderColor: palette.teal },
-            current && { borderColor: toneOf(course.category).fg, borderWidth: 2.5 },
-            locked && { backgroundColor: palette.paper },
-          ]}
-        >
-          {completed ? (
-            <Icon name="check" size={15} color="#fff" stroke={2.8} />
-          ) : locked ? (
-            <Icon name="lock" size={13} color={palette.inkFaint} stroke={2} />
-          ) : (
-            <Text style={[styles.nodeNum, current && { color: toneOf(course.category).fg }]}>{idx + 1}</Text>
-          )}
-        </View>
+        {idx > 0 ? <View style={[styles.line, { top: 0, height: '50%' }, completed || current ? { backgroundColor: palette.amber } : null]} /> : null}
+        {!last ? <View style={[styles.line, { top: '50%', bottom: 0 }, completed ? { backgroundColor: palette.amber } : null]} /> : null}
+        <View style={[styles.node, completed && { backgroundColor: palette.amber, borderColor: palette.amber }, current && { backgroundColor: palette.blue, borderColor: palette.blue }]} />
       </View>
       <Animated.View style={[{ flex: 1, paddingVertical: 14, gap: 3 }, shake]}>
         <Text style={[styles.modTitle, locked && { color: palette.inkSoft }]} numberOfLines={2}>
-          {moduleTitle(m.name)}
+          {idx + 1}. {moduleTitle(m.name)}
         </Text>
         <Text style={styles.small} numberOfLines={1}>
           {[m.duration, qs ? `${qs} questions` : null].filter(Boolean).join('  ·  ')}
@@ -308,7 +274,7 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
           <Text style={[styles.upNext, { color: toneOf(course.category).fg }]}>Up next</Text>
         ) : null}
       </Animated.View>
-      {!locked ? <Icon name="chevronRight" size={17} color={palette.inkFaint} stroke={2} /> : null}
+      {completed ? <KitTag label="Passed" kind="good" /> : locked ? <Icon name="lock" size={18} color={palette.inkSoft} stroke={2} /> : <Icon name="chevronRight" size={18} color={palette.inkSoft} stroke={2} />}
     </Pressable>
   );
 }
@@ -316,48 +282,38 @@ function ModuleRow({ course, enr, idx, onOpen, onLocked }: { course: Course; enr
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
   center: { alignItems: 'center', gap: 14, padding: 32 },
-  back: {
-    marginLeft: 20, width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
-  },
-  head: { paddingHorizontal: 20, marginTop: 22 },
-  glyph: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  kicker: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkMuted, marginTop: 18 },
-  title: { ...type.hero, fontSize: 34, lineHeight: 39, marginTop: 4 },
-  code: { ...type.small, marginTop: 6 },
-  body: { ...type.body, fontSize: 15.5, lineHeight: 23, marginTop: 14 },
-  more: { fontFamily: font.textBold, fontSize: 14, color: palette.blue, marginTop: 6 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginHorizontal: 20, marginTop: 22 },
-  stat: {
-    width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12,
-    borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line,
-  },
+  head: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24, backgroundColor: '#4361EE' },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kicker: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: '#FFFFFF' },
+  title: { fontFamily: font.display, fontSize: 34, lineHeight: 40, color: '#FFFFFF', marginTop: 16 },
+  body: { fontFamily: font.text, fontSize: 16, lineHeight: 24, color: '#FFFFFF', marginTop: 12 },
+  more: { fontFamily: font.textSemi, fontSize: 14, color: '#FFFFFF', marginTop: 6, textDecorationLine: 'underline' },
+  threadText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: '#FFFFFF', marginTop: 12 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, marginHorizontal: 24, marginTop: 24 },
+  stat: { width: '33.33%' },
   statIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rule: { width: 1, alignSelf: 'stretch', backgroundColor: palette.line },
-  statValue: { fontFamily: font.textHeavy, fontSize: 20, lineHeight: 24, color: palette.ink, letterSpacing: -0.3 },
-  statLabel: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkMuted },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 20, marginTop: 12, padding: 18 },
+  statValue: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: palette.ink },
+  statLabel: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 24, marginTop: 12, padding: 18 },
   progressTitle: { fontFamily: font.display, fontSize: 21, lineHeight: 25, color: palette.ink },
   small: { ...type.small },
   ep: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   epText: { fontFamily: font.textBold, fontSize: 12.5, color: '#B26B00' },
-  mod: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 14 },
-  track: { width: 52, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  line: { position: 'absolute', width: 2, backgroundColor: palette.line, left: 25 },
-  node: {
-    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong,
-  },
-  nodeNum: { fontFamily: font.textBold, fontSize: 12.5, color: palette.inkSoft },
-  modTitle: { fontFamily: font.textSemi, fontSize: 15.5, lineHeight: 21, color: palette.ink },
-  upNext: { fontFamily: font.textBold, fontSize: 12, marginTop: 2, letterSpacing: 0.2 },
+  mod: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16 },
+  track: { width: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  line: { position: 'absolute', width: 2, backgroundColor: palette.line, left: 21 },
+  // the thread's dot
+  node: { width: 16, height: 16, borderRadius: 8, backgroundColor: palette.surface, borderWidth: 2, borderColor: palette.inkFaint },
+  modTitle: { fontFamily: font.textSemi, fontSize: 16, lineHeight: 24, color: palette.ink },
+  upNext: { fontFamily: font.textSemi, fontSize: 12, marginTop: 2 },
   quiz: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, backgroundColor: palette.surface, borderRadius: 20,
-    borderWidth: 1, borderColor: palette.line,
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, backgroundColor: palette.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: 'transparent',
   },
-  quizIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  quizIcon: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bar: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12,
+    position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12,
     backgroundColor: 'rgba(247, 245, 240, 0.96)', borderTopWidth: 1, borderTopColor: palette.line,
   },
   toast: {

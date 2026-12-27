@@ -10,7 +10,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-const ICONS: Record<string, IconName> = { index: 'family', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', people: 'users', messages: 'message', menu: 'list' };
+const ICONS: Record<string, IconName> = { index: 'home', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', people: 'users', messages: 'message', menu: 'list' };
 /** Each role's tabs: the first items of its old sidebar, Messages, and Menu for the rest. */
 export const TABS: Record<string, string[]> = {
   student: ['index', 'courses', 'progress', 'messages', 'menu'],
@@ -19,14 +19,14 @@ export const TABS: Record<string, string[]> = {
   admin: ['index', 'people', 'messages', 'menu'],
 };
 /** Tab names that differ by role (the old admin sidebar says Overview and Users). */
-const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' }, student: { menu: 'Profile' } };
+const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' }, student: { index: 'Home', menu: 'Profile' } };
 
 /**
  * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
  * and Menu (everything else; it shows parent requests waiting for an answer). Parents: Dashboard, Children, Goals
  * (with rewards waiting to be given), Messages and Menu. Teachers: Dashboard, Lesson requests (with the number waiting
  * for an answer, the old sidebar's badge), Messages and Menu. Admins: Overview, Users, Messages (the help-desk inbox, with
- * the number unread) and Menu (with open tickets and payments waiting, the old sidebar's numbers). A soft pill slides to the open tab. Hidden while the welcome
+ * the number unread) and Menu (with open tickets and payments waiting, the old sidebar's numbers). A soft blue pill slides to the open tab. Hidden while the welcome
  * steps show, and for accounts whose screens aren't in the app yet.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
@@ -92,6 +92,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   }, [api, state.index, role]);
 
   const slot = width / Math.max(routes.length, 1);
+  // a soft blue pill glides behind the open tab
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * slot + (slot - 64) / 2 }] }));
 
   if (firstStep === 'welcome' || !names.length) return null;
@@ -126,7 +127,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                   <Avatar url={me} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={24} />
                 </View>
               ) : (
-                <Icon name={ICONS[route.name] ?? 'star'} size={23} color={focused ? palette.blue : palette.inkMuted} stroke={focused ? 2.2 : 1.8} />
+                <Icon name={ICONS[route.name] ?? 'star'} size={24} color={focused ? palette.blueDeep : palette.inkMuted} stroke={2} />
               )}
               {badge ? (
                 <View style={styles.badge}>
@@ -134,7 +135,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, focused && { color: palette.blue, fontFamily: font.textBold }]} numberOfLines={1}>
+            <Text style={[styles.label, focused && { color: palette.blueDeep, fontFamily: font.textBold }]} numberOfLines={1}>
               {label}
             </Text>
           </Pressable>
@@ -146,15 +147,14 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row', backgroundColor: 'rgba(255, 255, 255, 0.97)', borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 8,
-    boxShadow: '0px -8px 24px -18px rgba(13, 23, 48, 0.25)',
+    flexDirection: 'row', backgroundColor: palette.surface, borderTopWidth: 1, borderTopColor: palette.line, paddingTop: 4, paddingHorizontal: 4,
   },
-  pill: { position: 'absolute', top: 6, width: 64, height: 34, borderRadius: 17, backgroundColor: palette.blueSoft },
-  item: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 3, minHeight: 48 },
-  label: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkMuted },
+  pill: { position: 'absolute', top: 8, left: 4, width: 64, height: 34, borderRadius: 17, backgroundColor: palette.blueSoft },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 60 },
+  label: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: palette.inkMuted },
   badge: {
     position: 'absolute', top: -5, right: -10, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5,
-    backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff',
+    backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: palette.surface,
   },
   badgeText: { fontFamily: font.textBold, fontSize: 10, color: '#fff' },
 });

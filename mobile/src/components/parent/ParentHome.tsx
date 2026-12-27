@@ -8,10 +8,12 @@ import { ApiError } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
 import { useEntrance } from '@/components/auth/useEntrance';
+import { Wordmark } from '@/components/brand/Logo';
+import { Tag } from '@/components/kit';
 import { Avatar, Bar, IconBadge, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
-import { ChildChips, GradeChip, Kid, ReportSheet, Tile } from '@/components/parent/parts';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
+import { ChildChips, GradeChip, Kid, ReportSheet, Stat, Tile } from '@/components/parent/parts';
+import { font, isDark, palette, radii, statusBar, type } from '@/constants/theme';
 import { timeGreeting } from '@/lib/learner';
 import { pageByKey } from '@/lib/pages';
 import {
@@ -86,7 +88,6 @@ export function ParentHome() {
   const kids = d?.children ?? [];
   const st = d?.stats;
   const name = d?.parent.first_name || user?.firstname || '';
-  const teachersPage = pageByKey('parent-teachers');
 
   return (
     <View style={styles.screen}>
@@ -110,9 +111,7 @@ export function ParentHome() {
         {/* the old header: picture, greeting, what's going on, and the two numbers */}
         <Animated.View style={[styles.hero, { paddingTop: insets.top + 12 }, hero]}>
           <View style={styles.topRow}>
-            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your account and menu" style={({ pressed }) => pressed && { opacity: 0.8 }}>
-              <Avatar url={d?.parent.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
-            </Pressable>
+            <Wordmark size={22} color={palette.ink} style={{ marginLeft: 2, flex: 1 }} />
             <Pressable
               onPress={() => go('/notifications')}
               hitSlop={8}
@@ -127,32 +126,23 @@ export function ParentHome() {
                 </View>
               ) : null}
             </Pressable>
+            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your account and menu" style={({ pressed }) => pressed && { opacity: 0.8 }}>
+              <Avatar url={d?.parent.avatar_url} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={36} />
+            </Pressable>
           </View>
-          <Text style={styles.date}>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</Text>
           <Text style={styles.hello} accessibilityRole="header" numberOfLines={2}>
             {timeGreeting()}{name ? `, ${name}` : ''}
           </Text>
           {d ? (
             <Text style={styles.lead}>
               {kids.length
-                ? `Here is how ${kids.length === 1 ? `${kids[0].first_name} is` : `your ${kids.length} children are`} doing. Open a child's report for courses, grades and recent work.`
-                : "Link your child's account to follow their courses, grades and daily progress."}
+                ? `Here is how ${kids.length === 1 ? `${kids[0].first_name} is` : `your ${kids.length} children are`} doing.${st?.pending_count ? '' : ''}`
+                : "Link your child's account to follow their courses, grades and daily progress. Linking is free, and your child agrees to it."}
             </Text>
           ) : null}
-          {st ? (
-            <View style={styles.heroStats}>
-              <View style={[styles.heroStat, { backgroundColor: palette.sky }]}>
-                <Text style={styles.heroNum}>{st.children_count || 0}</Text>
-                <Text style={styles.heroLabel}>{(st.children_count || 0) === 1 ? 'Child' : 'Children'} linked</Text>
-              </View>
-              <Pressable
-                onPress={() => teachersPage && go(teachersPage.to)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.heroStat, { backgroundColor: palette.mint }, pressed && { opacity: 0.85 }]}
-              >
-                <Text style={styles.heroNum}>{st.teachers_count || 0}</Text>
-                <Text style={styles.heroLabel}>{(st.teachers_count || 0) === 1 ? 'Teacher' : 'Teachers'} hired</Text>
-              </Pressable>
+          {kids.length ? (
+            <View style={{ gap: 12, marginTop: 24 }}>
+              {kids.map((c) => <KidCard key={c.id} c={c} />)}
             </View>
           ) : null}
         </Animated.View>
@@ -170,7 +160,7 @@ export function ParentHome() {
             <>
               {st?.pending_count ? (
                 <Pressable onPress={() => go('/children')} accessibilityRole="button" style={({ pressed }) => [styles.banner, pressed && { opacity: 0.85 }]}>
-                  <Icon name="clock" size={18} color="#9A6A10" />
+                  <Icon name="clock" size={18} color={isDark ? '#F9B233' : '#7A4B00'} />
                   <Text style={styles.bannerText}>
                     {st.pending_count} link request{st.pending_count !== 1 ? 's' : ''} still waiting for your child&apos;s approval.
                   </Text>
@@ -178,13 +168,13 @@ export function ParentHome() {
                 </Pressable>
               ) : null}
 
-              <QuickAccess />
               <GoalsCard goals={goals} />
+              <QuickAccess />
+              <Progress d={d} />
+              <Attention d={d} />
               <RecentActivity d={d} />
               <Children d={d} onReport={setReport} />
               <Calendar d={d} />
-              <Progress d={d} />
-              <Attention d={d} />
               <FamilyBoard d={d} />
             </>
           ) : null}
@@ -192,6 +182,43 @@ export function ParentHome() {
       </ScrollView>
       <ReportSheet child={report} onClose={() => setReport(null)} />
     </View>
+  );
+}
+
+/** How a child is doing, in a word: the kit's status tag. */
+function kidStatus(c: DashChild): { label: string; kind: 'good' | 'warn' | 'bad' | 'muted' } {
+  if (!c.has_data) return { label: 'Just starting', kind: 'muted' };
+  const score = c.can_see_grades && c.score_pct != null ? c.score_pct : null;
+  if ((score != null && score < 50) || c.avg_progress < 15) return { label: 'Needs help', kind: 'bad' };
+  if ((score != null && score < 65) || (c.can_see_grades && c.quiz_streak === 0)) return { label: 'Keep an eye', kind: 'warn' };
+  return { label: 'Doing well', kind: 'good' };
+}
+
+/** A child at the top of the dashboard: badge, grade, a status word, one line on what stands out, and three numbers. */
+function KidCard({ c }: { c: DashChild }) {
+  const s = kidStatus(c);
+  const weakest = c.prog?.weakest;
+  const line = !c.has_data ? `${c.first_name} hasn't started a course yet.`
+    : s.kind === 'good' ? c.modules_completed ? `${c.modules_completed} ${plural(c.modules_completed, 'module')} passed so far.` : 'On track.'
+      : weakest && c.can_see_grades ? `${weakest.name} needs help.` : c.can_see_grades && c.quiz_streak === 0 ? 'No quiz yet today.' : 'Progress is slow this week.';
+  return (
+    <Tap scaleTo={0.98} onPress={() => go(pageByKey('parent-progress')?.to ?? '/')} accessibilityRole="button" accessibilityLabel={`${c.full_name}, ${s.label}`} style={styles.kidCard} testID={`kid-${c.id}`}>
+      <View style={styles.kidHead}>
+        <Kid c={c} size={48} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.kidName} numberOfLines={1}>
+            {c.first_name} <Text style={styles.kidGrade}>{c.grade}</Text>
+          </Text>
+          <Text style={styles.kidLine} numberOfLines={2}>{line}</Text>
+        </View>
+        <Tag label={s.label} kind={s.kind} />
+      </View>
+      <View style={styles.statRow}>
+        <Stat value={`${Math.round(c.avg_progress || 0)}%`} label="Courses" hidden={!c.can_see_grades && !c.has_data} />
+        <Stat value={c.has_data && c.letter !== '-' ? c.letter : 'No grade yet'} label="Grade" hidden={!c.can_see_grades} />
+        <Stat value={`${c.quiz_streak} ${plural(c.quiz_streak, 'day')}`} label="Quiz streak" hidden={!c.can_see_grades} />
+      </View>
+    </Tap>
   );
 }
 
@@ -217,8 +244,8 @@ function QuickAccess() {
             accessibilityRole="button"
             style={({ pressed }) => [styles.quick]}
           >
-            <View style={[styles.quickIcon, { backgroundColor: q.bg }]}>
-              <Icon name={q.icon} size={22} color={q.fg} />
+            <View style={styles.quickIcon}>
+              <Icon name={q.icon} size={22} color={palette.blueDeep} />
             </View>
             <Text style={styles.quickLabel} numberOfLines={1}>{q.label}</Text>
           </Tap>
@@ -235,7 +262,7 @@ function GoalsCard({ goals }: { goals: GoalsData | null | 'error' }) {
   const list = goals && goals !== 'error' ? goals.goals.filter((g) => g.status === 'achieved' || g.status === 'active').slice(0, 4) : [];
   return (
     <>
-      <SectionTitle title="Goals & rewards" action="All" onAction={() => go('/goals')} />
+      <SectionTitle title="Goals & rewards" action="All goals" onAction={() => go('/goals')} />
       <Surface>
         {goals === null ? (
           <ActivityIndicator color={palette.blue} style={{ margin: 18 }} />
@@ -255,14 +282,33 @@ function GoalsCard({ goals }: { goals: GoalsData | null | 'error' }) {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.goal, i > 0 && styles.divider, pressed && { opacity: 0.7 }]}
               >
-                <View style={[styles.goalPct, won && { backgroundColor: palette.rose }]}>
-                  {won ? <Icon name="gift" size={18} color="#C24A6E" /> : <Text style={styles.goalPctText}>{pct(g.pct)}%</Text>}
-                  <Text style={styles.goalKid} numberOfLines={1}>{kids[g.child_id]?.first_name ?? ''}</Text>
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-                  <Text style={styles.goalTitle} numberOfLines={2}>{g.title}</Text>
-                  <Text style={styles.meta} numberOfLines={2}>{goalLine(g)}</Text>
-                  {won ? null : <Bar value={pct(g.pct)} />}
+                <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.goalTitle} numberOfLines={2}>{won ? `Goal reached: ${g.title}` : g.title}</Text>
+                      <Text style={styles.meta} numberOfLines={2}>{kids[g.child_id]?.first_name ?? ''} · {goalLine(g)}</Text>
+                    </View>
+                    {won ? <Tag label="Reached" kind="good" /> : null}
+                  </View>
+                  {won ? (
+                    <View style={styles.giveBtn}>
+                      <Icon name="gift" size={18} color="#14193B" />
+                      <Text style={styles.giveText} numberOfLines={1}>Give the reward{g.reward ? `: ${g.reward}` : ''}</Text>
+                    </View>
+                  ) : (
+                    <>
+                      <Bar value={pct(g.pct)} color="#F9B233" />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <Text style={styles.meta}>{pct(g.pct)}% · measured by Eschool</Text>
+                        {g.reward ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+                            <Icon name="gift" size={14} color={isDark ? '#F9B233' : '#8A5200'} />
+                            <Text style={[styles.meta, { color: isDark ? '#F9B233' : '#8A5200' }]} numberOfLines={1}>{g.reward}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </>
+                  )}
                 </View>
               </Pressable>
             );
@@ -380,25 +426,11 @@ function Children({ d, onReport }: { d: Dashboard; onReport: (c: DashChild) => v
                     <Text style={styles.reportBtnText}>Report</Text>
                   </Pressable>
                 </View>
-                <View style={styles.tiles}>
-                  <Tile value={c.rank ? `#${c.rank}` : '-'} label="Monthly rank" sub={c.rank ? `${c.ep_month} EP this month` : 'Not on the leaderboard'} bg={palette.butter}>
-                    {c.rank === 1 ? <Icon name="crown" size={15} color="#B7791F" /> : null}
-                  </Tile>
-                  <Tile value={thousands(c.ep_total)} label="Total points" sub={`EP · Level ${c.level}`} bg={palette.sky} />
-                  <Tile
-                    value={c.has_data && c.letter !== '-' ? c.letter : '-'}
-                    label="Grade"
-                    sub={c.has_data && c.letter !== '-' ? `${c.score_pct}% · ${c.total_score} / ${c.total_possible}` : !c.can_see_grades ? 'Not shared' : 'No grades yet'}
-                    bg={palette.mint}
-                  />
-                  <Tile
-                    value={c.can_see_grades ? String(c.quiz_streak) : '-'}
-                    label="Quiz streak"
-                    sub={c.can_see_grades ? `${plural(c.quiz_streak, 'day')}${c.quiz_streak === 0 ? ' · start one today' : ''}` : 'Not shared'}
-                    bg={palette.peach}
-                  >
-                    {c.can_see_grades && c.quiz_streak > 0 ? <Icon name="flame" size={16} color="#C8602D" /> : null}
-                  </Tile>
+                <View style={styles.statRow}>
+                  <Stat value={c.rank ? `#${c.rank}` : 'Not on it'} label="Month rank" />
+                  <Stat value={thousands(c.ep_total)} label="Points" />
+                  <Stat value={c.has_data && c.letter !== '-' ? c.letter : 'None yet'} label="Grade" hidden={!c.can_see_grades} hiddenWord="Not shared" />
+                  <Stat value={`${c.quiz_streak} ${plural(c.quiz_streak, 'day')}`} label="Streak" hidden={!c.can_see_grades} hiddenWord="Not shared" />
                 </View>
               </Surface>
             ))}
@@ -783,36 +815,41 @@ function Empty({ icon, text, action, onAction }: { icon: IconName; text: string;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
-  hero: { paddingHorizontal: 20, paddingBottom: 8 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  hero: { paddingHorizontal: 24, paddingBottom: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  bell: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#FF5A4E',
     borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { fontFamily: font.textHeavy, fontSize: 10, color: '#fff' },
-  date: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkMuted, marginTop: 22 },
-  hello: { ...type.hero, fontSize: 30, lineHeight: 36, marginTop: 2 },
-  lead: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 8 },
+  hello: { ...type.hero, marginTop: 24 },
+  lead: { fontFamily: font.text, fontSize: 16, lineHeight: 24, color: palette.inkSoft, marginTop: 4 },
+  kidCard: { padding: 16, borderRadius: 16, backgroundColor: palette.surface, gap: 16 },
+  kidGrade: { fontFamily: font.text, fontSize: 14, color: palette.inkSoft },
+  kidLine: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginTop: 2 },
+  statRow: { flexDirection: 'row', gap: 8 },
   heroStats: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  heroStat: { flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
+  heroStat: { flex: 1, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
   heroNum: { fontFamily: font.textHeavy, fontSize: 24, color: palette.ink },
   heroLabel: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkSoft },
-  sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
+  sheet: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
   errorBox: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.butter, borderRadius: 16, padding: 14, marginTop: 12 },
-  bannerText: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 19, color: '#6B4A0B' },
-  bannerLink: { fontFamily: font.textBold, fontSize: 14, color: '#9A6A10' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: isDark ? '#3A2D10' : '#FFF1D2', borderRadius: 12, padding: 16, marginTop: 24 },
+  bannerText: { flex: 1, fontFamily: font.text, fontSize: 14, lineHeight: 20, color: isDark ? '#F9D27A' : '#7A4B00' },
+  bannerLink: { fontFamily: font.textSemi, fontSize: 14, color: isDark ? '#F9D27A' : '#7A4B00' },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quick: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  quickIcon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontFamily: font.textSemi, fontSize: 13, color: palette.ink },
-  goal: { flexDirection: 'row', gap: 12, padding: 14, alignItems: 'center' },
-  goalPct: { width: 56, height: 56, borderRadius: 18, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  quick: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
+  quickIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  quickLabel: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  goal: { flexDirection: 'row', gap: 12, padding: 16, alignItems: 'center' },
+  giveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 12, backgroundColor: '#F9B233', paddingHorizontal: 12 },
+  giveText: { fontFamily: font.textSemi, fontSize: 16, color: '#14193B', flexShrink: 1 },
+  goalPct: { width: 56, height: 56, borderRadius: 16, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center', gap: 1 },
   goalPctText: { fontFamily: font.textHeavy, fontSize: 15, color: palette.blueInk },
   goalKid: { fontFamily: font.textBold, fontSize: 10.5, color: palette.inkSoft, maxWidth: 52 },
-  goalTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
+  goalTitle: { fontFamily: font.textSemi, fontSize: 16, lineHeight: 24, color: palette.ink },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
   meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
@@ -828,8 +865,8 @@ const styles = StyleSheet.create({
   moreText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
   kidHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kidName: { fontFamily: font.display, fontSize: 18, color: palette.ink },
-  reportBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 13, backgroundColor: palette.blueSoft },
-  reportBtnText: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
+  reportBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: palette.blueSoft },
+  reportBtnText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   calTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   calTitle: { flex: 1, fontFamily: font.textBold, fontSize: 16, color: palette.ink },
@@ -847,7 +884,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   legend: { flexDirection: 'row', gap: 16, justifyContent: 'center', marginTop: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dayCard: { marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: palette.paper, gap: 2 },
+  dayCard: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: palette.paper, gap: 2 },
   dayCardTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink, marginBottom: 4 },
   cmpRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   coursePct: { fontFamily: font.textBold, fontSize: 13, color: palette.ink, minWidth: 38, textAlign: 'right' },
@@ -866,7 +903,7 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   stepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   stepNumText: { fontFamily: font.textHeavy, fontSize: 13, color: palette.blue },
-  alert: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 14, padding: 12 },
+  alert: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 12, padding: 12 },
   alertText: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.ink },
   lbRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   lbPos: { width: 18, textAlign: 'center', fontFamily: font.textHeavy, fontSize: 15, color: palette.inkMuted },

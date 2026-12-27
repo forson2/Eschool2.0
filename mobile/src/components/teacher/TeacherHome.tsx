@@ -4,17 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Polygon, Polyline } from 'react-native-svg';
+import Svg, { Polygon, Polyline } from 'react-native-svg';
 import { ApiError } from '@eschool/shared';
 
 import { tap } from '@/components/auth/Buttons';
 import { useEntrance } from '@/components/auth/useEntrance';
+import { Wordmark } from '@/components/brand/Logo';
+import { Tag } from '@/components/kit';
 import { Avatar, Bar, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
 import { useToast } from '@/components/settings/kit';
 import { TeacherForms, type Form } from '@/components/teacher/sheets';
-import { font, palette, radii, statusBar, type } from '@/constants/theme';
-import { timeGreeting } from '@/lib/learner';
+import { font, isDark, palette, radii, statusBar, type } from '@/constants/theme';
 import { pageByKey } from '@/lib/pages';
 import { addDays, mondayOf } from '@/lib/schedule';
 import { useSession } from '@/lib/session';
@@ -102,9 +103,7 @@ export function TeacherHome() {
       >
         <Animated.View style={[styles.hero, { paddingTop: insets.top + 12 }, hero]}>
           <View style={styles.topRow}>
-            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your account and menu" style={({ pressed }) => pressed && { opacity: 0.8 }}>
-              <Avatar url={user?.id ? `/teacher-dp/${user.id}.svg` : null} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
-            </Pressable>
+            <Wordmark size={22} color={palette.ink} style={{ marginLeft: 2, flex: 1 }} />
             <Pressable
               onPress={() => go('/notifications')}
               hitSlop={8}
@@ -119,14 +118,17 @@ export function TeacherHome() {
                 </View>
               ) : null}
             </Pressable>
+            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your account and menu" style={({ pressed }) => pressed && { opacity: 0.8 }}>
+              <Avatar url={user?.id ? `/teacher-dp/${user.id}.svg` : null} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={36} />
+            </Pressable>
           </View>
-          <Text style={styles.date}>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Nairobi' })}</Text>
           <Text style={styles.hello} accessibilityRole="header" numberOfLines={2}>
-            {timeGreeting()}{name ? `, ${name}` : ''}
+            Hello{name ? `, ${name}` : ''}
           </Text>
           <Text style={styles.lead}>{d ? summary(d, now) : error ? '' : 'Loading your day…'}</Text>
+          {d ? <NextUp d={d} now={now} /> : null}
           <View style={styles.quickRow}>
-            <QuickBtn icon="video" label="Create live class" primary onPress={() => go(page('teacher-live'))} />
+            <QuickBtn icon="video" label="Create live" onPress={() => go(page('teacher-live'))} />
             <QuickBtn icon="calendar" label="Schedule" onPress={() => go(page('teacher-schedule'))} />
             <QuickBtn icon="message" label="Messages" count={unread} onPress={() => go('/messages')} />
           </View>
@@ -180,22 +182,49 @@ function summary(d: Dashboard, now: number): string {
   return 'Nothing is booked yet.';
 }
 
-function QuickBtn({ icon, label, primary, count, onPress }: { icon: IconName; label: string; primary?: boolean; count?: number; onPress: () => void }) {
+function QuickBtn({ icon, label, count, onPress }: { icon: IconName; label: string; count?: number; onPress: () => void }) {
   return (
     <Tap scaleTo={0.97}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={count ? `${label}, ${count} unread` : label}
-      style={({ pressed }) => [styles.quick, primary && styles.quickPrimary]}
+      style={styles.quick}
     >
-      <Icon name={icon} size={17} color={primary ? '#fff' : palette.ink} />
-      <Text style={[styles.quickText, primary && { color: fgc('#fff') }]} numberOfLines={1}>{label}</Text>
-      {count ? (
-        <View style={styles.count}>
-          <Text style={styles.countText}>{count}</Text>
-        </View>
-      ) : null}
+      <View style={styles.quickIcon}>
+        <Icon name={icon} size={20} color={palette.blueDeep} />
+        {count ? (
+          <View style={styles.count}>
+            <Text style={styles.countText}>{count > 9 ? '9+' : count}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.quickText} numberOfLines={1}>{label}</Text>
     </Tap>
+  );
+}
+
+/** The navy "Next up" card: the next live class or lesson, with the way into it. Lessons only happen in Eschool calls. */
+function NextUp({ d, now }: { d: Dashboard; now: number }) {
+  const next = (d.upcoming || []).find((x) => (dt(x.start)?.getTime() ?? 0) + x.minutes * 60000 > now && isOn(x));
+  if (!next) return null;
+  const started = (dt(next.start)?.getTime() ?? 0) <= now;
+  const kind = next.type === 'live' ? 'Live class' : next.type === 'lesson' ? 'Private lesson' : 'Class';
+  const today = dayKey(next.start) === d.today;
+  return (
+    <View style={styles.nextCard} testID="next-up">
+      <Text style={styles.nextKicker}>Next up · {started ? 'now' : until(next.start)}</Text>
+      <Text style={styles.nextTitle} numberOfLines={2}>
+        {next.type === 'lesson' ? `${next.subject} with ${next.student}` : next.title}
+      </Text>
+      <Text style={styles.nextMeta}>
+        {kind} · {today ? '' : `${fmt(next.start, { weekday: 'short', day: 'numeric', month: 'short' })}, `}{hm(next.start)} · {next.minutes} min
+      </Text>
+      {next.type === 'live' || next.type === 'lesson' ? (
+        <Tap scaleTo={0.97} onPress={() => go(next.type === 'live' ? page('teacher-live') : '/requests?tab=lessons')} accessibilityRole="button" style={styles.nextBtn}>
+          <Text style={styles.nextBtnText}>{next.type === 'live' ? 'Open studio' : 'See the lesson'}</Text>
+        </Tap>
+      ) : null}
+    </View>
   );
 }
 
@@ -251,17 +280,14 @@ function Kpis({ d }: { d: Dashboard }) {
           style={({ pressed }) => [styles.kpi, pressed && { opacity: 0.85 }]}
         >
           <View style={styles.kpiHead}>
-            <View style={[styles.kpiIcon, { backgroundColor: x.bg }]}>
-              <Icon name={x.icon} size={15} color={x.color} />
-            </View>
             <Text style={styles.kpiLabel} numberOfLines={2}>{x.label}</Text>
           </View>
           <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text>
           {x.sub.map((s, i) => (
-            <Text key={i} style={[styles.kpiSub, s.tone === 'up' && { color: fgc('#15803d') }, s.tone === 'down' && { color: fgc('#b45309') }]} numberOfLines={2}>{s.text}</Text>
+            <Text key={i} style={[styles.kpiSub, s.tone === 'up' && { color: fgc('#14713A') }, s.tone === 'down' && { color: isDark ? '#F9B233' : '#7A4B00' }]} numberOfLines={2}>{s.text}</Text>
           ))}
           <View style={{ marginTop: 'auto', paddingTop: 6 }}>
-            <Spark values={x.spark} color={x.color} />
+            <Spark values={x.spark} color={palette.blue} />
           </View>
         </Pressable>
       ))}
@@ -271,56 +297,83 @@ function Kpis({ d }: { d: Dashboard }) {
 
 // ---------------------------------------------------------------- your week
 
-function Week({ d, now }: { d: Dashboard; now: number }) {
+const LEGEND: { label: string; color: string }[] = [
+  { label: 'Private lesson', color: '#0F766E' },
+  { label: 'Live class', color: '#B3261E' },
+  { label: 'Done', color: '#14713A' },
+  { label: 'Missed or being checked', color: '#B45309' },
+];
+
+function Week({ d }: { d: Dashboard; now: number }) {
   const [off, setOff] = useState(0);
+  const [pick, setPick] = useState(d.today);
   const ev = allEvents(d);
   const mon = addDays(mondayOf(d.today), off * 7);
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon, i));
   const short = (k: string) => new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const label = off === 0 ? 'This week' : off === 1 ? 'Next week' : off === -1 ? 'Last week' : `${short(days[0])} – ${short(days[6])}`;
-  const next = (d.upcoming || []).find((x) => (dt(x.start)?.getTime() ?? 0) + x.minutes * 60000 > now && isOn(x));
+  const sel = days.includes(pick) ? pick : days[0];
+  const items = ev.filter((x) => dayKey(x.start) === sel);
+  const move = (n: number) => {
+    setOff(n);
+    const m = addDays(mondayOf(d.today), n * 7);
+    setPick(n === 0 ? d.today : m);
+  };
   return (
     <>
-      <SectionTitle title="Your week" />
-      <Surface style={{ padding: 14 }}>
+      <SectionTitle title="Your week" action="Full schedule" onAction={() => go(page('teacher-schedule'))} />
+      <Surface style={{ padding: 16 }}>
         <View style={styles.weekNav}>
-          <NavBtn icon="chevronLeft" label="Previous week" disabled={off <= -4} onPress={() => setOff(off - 1)} />
+          <NavBtn icon="chevronLeft" label="Previous week" disabled={off <= -4} onPress={() => move(off - 1)} />
           <Text style={styles.weekLabel}>{label}</Text>
-          <NavBtn icon="chevronRight" label="Next week" disabled={off >= 8} onPress={() => setOff(off + 1)} />
+          <NavBtn icon="chevronRight" label="Next week" disabled={off >= 8} onPress={() => move(off + 1)} />
         </View>
-        {days.map((k) => {
-          const items = ev.filter((x) => dayKey(x.start) === k);
-          const isToday = k === d.today;
-          return (
-            <View key={k} style={[styles.day, k < d.today && { opacity: 0.6 }]}>
-              <View style={[styles.dayHead, isToday && styles.dayToday]}>
-                <Text style={[styles.dayName, isToday && { color: fgc('#fff') }]}>{new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</Text>
-                <Text style={[styles.dayNum, isToday && { color: fgc('#fff') }]}>{Number(k.slice(8))}</Text>
-              </View>
-              <View style={{ flex: 1, gap: 6, justifyContent: 'center' }}>
-                {items.length ? items.map((x) => (
-                  <View key={x.type + x.id} style={[styles.ev, { borderLeftColor: evColor(x) }, x.status === 'completed' && { opacity: 0.7 }]}>
-                    <Text style={[styles.evTitle, x.status === 'completed' && { textDecorationLine: 'line-through' }]} numberOfLines={1}>{evTitle(x)}</Text>
-                    <Text style={styles.meta}>{hm(x.start)} · {x.minutes} min{x.status === 'missed' ? ' · Missed' : ''}</Text>
-                  </View>
-                )) : <Text style={styles.dayEmpty}>—</Text>}
-              </View>
+        <View style={styles.strip}>
+          {days.map((k) => {
+            const its = ev.filter((x) => dayKey(x.start) === k);
+            const isToday = k === d.today;
+            const on = k === sel;
+            return (
+              <Pressable
+                key={k}
+                onPress={() => {
+                  tap('select');
+                  setPick(k);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}, ${plural(its.length, 'thing')}`}
+                style={[styles.stripDay, on && styles.stripOn, isToday && !on && { borderColor: palette.blue }]}
+              >
+                <Text style={[styles.dayName, on && { color: '#FFFFFF' }]}>{new Date(`${k}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'narrow', timeZone: 'UTC' })}</Text>
+                <Text style={[styles.dayNum, on && { color: '#FFFFFF' }]}>{Number(k.slice(8))}</Text>
+                <View style={styles.chips}>
+                  {its.slice(0, 3).map((x) => (
+                    <View key={x.type + x.id} style={[styles.chipDot, { backgroundColor: evColor(x) }, on && { borderColor: '#FFFFFF', borderWidth: 1 }]} />
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ gap: 8, marginTop: 16 }}>
+          {items.length ? items.map((x) => (
+            <View key={x.type + x.id} style={[styles.ev, { borderLeftColor: evColor(x) }]}>
+              <Text style={[styles.evTitle, x.status === 'completed' && { color: palette.inkSoft }]} numberOfLines={1}>{evTitle(x)}</Text>
+              <Text style={styles.meta}>
+                {hm(x.start)} · {x.minutes} min{x.status === 'completed' ? ' · Done' : x.status === 'missed' ? ' · Missed or being checked' : ''}
+              </Text>
             </View>
-          );
-        })}
-        {next ? (
-          <View style={styles.next}>
-            <View style={[styles.icTile, { backgroundColor: palette.blueSoft }]}>
-              <Icon name={next.type === 'live' ? 'video' : 'users'} size={18} color={palette.blue} />
+          )) : <Text style={styles.muted}>Nothing on this day.</Text>}
+        </View>
+        <View style={styles.legend}>
+          {LEGEND.map((l) => (
+            <View key={l.label} style={styles.legendItem}>
+              <View style={[styles.chipDot, { backgroundColor: l.color }]} />
+              <Text style={styles.legendText}>{l.label}</Text>
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.nextKicker}>Next up</Text>
-              <Text style={styles.itemTitle} numberOfLines={2}>{next.type === 'lesson' ? `${next.subject} with ${next.student}` : next.title}{next.topic ? ` · ${next.topic}` : ''}</Text>
-              <Text style={styles.meta}>{fmt(next.start, { weekday: 'long', day: 'numeric', month: 'short' })} at {hm(next.start)} · {next.minutes} min</Text>
-            </View>
-            <Text style={styles.nextWhen}>{(dt(next.start)?.getTime() ?? 0) <= now ? 'Now' : until(next.start)}</Text>
-          </View>
-        ) : null}
+          ))}
+        </View>
       </Surface>
     </>
   );
@@ -399,7 +452,7 @@ function ToDo({ d, setD, onForm, onError }: { d: Dashboard; setD: (d: Dashboard)
   };
   return (
     <>
-      <SectionTitle title={`To do${jobs.length ? ` · ${jobs.length} from Eschool` : ''}`} />
+      <SectionTitle title="Needs your attention" />
       <Surface>
         {jobs.length ? jobs.map((j, i) => (
           <View key={j.key} style={[styles.job, i > 0 && styles.divider]}>
@@ -419,16 +472,15 @@ function ToDo({ d, setD, onForm, onError }: { d: Dashboard; setD: (d: Dashboard)
             </View>
           </View>
         )) : <Text style={[styles.muted, { padding: 16 }]}>You are all caught up.</Text>}
+      </Surface>
 
-        <View style={[styles.todos, styles.divider]}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.subHead}>My tasks</Text>
-            {todos.some((x) => x.done) ? (
-              <Pressable onPress={() => change(api.old('/api/teacher/todos/0', { method: 'DELETE' }))} accessibilityRole="button" hitSlop={8}>
-                <Text style={styles.link}>Clear done</Text>
-              </Pressable>
-            ) : null}
-          </View>
+      <SectionTitle
+        title="My tasks"
+        action={todos.some((x) => x.done) ? 'Clear finished' : undefined}
+        onAction={() => change(api.old('/api/teacher/todos/0', { method: 'DELETE' }))}
+      />
+      <Surface>
+        <View style={styles.todos}>
           <View testID="todos">
             {todos.map((x) => {
               const due = dueLabel(x);
@@ -493,44 +545,38 @@ function Score({ d }: { d: Dashboard }) {
   const sc = d.score;
   const p = sc?.score_parts || {};
   const parts: [string, number | undefined, string][] = [['Quality', p.quality, '#10b981'], ['Reliability', p.reliability, '#0ea5e9'], ['Ratings', p.ratings, '#f59e0b'], ['Experience', p.experience, '#8b5cf6']];
-  const r = 34;
-  const c = 2 * Math.PI * r;
   return (
     <>
-      <SectionTitle title="Eschool score" />
-      <Surface style={{ padding: 16 }}>
+      <SectionTitle title="Eschool score" action="Rankings" onAction={() => go(page('teacher-rankings'))} />
+      <View style={styles.scoreCard}>
         {!sc || sc.score == null ? (
-          <Text style={styles.muted}>Your score shows once you start teaching.</Text>
+          <Text style={styles.scoreText}>Your score shows once you start teaching.</Text>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-              <View style={{ width: 84, height: 84, alignItems: 'center', justifyContent: 'center' }}>
-                <Svg width={84} height={84} style={StyleSheet.absoluteFill}>
-                  <Circle cx={42} cy={42} r={r} stroke={palette.line} strokeWidth={8} fill="none" />
-                  <Circle cx={42} cy={42} r={r} stroke="#f59e0b" strokeWidth={8} fill="none" strokeLinecap="round"
-                    strokeDasharray={`${(c * sc.score) / 10} ${c}`} transform="rotate(-90 42 42)" />
-                </Svg>
-                <Text style={styles.ringNum}>{sc.score}</Text>
-                <Text style={styles.ringSub}>out of 10</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemTitle}>{scoreWord(sc.score)}</Text>
-                <Text style={styles.body}>This is what families see on your profile.{sc.experience_label ? (/^new/i.test(sc.experience_label) ? ` ${sc.experience_label} on Eschool.` : ` On Eschool for ${sc.experience_label}.`) : ''}</Text>
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+              <Text style={styles.scoreNum}>{sc.score}</Text>
+              <Text style={[styles.scoreText, { marginBottom: 8 }]}>out of 10 · {scoreWord(sc.score)}</Text>
             </View>
-            <View style={{ gap: 10, marginTop: 14 }}>
-              {parts.filter((x) => x[1] != null).map(([n, v, col]) => (
-                <View key={n} style={styles.part}>
-                  <Text style={styles.partName}>{n}</Text>
-                  <View style={{ flex: 1 }}><Bar value={Math.max(2, (v ?? 0) * 10)} color={col} /></View>
-                  <Text style={styles.partNum}>{Number(v).toFixed(1)}</Text>
+            <Text style={styles.scoreText}>
+              This is what families see on your profile.{sc.experience_label ? (/^new/i.test(sc.experience_label) ? ` ${sc.experience_label} on Eschool.` : ` On Eschool for ${sc.experience_label}.`) : ''}
+            </Text>
+            <View style={{ gap: 12, marginTop: 16 }}>
+              {parts.filter((x) => x[1] != null).map(([n, v]) => (
+                <View key={n} style={{ gap: 6 }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.scorePart}>{n}</Text>
+                    <Text style={styles.scorePart}>{Number(v).toFixed(1)}</Text>
+                  </View>
+                  <View style={styles.scoreTrack}>
+                    <View style={[styles.scoreFill, { width: `${Math.max(2, Math.min(100, (v ?? 0) * 10))}%` }]} />
+                  </View>
                 </View>
               ))}
             </View>
-            {(sc.score_reasons || []).length ? <Text style={[styles.meta, { marginTop: 12 }]}>{sc.score_reasons!.join(' · ')}</Text> : null}
+            {(sc.score_reasons || []).length ? <Text style={[styles.scoreText, { marginTop: 12, fontSize: 12, lineHeight: 16 }]}>{sc.score_reasons!.join(' · ')}</Text> : null}
           </>
         )}
-      </Surface>
+      </View>
     </>
   );
 }
@@ -542,7 +588,7 @@ function Learners({ d, onForm }: { d: Dashboard; onForm: (f: Form) => void }) {
   const nextFor = (id: number) => (d.upcoming || []).find((x) => x.type === 'lesson' && x.tutoring_id === id && isOn(x));
   return (
     <>
-      <SectionTitle title={`My learners${rows.length ? ` · ${rows.length}` : ''}`} action={rows.length ? 'All' : undefined} onAction={() => go('/requests?tab=learners')} />
+      <SectionTitle title={`My learners${rows.length ? ` · ${rows.length}` : ''}`} action="Lesson requests" onAction={() => go('/requests')} />
       <Surface>
         {!rows.length ? (
           <View style={{ padding: 16, gap: 10 }}>
@@ -563,12 +609,13 @@ function Learners({ d, onForm }: { d: Dashboard; onForm: (f: Form) => void }) {
                 {r.status === 'active' && r.sessions_left ? <PillButton label="Book" tone="blue" onPress={() => onForm({ kind: 'book', eng: r })} /> : null}
               </View>
               {r.status === 'accepted' ? (
-                <Text style={styles.pillWarn}>Waiting for payment</Text>
+                <View style={{ flexDirection: 'row' }}><Tag label="Waiting to pay" kind="warn" /></View>
               ) : r.status !== 'active' || !paid ? (
                 <Text style={styles.meta}>{r.status === 'ended' ? 'Finished' : 'Not active'} · {plural(r.sessions_used || 0, 'lesson')} taught</Text>
               ) : (
                 <View style={{ gap: 6 }}>
-                  <Bar value={Math.min(100, (r.sessions_used / paid) * 100)} color={palette.teal} />
+                  {r.sessions_left ? <View style={{ flexDirection: 'row' }}><Tag label={`${r.sessions_left} to book`} kind="info" /></View> : null}
+                  <Bar value={Math.min(100, (r.sessions_used / paid) * 100)} color={palette.blue} />
                   <Text style={styles.meta}>
                     {r.sessions_used} of {paid} taught{r.sessions_left ? ` · ${r.sessions_left} to book` : ''} · Next: {nx ? `${fmt(nx.start, { weekday: 'short', day: 'numeric', month: 'short' })}, ${hm(nx.start)}` : r.sessions_left ? 'Not booked' : '—'}
                   </Text>
@@ -632,10 +679,24 @@ function Earnings({ d }: { d: Dashboard }) {
           <Split label="6-month total" value={money(m.reduce((s, x) => s + x.amount, 0))} />
           {k.pending.value ? <Split label="Being checked" value={money(k.pending.value)} /> : <Split label="This week" value={money(k.earned.this)} />}
         </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+          <Tag label="Confirmed by Eschool" kind="good" />
+          {k.pending.value ? <Tag label={`${money(k.pending.value)} being checked by Eschool`} kind="warn" /> : null}
+        </View>
+        <Text style={[styles.meta, { marginTop: 12 }]}>
+          KES, payments Eschool confirmed. Eschool keeps 15% of each lesson and pays the rest to your M-Pesa on the 1st of each month.
+        </Text>
+        <Text style={[styles.itemTitle, { marginTop: 8 }]} testID="pay-day">Next pay day: 1 {nextPayMonth()}</Text>
       </Surface>
     </>
   );
 }
+/** Eschool pays teachers on the 1st, so the next pay day is the 1st of next month (Nairobi time). */
+function nextPayMonth(): string {
+  const n = new Date(Date.now() + 3 * 3600 * 1000);
+  return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1, 12)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+}
+
 const Split = ({ label, value }: { label: string; value: string }) => (
   <View style={styles.splitItem}>
     <Text style={styles.meta}>{label}</Text>
@@ -698,74 +759,93 @@ function Ratings({ d }: { d: Dashboard }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.paper },
-  hero: { paddingHorizontal: 20, paddingBottom: 8 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, alignItems: 'center', justifyContent: 'center' },
+  hero: { paddingHorizontal: 24, paddingBottom: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  bell: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#FF5A4E',
     borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { fontFamily: font.textHeavy, fontSize: 10, color: '#fff' },
   date: { fontFamily: font.textSemi, fontSize: 14, color: palette.inkMuted, marginTop: 22 },
-  hello: { ...type.hero, fontSize: 30, lineHeight: 36, marginTop: 2 },
-  lead: { ...type.body, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  quick: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 42, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
-  quickPrimary: { backgroundColor: palette.blue, borderColor: palette.blue },
-  quickText: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
-  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#FF5A4E', alignItems: 'center', justifyContent: 'center' },
+  hello: { ...type.hero, marginTop: 24 },
+  lead: { fontFamily: font.text, fontSize: 16, lineHeight: 24, color: palette.inkSoft, marginTop: 4 },
+  nextCard: { marginTop: 24, padding: 20, borderRadius: 16, backgroundColor: isDark ? '#232B52' : '#14193B', gap: 4 },
+  nextTitle: { fontFamily: font.display, fontSize: 22, lineHeight: 28, color: '#FFFFFF' },
+  nextMeta: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: '#C3CAEB' },
+  nextBtn: { marginTop: 16, height: 48, borderRadius: 12, backgroundColor: '#F9B233', alignItems: 'center', justifyContent: 'center' },
+  nextBtnText: { fontFamily: font.textSemi, fontSize: 16, color: '#14193B' },
+  quickRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
+  quick: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 16, paddingHorizontal: 6, borderRadius: 16, backgroundColor: palette.surface },
+  quickIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  quickText: { fontFamily: font.textSemi, fontSize: 14, color: palette.ink },
+  count: { position: 'absolute', top: -6, right: -8, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#C42B2B', alignItems: 'center', justifyContent: 'center' },
   countText: { fontFamily: font.textHeavy, fontSize: 11, color: '#fff' },
-  sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 8 },
+  sheet: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
   errorBox: { backgroundColor: palette.dangerSoft, borderRadius: 16, padding: 16, gap: 12, alignItems: 'flex-start', marginTop: 12 },
   errorText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.danger },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  kpi: { width: '47%', flexGrow: 1, minHeight: 150, padding: 14, borderRadius: 20, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  kpi: { width: '47%', flexGrow: 1, minHeight: 150, padding: 14, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   kpiHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kpiIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  kpiLabel: { flex: 1, fontFamily: font.textSemi, fontSize: 12.5, lineHeight: 16, color: palette.inkMuted },
-  kpiValue: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink, marginTop: 10 },
+  kpiLabel: { flex: 1, fontFamily: font.textSemi, fontSize: 14, lineHeight: 20, color: palette.inkSoft },
+  kpiValue: { fontFamily: font.display, fontSize: 24, lineHeight: 30, color: palette.ink, marginTop: 8 },
   kpiSub: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: palette.inkMuted, marginTop: 2 },
   weekNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   weekLabel: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
   navBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   day: { flexDirection: 'row', gap: 12, paddingVertical: 7 },
-  dayHead: { width: 46, height: 46, borderRadius: 14, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
+  dayHead: { width: 46, height: 46, borderRadius: 12, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
   dayToday: { backgroundColor: palette.blue },
-  dayName: { fontFamily: font.textBold, fontSize: 11, color: palette.inkMuted, textTransform: 'uppercase' },
-  dayNum: { fontFamily: font.textHeavy, fontSize: 16, color: palette.ink, lineHeight: 19 },
+  dayName: { fontFamily: font.textSemi, fontSize: 12, color: palette.inkSoft },
+  dayNum: { fontFamily: font.display, fontSize: 16, color: palette.ink, lineHeight: 20 },
+  strip: { flexDirection: 'row', gap: 4, marginTop: 8 },
+  stripDay: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: palette.fill },
+  stripOn: { backgroundColor: palette.blue },
+  chips: { flexDirection: 'row', gap: 2, height: 10, alignItems: 'center', marginTop: 2 },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.line },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendText: { fontFamily: font.text, fontSize: 12, color: palette.inkSoft },
   dayEmpty: { fontFamily: font.textMedium, fontSize: 14, color: palette.inkFaint },
   ev: { borderLeftWidth: 3, paddingLeft: 10, paddingVertical: 2 },
   evTitle: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   next: { flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: palette.paper },
-  nextKicker: { fontFamily: font.textBold, fontSize: 11.5, letterSpacing: 0.6, color: palette.inkMuted, textTransform: 'uppercase' },
+  nextKicker: { fontFamily: font.textSemi, fontSize: 12, lineHeight: 16, color: '#F9B233' },
   nextWhen: { fontFamily: font.textBold, fontSize: 13, color: palette.blue },
-  icTile: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  icTile: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   itemTitle: { fontFamily: font.textBold, fontSize: 15, lineHeight: 20, color: palette.ink },
   meta: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 18, color: palette.inkMuted },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   muted: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkMuted },
-  job: { padding: 14, gap: 10 },
+  job: { padding: 16, gap: 12 },
   acts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 50 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.lineStrong },
-  todos: { padding: 14 },
+  todos: { padding: 16 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   subHead: { fontFamily: font.textBold, fontSize: 12, letterSpacing: 0.8, color: palette.inkMuted, textTransform: 'uppercase' },
   link: { fontFamily: font.textBold, fontSize: 13.5, color: palette.blue },
   todo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
-  check: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: palette.teal, borderColor: palette.teal },
+  check: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: palette.lineStrong, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   todoText: { flex: 1, fontFamily: font.textSemi, fontSize: 15, lineHeight: 20, color: palette.ink },
   todoDone: { color: palette.inkFaint, textDecorationLine: 'line-through' },
   due: { fontFamily: font.textBold, fontSize: 12, color: palette.inkMuted, backgroundColor: palette.paper, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
   dueLate: { color: palette.danger, backgroundColor: palette.dangerSoft },
   dueToday: { color: palette.blue, backgroundColor: palette.blueSoft },
   addRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  input: { flex: 1, height: 46, borderRadius: 14, paddingHorizontal: 14, backgroundColor: palette.paper, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
-  addBtn: { width: 46, height: 46, borderRadius: 14, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, height: 48, borderRadius: 12, paddingHorizontal: 14, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.line, fontFamily: font.textMedium, fontSize: 15, color: palette.ink },
+  addBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: palette.blue, alignItems: 'center', justifyContent: 'center' },
   chip: { height: 32, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.paper, justifyContent: 'center' },
   chipOn: { backgroundColor: palette.blueSoft },
   chipText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
   bad: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.danger, marginTop: 8 },
+  scoreCard: { padding: 20, borderRadius: 16, backgroundColor: isDark ? '#232B52' : '#14193B', gap: 4 },
+  scoreNum: { fontFamily: font.display, fontSize: 48, lineHeight: 52, color: '#FFFFFF' },
+  scoreText: { fontFamily: font.text, fontSize: 14, lineHeight: 20, color: '#C3CAEB' },
+  scorePart: { fontFamily: font.textSemi, fontSize: 14, color: '#FFFFFF' },
+  scoreTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255, 255, 255, 0.14)', overflow: 'hidden' },
+  scoreFill: { height: 8, borderRadius: 4, backgroundColor: '#F9B233' },
   ringNum: { fontFamily: font.textHeavy, fontSize: 22, color: palette.ink, lineHeight: 26 },
   ringSub: { fontFamily: font.textSemi, fontSize: 10.5, color: palette.inkMuted },
   part: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -780,14 +860,14 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: 8, height: 120, marginTop: 14 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
   barTrack: { flex: 1, width: '72%', borderRadius: 8, backgroundColor: palette.paper, justifyContent: 'flex-end', overflow: 'hidden' },
-  barFill: { width: '100%', borderRadius: 8, backgroundColor: '#A9C0FA' },
+  barFill: { width: '100%', borderRadius: 8, backgroundColor: palette.blueSoft },
   barLabel: { fontFamily: font.textSemi, fontSize: 11.5, color: palette.inkMuted },
   split: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  splitItem: { flex: 1, backgroundColor: palette.paper, borderRadius: 14, padding: 10, gap: 2 },
+  splitItem: { flex: 1, backgroundColor: palette.paper, borderRadius: 12, padding: 10, gap: 2 },
   splitValue: { fontFamily: font.textHeavy, fontSize: 14.5, color: palette.ink },
   stars: { fontSize: 15, color: '#f59e0b', letterSpacing: 1 },
   distLabel: { width: 30, fontFamily: font.textSemi, fontSize: 12.5, color: palette.inkSoft },
   distNum: { width: 22, textAlign: 'right', fontFamily: font.textBold, fontSize: 12.5, color: palette.ink },
-  review: { marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: palette.paper, gap: 4 },
+  review: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: palette.paper, gap: 4 },
 });
 

@@ -127,7 +127,7 @@ export default function TeachersScreen() {
       <StatusBar style={statusBar} />
       <ScreenHeader title="Teachers" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 40 + fabRoom, gap: 14 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -543,7 +543,7 @@ export function End({ eng, cur, onDone, onClose }: { eng: Engagement; cur?: stri
   };
   return (
     <View style={{ gap: 12 }}>
-      <PanelHead title={`End lessons with ${eng.teacher.name}?`} sub="You can end lessons at any time." onClose={onClose} />
+      <PanelHead title={`Are you sure you want to end lessons with ${eng.teacher.name}?`} sub="You can end lessons at any time. Your child is told." onClose={onClose} />
       <InfoRow icon="checkCircle" title={`${pv ? pv.taught : '–'} lesson${pv && pv.taught === 1 ? '' : 's'} taught`} text={`${eng.teacher.name} keeps the money for these.`} />
       <InfoRow icon="calendar" title={`${pv ? pv.booked : '–'} booked lesson${pv && pv.booked === 1 ? '' : 's'}`} text="Cancelled." />
       <InfoRow
@@ -627,13 +627,13 @@ function Empty({ icon, title, text, action, onAction }: { icon: IconName; title:
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 22, padding: 18, gap: 6, marginTop: 4 },
+  hero: { backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', borderRadius: 16, padding: 18, gap: 6, marginTop: 4 },
   kicker: { ...type.overline, textTransform: 'uppercase', color: '#C2622D' },
   heroTitle: { fontFamily: font.textHeavy, fontSize: 19, lineHeight: 24, color: palette.ink },
   heroText: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, marginBottom: 6 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
   sec: { fontFamily: font.textBold, fontSize: 15, color: palette.ink, marginTop: 4 },
-  card: { backgroundColor: palette.surface, borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: palette.line },
+  card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: 'transparent' },
   top: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: palette.lilac, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarText: { fontFamily: font.textBold, fontSize: 17, color: '#6A55C8' },
@@ -642,8 +642,8 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: font.textBold, fontSize: 11.5 },
   price: { fontFamily: font.textBold, fontSize: 16, color: palette.ink },
   hint: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: palette.paper, borderRadius: 12, padding: 10 },
-  hintBlue: { backgroundColor: palette.sky, borderRadius: 14, padding: 12 },
-  noteBox: { backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  hintBlue: { backgroundColor: palette.sky, borderRadius: 12, padding: 12 },
+  noteBox: { backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   body: { ...type.body, fontSize: 14.5, lineHeight: 21 },
   stats: { flexDirection: 'row', backgroundColor: palette.paper, borderRadius: 16, paddingVertical: 10 },
   statV: { fontFamily: font.display, fontSize: 18, color: palette.ink },
@@ -653,18 +653,18 @@ const styles = StyleSheet.create({
   chip: { backgroundColor: palette.paper, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 4 },
   chipText: { fontFamily: font.textBold, fontSize: 12, color: palette.inkSoft },
   why: { flexDirection: 'row', gap: 6, alignItems: 'center', backgroundColor: palette.lilac, borderRadius: 12, padding: 8 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 26, borderWidth: 1, borderColor: palette.line, paddingHorizontal: 14, height: 50 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: palette.surface, borderRadius: 12, borderWidth: 1.5, borderColor: palette.lineStrong, paddingHorizontal: 14, height: 50 },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15.5, color: palette.ink, height: '100%' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent' },
   choiceText: { fontFamily: font.textSemi, fontSize: 13.5, color: palette.inkSoft },
   btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 44, paddingHorizontal: 16, borderRadius: radii.button },
-  btnSmall: { height: 36, paddingHorizontal: 12, borderRadius: 13 },
+  btnSmall: { height: 36, paddingHorizontal: 12, borderRadius: 12 },
   btnText: { fontFamily: font.textBold, fontSize: 14.5 },
-  empty: { alignItems: 'center', gap: 8, padding: 28, backgroundColor: palette.surface, borderRadius: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.lineStrong },
+  empty: { alignItems: 'center', gap: 8, padding: 28, backgroundColor: palette.surface, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.lineStrong },
   scrim: { flex: 1, backgroundColor: 'rgba(15,22,38,0.45)', justifyContent: 'flex-end' },
   panel: { backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, padding: 20, maxHeight: '92%' },
   panelTitle: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: palette.ink },
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center' },
   infoRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   infoLabel: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   label: { fontFamily: font.textBold, fontSize: 13.5, color: palette.ink, marginTop: 2 },

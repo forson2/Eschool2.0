@@ -9,7 +9,7 @@ import { tap } from '@/components/auth/Buttons';
 import { PillButton, timeAgo } from '@/components/home/parts';
 import { Icon } from '@/components/Icon';
 import { Sheet } from '@/components/settings/kit';
-import { font, palette, radii, type } from '@/constants/theme';
+import { font, palette, radii, type, isDark } from '@/constants/theme';
 import { hasFormatting, noteContext, noteHtml, noteText, useNotesButton, type Note } from '@/lib/notes';
 import { useSession } from '@/lib/session';
 import { Tap } from '@/components/motion';
@@ -77,7 +77,7 @@ export function NotesButton() {
           testID="notes-fab"
           style={({ pressed }) => [styles.fab]}
         >
-          <Icon name="pen" size={16} color="#fff" stroke={2.2} />
+          <Icon name="pen" size={18} color="#fff" stroke={2} />
           <Text style={styles.fabText}>Notes</Text>
         </Tap>
       </Animated.View>
@@ -280,11 +280,11 @@ function Editor({ note, ctx, onChanged, onBack }: { note: Note | null; ctx: { ke
 const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: 16 },
   fab: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: radii.pill, backgroundColor: palette.blue,
-    shadowColor: '#1F2A44', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4,
+    flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 18, borderRadius: radii.pill, backgroundColor: isDark ? palette.blue : '#14193B',
+    shadowColor: '#14193B', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4,
   },
-  fabText: { fontFamily: font.textBold, fontSize: 14, color: '#fff' },
-  tab: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, justifyContent: 'center' },
+  fabText: { fontFamily: font.textSemi, fontSize: 15, color: '#fff' },
+  tab: { height: 36, paddingHorizontal: 14, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent', backgroundColor: palette.surface, justifyContent: 'center' },
   tabOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   tabText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   ctx: { flexDirection: 'row', alignItems: 'center', gap: 8 },

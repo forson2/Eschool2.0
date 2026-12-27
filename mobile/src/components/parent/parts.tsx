@@ -59,15 +59,35 @@ export function ChildChips<T extends { id: number; first_name: string }>({ kids,
 }
 
 /** A number with its label, in a soft tile. */
-export function Tile({ value, label, sub, bg = palette.paper, children }: { value: string; label: string; sub?: string; bg?: string; children?: ReactNode }) {
+export function Tile({ value, label, sub, children }: { value: string; label: string; sub?: string; bg?: string; children?: ReactNode }) {
+  // one calm fill for every number tile, as the design kit has it (the old pastel colours are gone)
   return (
-    <View style={[styles.tile, { backgroundColor: bg }]} accessible accessibilityLabel={`${label}: ${value}${sub ? `, ${sub}` : ''}`}>
+    <View style={[styles.tile, { backgroundColor: palette.fill }]} accessible accessibilityLabel={`${label}: ${value}${sub ? `, ${sub}` : ''}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         {children}
         <Text style={styles.tileValue} numberOfLines={1}>{value}</Text>
       </View>
       <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
       {sub ? <Text style={styles.tileSub} numberOfLines={1}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * One number under a child's name. When the child hasn't shared it, it shows a lock and "Hidden": never a blank or a zero.
+ */
+export function Stat({ value, label, hidden, hiddenWord = 'Hidden' }: { value: string; label: string; hidden?: boolean; hiddenWord?: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${hidden ? `${hiddenWord}, ${'your child keeps this private'}` : value}`}>
+      {hidden ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="lock" size={14} color={palette.inkSoft} />
+          <Text style={styles.statHidden} numberOfLines={1}>{hiddenWord}</Text>
+        </View>
+      ) : (
+        <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      )}
+      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
@@ -175,8 +195,12 @@ export function ReportSheet({ child, onClose }: { child: DashChild | null; onClo
 }
 
 const styles = StyleSheet.create({
+  stat: { flex: 1, minWidth: 0, gap: 2 },
+  statValue: { fontFamily: font.display, fontSize: 18, lineHeight: 24, color: palette.ink },
+  statHidden: { fontFamily: font.textSemi, fontSize: 14, lineHeight: 24, color: palette.inkSoft },
+  statLabel: { fontFamily: font.text, fontSize: 12, lineHeight: 16, color: palette.inkSoft },
   chips: { gap: 8, paddingVertical: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   chipOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   chipText: { fontFamily: font.textBold, fontSize: 13.5, color: palette.inkSoft },
   chipTextOn: { color: '#fff' },

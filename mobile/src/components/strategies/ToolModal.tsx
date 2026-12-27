@@ -216,10 +216,10 @@ export function Flashcards({ cards, onDone }: { cards: { front: string; back: st
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: 'rgba(15,22,38,0.45)', justifyContent: 'flex-end' },
-  card: { flexShrink: 1, backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, paddingHorizontal: 20, paddingTop: 18, maxHeight: '92%' },
+  card: { flexShrink: 1, backgroundColor: palette.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet, paddingHorizontal: 24, paddingTop: 18, maxHeight: '92%' },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 14 },
   title: { fontFamily: font.display, fontSize: 20, lineHeight: 26, color: palette.ink },
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: palette.paper, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 40, height: 40, borderRadius: 12, backgroundColor: palette.fill, alignItems: 'center', justifyContent: 'center' },
   bar: { height: 6, borderRadius: 3, backgroundColor: palette.paper, overflow: 'hidden', marginBottom: 12 },
   barFill: { height: '100%', backgroundColor: palette.blue, borderRadius: 3 },
   q: { fontFamily: font.textBold, fontSize: 17, lineHeight: 24, color: palette.ink, marginBottom: 12 },
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   num: { width: 32, height: 32, borderRadius: 12, backgroundColor: palette.blueSoft, alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: font.textBold, fontSize: 14, color: palette.blue },
   rowTitle: { fontFamily: font.textBold, fontSize: 15, color: palette.ink },
-  flash: { backgroundColor: palette.sky, borderRadius: 20, padding: 20, gap: 14, minHeight: 140, justifyContent: 'center' },
+  flash: { backgroundColor: palette.sky, borderRadius: 16, padding: 20, gap: 14, minHeight: 140, justifyContent: 'center' },
   front: { fontFamily: font.textBold, fontSize: 18, lineHeight: 25, color: palette.ink, textAlign: 'center' },
   back: { fontFamily: font.text, fontSize: 15.5, lineHeight: 23, color: palette.inkSoft, textAlign: 'center', borderTopWidth: 1, borderTopColor: palette.lineStrong, paddingTop: 12 },
 });

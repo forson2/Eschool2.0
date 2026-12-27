@@ -114,7 +114,7 @@ export default function ChildrenTab() {
   };
   const unlink = async (c: Card) => {
     const a = await confirm({
-      title: `Unlink ${c.first_name}?`,
+      title: `Are you sure you want to unlink ${c.first_name}?`,
       message: `You will immediately lose access to ${c.first_name}'s grades, progress and plan. Paid plans keep running. To reconnect you'll need a new code or approval.`,
       confirm: 'Unlink',
       danger: true,
@@ -129,7 +129,7 @@ export default function ChildrenTab() {
     }
   };
   const withdraw = async (p: Payment) => {
-    const a = await confirm({ title: 'Withdraw this payment?', message: "Do this if you typed the wrong M-Pesa code. Eschool won't check it, and you can send the right code as a new payment.", confirm: 'Withdraw', danger: true });
+    const a = await confirm({ title: 'Are you sure you want to withdraw this payment?', message: "Do this if you typed the wrong M-Pesa code. Eschool won't check it, and you can send the right code as a new payment.", confirm: 'Withdraw', danger: true });
     if (!a.ok) return;
     try {
       await api.old(`/api/parent/payments/${p.id}`, { method: 'DELETE' });
@@ -166,7 +166,7 @@ export default function ChildrenTab() {
       <StatusBar style={statusBar} />
       <ScreenHeader back={false} title="My children" />
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={palette.blue} />}
@@ -482,9 +482,9 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, padding: 14, marginTop: 12 },
   noticeText: { flex: 1, fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, height: 48, paddingHorizontal: 14, borderRadius: radii.field, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, height: 48, paddingHorizontal: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   searchInput: { flex: 1, fontFamily: font.textMedium, fontSize: 15, color: palette.ink, height: 46 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: radii.pill, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineStrong },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.lineStrong },
   chipOn: { backgroundColor: palette.blue, borderColor: palette.blue },
   chipText: { fontFamily: font.textBold, fontSize: 13, color: palette.inkSoft },
   chipCount: { fontFamily: font.textBold, fontSize: 12, color: palette.inkFaint },
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: font.textBold, fontSize: 12, letterSpacing: 0.6, color: palette.inkMuted, textTransform: 'uppercase' },
   course: { fontFamily: font.textBold, fontSize: 14, color: palette.ink },
   coursePct: { fontFamily: font.textBold, fontSize: 13, color: palette.ink },
-  hidden: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, backgroundColor: palette.paper, borderRadius: 14, padding: 12 },
+  hidden: { fontFamily: font.textMedium, fontSize: 14, lineHeight: 20, color: palette.inkSoft, backgroundColor: palette.paper, borderRadius: 12, padding: 12 },
   facts: { flexDirection: 'row', gap: 12 },
   fact: { fontFamily: font.textSemi, fontSize: 13.5, lineHeight: 19, color: palette.ink },
   teacher: { fontFamily: font.textBold, fontSize: 12, color: palette.blueInk, backgroundColor: palette.blueSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
