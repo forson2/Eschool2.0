@@ -53,6 +53,14 @@ if past:
                   "start_time": past.strftime("%H:00"), "minutes": 30}, headers=th)
 day = (now + timedelta(days=1)).date().isoformat()
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
@@ -63,12 +71,15 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda x: errs.append(str(x)))
 
     # ---- Menu: no "Soon" on Schedule, Settings, Help & Support
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    menu(pg)
     expect(pg.get_by_test_id("menu-teacher-schedule")).to_be_visible(timeout=40000)
     for k in ("teacher-schedule", "teacher-settings", "teacher-support"):
+        menu(pg)
         expect(pg.get_by_test_id(f"menu-{k}")).not_to_contain_text("Soon")
 
     # ---- Schedule
+    menu(pg)
     pg.get_by_test_id("menu-teacher-schedule").click()
     expect(pg.get_by_test_id("add-event")).to_be_visible(timeout=20000)
     expect(pg.get_by_text("Goals", exact=True)).to_have_count(0)          # a teacher has no goals or plans
@@ -88,7 +99,7 @@ with sync_playwright() as p:
     pg.get_by_label("Online link (optional)").fill("meet.example.com/abc")
     pg.get_by_text("Mathematics", exact=True).first.click()
     pg.get_by_text("Grade 7", exact=True).click()
-    pg.get_by_text(f"Amina Otieno{word}", exact=True).click()
+    pg.get_by_text(f"Amina Otieno{word}", exact=True).last.click()
     pg.get_by_text("Add to my schedule").click()
     expect(pg.get_by_text("Paste a full link starting with https://")).to_be_visible(timeout=5000)
     pg.get_by_label("Online link (optional)").fill("https://meet.example.com/abc")

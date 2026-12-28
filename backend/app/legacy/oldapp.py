@@ -7326,7 +7326,14 @@ def api_learner_goals():
         courses = [{'key': k, 'name': EP_COURSE_NAMES.get(k, k), 'modules': n} for k, n in EP_COURSE_MODULES.items()]
         _sched_tables(conn)
         plans = [dict(r) for r in conn.execute('SELECT id, name, color FROM study_plans WHERE user_id = ? ORDER BY id', (uid,)).fetchall()]
-        return jsonify({'success': True, 'goals': goals, 'overview': _my_goals_overview(goals),
+        # the goals a linked parent set (the learner always sees them: the website dashboard's Goals card)
+        names = {}
+        from_parents = [_goal_json(conn, g, uid, names) for g in conn.execute(
+            """SELECT * FROM child_goals WHERE student_id = ? AND parent_id != student_id
+                 AND (status IN ('active', 'achieved') OR (status = 'rewarded' AND rewarded_at >= ?))
+                 ORDER BY CASE status WHEN 'achieved' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, due_day, id DESC LIMIT 30""",
+            (uid, _iso(_utc_now() - timedelta(days=21)))).fetchall()]
+        return jsonify({'success': True, 'goals': goals, 'overview': _my_goals_overview(goals), 'from_parents': from_parents,
                         'habits': _learner_habits(conn, uid), 'plans': plans,
                         'types': types, 'courses': courses, 'today': _nairobi_today(), 'max_days': GOAL_MAX_DAYS})
     finally:

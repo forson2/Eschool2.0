@@ -1,4 +1,6 @@
-import { forwardToOldApp } from "@/lib/legacy";
+import { kitPage } from "@/legacy/shell/kitPage";
 
-/** /admin-dashboard: the old admin overview, rendered by the API from templates/Admin (with Jinja, as the old app did), unchanged. */
-export const GET = (request: Request) => forwardToOldApp(request, "/admin-dashboard");
+/** The admin overview, as the admin design's "Overview (website)" screen draws it (see legacy/shell/kitPage.ts). */
+export async function GET() {
+  return kitPage("admin-dashboard", "/admin-dashboard", "Overview", "admin");
+}

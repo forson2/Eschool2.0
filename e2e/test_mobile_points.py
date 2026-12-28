@@ -49,7 +49,7 @@ with sync_playwright() as p:
     expect(pg.get_by_test_id("points-hero")).to_be_visible(timeout=20000)
     pg.wait_for_timeout(1500)
     balance = requests.get(API + "/api/points", headers=h).json()["balance"]     # opening the app can add a reward first
-    expect(pg.get_by_test_id("points-hero")).to_contain_text(f"Your balance{balance:,} EP", timeout=15000)
+    expect(pg.get_by_test_id("points-hero")).to_contain_text(f"Available to spend{balance:,} EP", timeout=15000)
     shot(pg, "01_top")
     card = pg.get_by_test_id("reward-title_bookworm")
     card.scroll_into_view_if_needed()

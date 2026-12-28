@@ -9,6 +9,7 @@ import { ApiError } from '@eschool/shared';
 import { tap } from '@/components/auth/Buttons';
 import { useEntrance } from '@/components/auth/useEntrance';
 import { Wordmark } from '@/components/brand/Logo';
+import { MenuButton } from '@/components/shell/MenuDrawer';
 import { Tag } from '@/components/kit';
 import { Avatar, Bar, IconBadge, PillButton, SectionTitle, Surface } from '@/components/home/parts';
 import { Icon, fromFa, type IconName } from '@/components/Icon';
@@ -37,7 +38,7 @@ import { fgc } from '@/lib/appearance';
 
 const go = (to: string) => {
   tap('light');
-  if (['/', '/children', '/goals', '/messages', '/menu'].includes(to.split('?')[0])) router.navigate(to as never);
+  if (['/', '/children', '/progress', '/goals', '/messages', '/menu'].includes(to.split('?')[0])) router.navigate(to as never);
   else router.push(to as never);
 };
 
@@ -111,6 +112,7 @@ export function ParentHome() {
         {/* the old header: picture, greeting, what's going on, and the two numbers */}
         <Animated.View style={[styles.hero, { paddingTop: insets.top + 12 }, hero]}>
           <View style={styles.topRow}>
+            <MenuButton bare />
             <Wordmark size={22} color={palette.ink} style={{ marginLeft: 2, flex: 1 }} />
             <Pressable
               onPress={() => go('/notifications')}

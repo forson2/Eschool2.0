@@ -11,6 +11,8 @@ import { Icon } from '@/components/Icon';
 import { ProfileScreen } from '@/components/profile/ProfileScreen';
 import { useConfirm } from '@/components/settings/kit';
 import { MenuList } from '@/components/shell/MenuList';
+import { ParentProfileTab } from '@/components/parent/ProfileTab';
+import TeacherProfile from '@/app/(app)/teacher/profile';
 import { font, palette, statusBar } from '@/constants/theme';
 import type { Badges } from '@/lib/admin';
 import { pageByKey } from '@/lib/pages';
@@ -20,6 +22,9 @@ export default function MenuTab() {
   const { user } = useSession();
   // a learner's fifth tab is their profile; the rest of the old sidebar is in the side menu (useMenuDrawer)
   if (user?.role === 'student') return <ProfileScreen tab />;
+  // parents and teachers work the same way: Profile here, everything else in the side menu
+  if (user?.role === 'teacher') return <TeacherProfile tab />;
+  if (user?.role === 'parent' || user?.role === 'admin') return <ParentProfileTab />;
   return <MenuPage />;
 }
 

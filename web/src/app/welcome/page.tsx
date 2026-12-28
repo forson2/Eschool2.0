@@ -35,6 +35,7 @@ export default async function WelcomePage() {
   return (
     <>
       <link rel="stylesheet" href={css("welcome")} precedence="page" />
+      <link rel="stylesheet" href="/legacy/kit/welcome-skin.css?v=1" precedence="page" />
       <Welcome
         T={T}
         grades={w.grades}

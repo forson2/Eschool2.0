@@ -17,7 +17,7 @@ export function ScreenHeader({ title, right, back = true, left }: { title: strin
   const insets = useSafeAreaInsets();
   const { user } = useSession();
   // a learner's tab screens (no Back) get the side menu's button there
-  const lead = left ?? (!back && user?.role === 'student' ? <MenuButton testID={`open-menu-${title.toLowerCase()}`} bare /> : undefined);
+  const lead = left ?? (!back && ['student', 'parent', 'teacher', 'admin'].includes(user?.role ?? '') ? <MenuButton testID={`open-menu-${title.toLowerCase()}`} bare /> : undefined);
   return (
     <View style={[styles.wrap, { paddingTop: insets.top }]}>
       {back ? (

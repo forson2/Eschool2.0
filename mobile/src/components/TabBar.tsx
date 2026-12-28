@@ -10,16 +10,23 @@ import { Icon, type IconName } from '@/components/Icon';
 import { font, motion, palette } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
-const ICONS: Record<string, IconName> = { index: 'home', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', people: 'users', messages: 'message', menu: 'list' };
+const ICONS: Record<string, IconName> = { index: 'home', courses: 'book', progress: 'chart', children: 'users', goals: 'trophy', requests: 'mail', people: 'users', library: 'book', messages: 'message', menu: 'list' };
 /** Each role's tabs: the first items of its old sidebar, Messages, and Menu for the rest. */
 export const TABS: Record<string, string[]> = {
   student: ['index', 'courses', 'progress', 'messages', 'menu'],
-  parent: ['index', 'children', 'goals', 'messages', 'menu'],
-  teacher: ['index', 'requests', 'messages', 'menu'],
-  admin: ['index', 'people', 'messages', 'menu'],
+  parent: ['index', 'children', 'progress', 'messages', 'menu'],
+  teacher: ['index', 'requests', 'progress', 'messages', 'menu'],
+  admin: ['index', 'people', 'library', 'messages', 'menu'],
 };
 /** Tab names that differ by role (the old admin sidebar says Overview and Users). */
-const TITLES: Record<string, Record<string, string>> = { admin: { index: 'Overview', people: 'Users' }, student: { index: 'Home', menu: 'Profile' } };
+const TITLES: Record<string, Record<string, string>> = {
+  admin: { index: 'Overview', people: 'Users', menu: 'Profile' },
+  student: { index: 'Home', menu: 'Profile' },
+  parent: { menu: 'Profile' },
+  teacher: { menu: 'Profile' },
+};
+/** Roles whose last tab is their profile (the rest of their pages are in the side menu). */
+const PROFILE_TAB = ['student', 'parent', 'teacher', 'admin'];
 
 /**
  * The bottom tab bar. Learners: the old sidebar's Dashboard, Courses, Progress and Messages (with the number unread),
@@ -40,7 +47,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const [me, setMe] = useState<string | null>(null);
   const role = user?.role ?? '';
   const names = TABS[role] ?? [];
-  const routes = state.routes.filter((r) => names.includes(r.name));
+  // in the order each role lists them (a parent's Progress sits where Goals was, after Children)
+  const routes = state.routes.filter((r) => names.includes(r.name)).sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
   const at = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
   const x = useSharedValue(Math.max(at, 0));
 
@@ -53,8 +61,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   useEffect(() => {
     let alive = true;
     const check = () => {
+      if (PROFILE_TAB.includes(role)) api.learnerShell().then((sh) => alive && setMe(sh?.avatar_url ?? null)).catch(() => {});
       if (role === 'student') {
-        api.learnerShell().then((sh) => alive && setMe(sh?.avatar_url ?? null)).catch(() => {});
         api.old<{ requests?: unknown[] }>('/api/student/parent-requests')
           .then((r) => alive && setWaiting(Array.isArray(r?.requests) ? r.requests.length : 0))
           .catch(() => {});
@@ -103,7 +111,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       {routes.map((route, i) => {
         const focused = at === i;
         const label = TITLES[role]?.[route.name] ?? descriptors[route.key].options.title ?? route.name;
-        const badge = route.name === 'menu' ? (role === 'student' || role === 'admin' ? waiting : 0) : route.name === 'requests' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
+        const badge = route.name === 'menu' ? (role === 'student' ? waiting : 0) : route.name === 'requests' ? waiting : route.name === 'messages' ? unreadChats : route.name === 'goals' ? rewards : 0;
         const badgeWord = route.name === 'messages' ? 'unread' : route.name === 'goals' ? 'rewards to give' : route.name === 'requests' ? 'new' : 'waiting';
         return (
           <Pressable
@@ -122,7 +130,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             style={styles.item}
           >
             <View>
-              {role === 'student' && route.name === 'menu' ? (
+              {PROFILE_TAB.includes(role) && route.name === 'menu' ? (
                 <View style={{ opacity: focused ? 1 : 0.85 }}>
                   <Avatar url={me} initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={24} />
                 </View>

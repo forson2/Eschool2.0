@@ -13,10 +13,11 @@ launch = {"executable_path": os.environ["CHROME_PATH"]} if os.environ.get("CHROM
 
 def sign_up(pg, role, first, email, password="Str0ng!Pass", country="KE"):
     pg.goto(B + "/register")
-    pg.click(f"label.role-option:has(input[value={role}])")
+    pg.click(f"button[data-role={role}]")
     pg.fill("#firstname", first); pg.fill("#lastname", "Test"); pg.fill("#email", email)
     pg.select_option("#country", country)
     pg.fill("#password", password); pg.fill("#confirm_password", password)
+    pg.check("#terms")
     pg.click("#submitBtn")
 
 
@@ -29,14 +30,14 @@ with sync_playwright() as p:
 
     # the sign-up form checks before sending
     pg.goto(B + "/register"); pg.click("#submitBtn")
-    expect(pg.locator("#roleGroup")).to_have_class(re.compile("error"))
-    pg.fill("#password", "abc"); expect(pg.locator("#strengthText")).to_have_text("Weak")
+    expect(pg.locator("#regErr")).to_have_text("Fill in every box.")
+    pg.fill("#password", "abc"); expect(pg.locator("#strengthText")).to_contain_text("Too weak")
     print("sign-up checks ok")
 
     # weak password: the server answers like the old one, and the country stays chosen
     sign_up(pg, "learner", "Amina", "amina@example.com", password="weakpass1", country="TZ")
     pg.wait_for_url(B + "/register")
-    expect(pg.locator(".card")).to_contain_text("Your password needs an uppercase letter and a special character")
+    expect(pg.get_by_role("alert").first).to_contain_text("Your password needs an uppercase letter and a special character")
     assert pg.input_value("#country") == "TZ"
     print("server message ok")
 
@@ -68,9 +69,9 @@ with sync_playwright() as p:
     pg.goto(B + "/dashboard"); pg.wait_for_url(B + "/Login")
     pg.fill("#email", "amina@example.com"); pg.fill("#password", "Wrong!1234"); pg.click("#submitBtn")
     pg.wait_for_url(B + "/Login")
-    expect(pg.locator(".alert")).to_have_text("Invalid email or password.")
+    expect(pg.locator(".errt")).to_have_text("Invalid email or password.")
     assert pg.input_value("#email") == "amina@example.com"
-    pg.fill("#password", "Str0ng!Pass"); pg.click("label.checkbox"); pg.click("#submitBtn"); pg.wait_for_url(B + "/dashboard")
+    pg.fill("#password", "Str0ng!Pass"); pg.uncheck("#remember"); pg.click("#submitBtn"); pg.wait_for_url(B + "/dashboard")
     assert ctx.cookies()[0].get("expires", -1) != -1 or any(c["name"] == "es_rt" and c["expires"] > 0 for c in ctx.cookies())
     print("sign out + wrong password + remember me ok")
 

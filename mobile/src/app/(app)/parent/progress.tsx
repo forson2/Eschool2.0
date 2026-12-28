@@ -102,7 +102,7 @@ function insights(d: Progress, first: string): ['good' | 'warn' | 'bad' | 'info'
 }
 
 /** Learner progress: a full report for each child (courses, results, activity, lessons, achievements). */
-export default function LearnerProgress() {
+export default function LearnerProgress({ tab: asTab }: { tab?: boolean } = {}) {
   const { api } = useSession();
   const params = useLocalSearchParams<{ child?: string }>();
   const [kids, setKids] = useState<Child[] | null>(null);
@@ -191,7 +191,7 @@ export default function LearnerProgress() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
-      <ScreenHeader title="Learner progress" />
+      <ScreenHeader title="Learner progress" back={!asTab} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}

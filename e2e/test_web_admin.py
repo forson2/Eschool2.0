@@ -44,7 +44,10 @@ def main():
             r = pg.goto(f"{WEB}/{page}", wait_until="networkidle")
             assert r and r.status == 200 and pg.url.split("#")[0].endswith("/" + page), (page, r and r.status, pg.url)
             expect(pg.get_by_text("Learning planner").first).to_be_visible()
-            expect(pg.get_by_text("Signed in as").first).to_be_attached()
+            if page in ("admin-dashboard", "admin-users", "admin-payments", "admin_support"):  # the new design: the account sits in the top bar
+                expect(pg.get_by_role("button", name="Wanjiku's account")).to_be_visible()
+            else:
+                expect(pg.get_by_text("Signed in as").first).to_be_attached()
         assert not errs, errs
         print("every admin page: ok")
 
@@ -60,10 +63,14 @@ def main():
         assert any(n["title"] == f"Exams week {st}" for n in notes), notes[:3]
         print("announcement: ok")
 
-        # ---- a support ticket answered and solved
+        # ---- a support ticket: found in the new Support list, answered on the ticket page
         pg.goto(WEB + "/admin_support", wait_until="networkidle")
-        pg.fill("#sQ", subject)
-        pg.get_by_text(subject).first.click()
+        pg.get_by_role("searchbox", name="Search tickets").fill(subject)
+        row = pg.get_by_role("row").filter(has_text=subject)
+        expect(row).to_have_count(1, timeout=10000)
+        expect(row).to_contain_text("High")
+        row.get_by_role("link", name="Open").click()
+        pg.wait_for_load_state("networkidle")
         pg.fill("#sText", "Thanks, we fixed it: your EP shows now.")
         pg.locator('[data-do="replyres"]').or_(pg.locator('[data-do="reply"]')).first.click()
         expect(pg.locator("#sTh")).to_contain_text("your EP shows now", timeout=15000)
@@ -72,6 +79,41 @@ def main():
         assert "your EP shows now" in str(t), t
         pg.screenshot(path=os.path.join(os.path.dirname(__file__), "shots", "web_admin_support.png"))
         print("support reply: ok")
+
+        # ---- Users: find the learner, open them, suspend with a reason (second step), then lift it
+        pg.goto(WEB + "/admin-users", wait_until="networkidle")
+        pg.get_by_role("searchbox", name="Search users").fill(f"wk{st}@example.com")
+        prow = pg.get_by_role("row").filter(has_text=f"wk{st}@example.com")
+        expect(prow).to_have_count(1, timeout=10000)
+        prow.get_by_role("link", name="Open").click()
+        expect(pg.get_by_role("heading", name="Amina Otieno").first).to_be_visible(timeout=15000)
+        pg.get_by_role("button", name="Suspend").click()
+        pg.get_by_role("textbox", name="Reason, Amina sees it").fill("Rude messages in a live class")
+        pg.get_by_role("button", name="Suspend").click()
+        expect(pg.get_by_role("status")).to_contain_text("Amina is suspended", timeout=10000)
+        kid_id = int(pg.url.split("id=")[1])
+        person = admin.get(f"{WEB}/api/admin/people/{kid_id}", headers=H).json()["person"]
+        assert person["status"] == "suspended", person["status"]
+        pg.get_by_role("button", name="Lift suspension").click()
+        pg.get_by_role("button", name="Yes, lift it").click()
+        expect(pg.get_by_role("status")).to_contain_text("Suspension lifted", timeout=10000)
+        assert admin.get(f"{WEB}/api/admin/people/{kid_id}", headers=H).json()["person"]["status"] == "active"
+        print("users and one person: ok")
+
+        # ---- Payments: the Money tab, and a Check that can be backed out of
+        pg.goto(WEB + "/admin-payments", wait_until="networkidle")
+        expect(pg.get_by_role("heading", name="Check these first")).to_be_visible(timeout=15000)
+        expect(pg.get_by_text("Owed to teachers")).to_be_visible()
+        checks = pg.get_by_role("button", name="Check")
+        if checks.count():
+            checks.first.click()
+            expect(pg.get_by_role("button", name="Confirm")).to_be_visible()
+            pg.get_by_role("button", name="Reject").first.click()
+            pg.get_by_role("button", name="Keep").click()
+            expect(pg.get_by_role("button", name="Confirm")).to_have_count(0)
+        r = pg.goto(WEB + "/admin-payments?tab=payouts", wait_until="load")
+        assert r and r.status == 200
+        print("payments: ok")
         assert not errs, errs
         br.close()
     print("admin website: ok")

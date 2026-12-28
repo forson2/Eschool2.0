@@ -2,6 +2,7 @@ import { forwardToOldApp } from "@/lib/legacy";
 import { serveOldPage } from "@/legacy/pages/render";
 import { learnerPage } from "@/legacy/shell/learner";
 import * as LearnerSupport from "@/legacy/shell/Support";
+import { kitPage } from "@/legacy/shell/kitPage";
 
 /**
  * /support, as the old route decides: visitors get the public support page (templates/Home), parents and teachers
@@ -16,5 +17,7 @@ async function handle(request: Request) {
   }
   return serveOldPage(request, r);
 }
-export const GET = handle;
+/** Learners get the learner design's Help (see legacy/shell/kitPage.ts); everyone else, and ?old=1, the old route. */
+export const GET = (request: Request) =>
+  new URL(request.url).searchParams.get("old") === "1" ? handle(request) : kitPage("support", "/support", "Help", "student", () => handle(request));
 export const POST = handle;

@@ -1,4 +1,5 @@
-import { oldPage } from "@/legacy/pages/render";
+import { forgotPage } from "@/legacy/shell/authPage";
 
-/** The old /forgot-password page (templates/Home), unchanged. See legacy/pages/render.ts. */
-export const { GET, POST } = oldPage;
+/** Forgot password, drawn in the learner design (see legacy/shell/authPage.ts); the old route does the work. */
+export const GET = forgotPage;
+export const POST = forgotPage;

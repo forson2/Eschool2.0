@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
     "src/legacy/**",
     // other projects' files served as they are (Font Awesome, PDF.js)
     "public/vendor/**",
+    // the learner website's page script is checked by its own tsconfig (kit-src/tsconfig.json) and bundled to public
+    "public/legacy/kit/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

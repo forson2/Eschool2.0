@@ -194,9 +194,11 @@ Run `python tools/port_public.py /path/to/old/templates` again if an old templat
 
 **Mobile app**
 
-- **Its own premium design** (not a copy of the website): warm "paper" neutrals, Eschool blue as the one strong
-  colour, Fraunces for headlines and Plus Jakarta Sans for text (both bundled with the app). The design system is
-  in `mobile/src/constants/theme.ts`.
+- **Its own design** (not a copy of the website): the "Eschool learner app" design kit. Page #F1F4FC and white
+  cards (60%), Eschool blue #4361EE and navy #14193B (30%), tassel amber #F9B233 for progress and rewards (10%).
+  Gabarito for headings and Open Sans for text, both bundled in `mobile/assets/fonts` (SIL Open Font License). The
+  design system is in `mobile/src/constants/theme.ts`; the progress thread, tags and message boxes are in
+  `mobile/src/components/kit.tsx`. The opening animation, the cap logo and the badge pictures keep their own look.
 - **Opening animation**: the app opens on Eschool blue, the logo eases in (cap first, then the name), then the blue
   folds up into the sign-in screen's header and the logo glides into its corner. Signed in, it fades to home.
 - **Sign in**: "Forgot?" inside the password box, show/hide password, "keep me signed in" ticked by default,
@@ -329,9 +331,11 @@ Run `python tools/port_public.py /path/to/old/templates` again if an old templat
 
 **The app's design and layout**
 
-- Clean and calm, for students: one rounded font (Nunito), white and near-white surfaces, soft pastel tints, one
-  friendly blue for actions and mint for success (`mobile/src/constants/theme.ts`).
-- The app follows the old website's layout: the tabs are the sidebar's Dashboard, Courses, Progress and Messages,
+- Clean and calm, for students: Gabarito headings (H1 28, H2 22, H3 18), Open Sans text (16 reading, 14 interface,
+  12 small); 24 at the screen edges, 32 between sections, 16 inside cards; corners 12 for controls and 16 for cards;
+  buttons 48 high (44 inside cards) that shrink to 97% when pressed. Navy cards mark key moments (pick up where you
+  left off, this week's EP, your balance, the leaderboard podium); the amber diamond thread shows progress.
+- The app follows the old website's layout: the tabs are the sidebar's Dashboard (labelled Home), Courses, Progress and Messages,
   and **Menu** lists the whole sidebar in its order (with your account at the top and Log Out at the end).
 - Home is the old dashboard in its order: welcome and quote, the three numbers, Getting started, Quick Actions
   (Profile, Leaderboard, Achievements, Eschool Points, Teachers, Plans), My Courses, the score numbers (total score,
@@ -404,6 +408,48 @@ Run `python tools/port_public.py /path/to/old/templates` again if an old templat
 - The database layer now also handles SQLite's `a IS b` between two columns (PostgreSQL: `IS NOT DISTINCT FROM`).
 - Parts that are on the website but not in the app yet open a "coming soon" page and are marked "Soon" in the Menu
   (`mobile/src/lib/pages.ts`).
+
+### Website: the learner pages from the new design
+
+The learner website is being rebuilt from the learner design's website row, one page at a time. A rebuilt page is
+drawn in the browser by `web/kit-src` (bundled to `web/public/legacy/kit/learner-web.js`), which uses the phone app's
+own data code (`mobile/src/lib`), so the website and the app show the same numbers. The server side is
+`web/src/legacy/shell/kitPage.ts`. Rebuilt so far: the learner Dashboard and the teacher Dashboard. Pages not rebuilt yet keep the original page, dressed
+with the design's colours and fonts (`web/public/legacy/kit/learner-kit.css`).
+
+The learner Dashboard follows the design's newer "Dashboard (website)" screen (`Web-Dashboard.dc.html`): its own menu
+(Study and School groups), top bar with course search, notifications, account menu and Notes, and the one-screen grid of
+cards. `web/kit-src/ldash.ts` draws it; its styles are the design's own, copied to `web/public/legacy/kit/learner-web.css`,
+and its icons are in `web/kit-src/dicons.ts`; the font is Figtree (`web/public/legacy/kit/fonts`, SIL Open Font License).
+The Goals card shows the learner's own goals and the ones a linked parent set (`from_parents` in `GET /api/learner/goals`).
+Test: `python e2e/test_web_learner_dashboard.py`.
+
+More learner pages follow the design's website screens inside the shared learner frame (`web/kit-src/lframe.ts`), all
+in `web/kit-src/lpages.ts`: Progress (`/progres`, with Overview, Courses, Grades and Study time), Goals (`/goals`, new,
+with the "Set a goal" form at `/goals?new=1`), Leaderboard (`/leaderboard`), Eschool Points (`/points`) and
+Achievements (`/achievements`). The original page of each replaced address is still at `?old=1` (for example
+`/progres?old=1`). Test: `python e2e/test_web_learner_pages.py`.
+
+The admin website follows the admin design's website screens too: `web/kit-src/aframe.ts` draws the frame (menu with
+People and money, Learning and Community; search, Write an announcement, the bell, the account menu), with the design's
+styles in `web/public/legacy/kit/admin-web.css` and icons in `web/kit-src/adicons.ts`. In `web/kit-src/apages.ts`:
+Overview (`/admin-dashboard`), Users (`/admin-users`, one person at `/admin-users?id=`), Payments' Money tab
+(`/admin-payments`, Check then Confirm or Reject with a reason) and Support (`/admin_support`). The original pages
+stay at `?old=1`; Payments' other tabs (`?tab=`) and one ticket (`/admin_support?t=`) still open the original pages.
+Test: `python e2e/test_web_admin.py`.
+
+The teacher website follows the teacher design's website screens the same way. `web/kit-src/tframe.ts` draws their
+shared frame (menu with Teaching and Growth groups, search learners and classes, Notes, the bell, the account menu),
+with the design's styles in `web/public/legacy/kit/teacher-web.css` and its icons in `web/kit-src/tdicons.ts`. Rebuilt
+so far: the Dashboard (`tdash.ts`, `/teacher-dashboard`) and Requests (`treq.ts`, `/teacher-requests`, with the accept
+form in the request's card and a second tap to decline). The menu's other items open the original teacher pages until
+they are rebuilt. Test: `python e2e/test_web_teacher.py`.
+
+After changing `web/kit-src`, rebuild the script and check it:
+
+```
+cd web && node kit-src/build.mjs && npx tsc -p kit-src/tsconfig.json
+```
 
 ### Website: the rest of the learner pages
 
@@ -712,3 +758,29 @@ was never created, so two accounts could share one email. The new site refuses i
 12. ◐ **Admin, public pages and launch**: ✅ the admin area, the public pages (about, services, contact, earn,
     policies); still to do: putting it online (a domain with https, the production settings in `.env`, Google's and
     the payment providers' live keys, then building the app for the stores)
+
+
+### Learner website: Courses (new design)
+
+`/courses` now uses the learner design: Browse, My learning, Quizzes, a course page (`?c=`), the lesson (`?c=&m=`), the module test (`&test=1`), course quizzes and the Daily Quiz Test (`?quiz=`). The old page is still at `/courses?old=1`. Test: `python e2e/test_web_learner_courses.py`.
+
+
+### Learner website: every page on the new design
+
+All learner pages now use the learner design (drawn in the browser from `web/kit-src/*.ts`, bundled to
+`web/public/legacy/kit/learner-web.js`). Each old page is still at `?old=1`.
+
+| Page | Address | Code | Test |
+| --- | --- | --- | --- |
+| Schedule, add/change event, mark a day, study plans, weekly EP goal | `/schedule`, `/progres?weekly=1` | `lschedule.ts` | `test_web_learner_schedule.py` |
+| Messages, chat options, group call, Friends | `/messages`, `/messages?tab=friends` | `lmessages.ts` | `test_web_learner_messages.py`, `test_web_calls.py` |
+| Live classes, a class, rating | `/live` (the classroom is still `/live?watch=`) | `llive.ts` | `test_web_learner_live.py` |
+| Career growth, explore, compare, missions, insights, interest test | `/careerD` | `lcareer.ts` | `test_web_learner_career.py` |
+| Resources and the resource page | `/resourses` | `lresources.ts` | `test_web_learner_study.py` |
+| Strategies, fit quiz, review, focus timer, study tools, community tips | `/strategies` | `lstrategies.ts` | `test_web_learner_study.py` |
+| Course activities (6 games) | `/courses?tab=activities`, `/courses?game=` | `lactivities.ts` | `test_web_learner_study.py` |
+| Teachers, ask for lessons, My lessons, pay for lessons, Plans | `/teachers`, `/plans` | `lteachers.ts` | `test_web_learner_teachers.py` |
+| Profile, Settings, Help, Notifications, Search | `/profile`, `/settings`, `/support`, `/notifications`, `/search` | `laccount.ts` | `test_web_learner_account.py` |
+| Sign in, create account, forgot and reset password, welcome steps | `/Login`, `/register`, `/forgot-password`, `/reset-password/<token>`, `/welcome` | `AuthShell.tsx`, `authPage.ts`, `welcome-skin.css` | `test_web_flow.py` |
+
+Every new page also loads the call engine (`/eschool-calls.js`), so calls ring on every page.

@@ -62,6 +62,14 @@ cid = kid["user"]["id"]
 kid2 = register(f"pz{stamp}@example.com", "Zawadi", "Kamau" + word)
 k2h = bearer(kid2)
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
@@ -74,11 +82,11 @@ with sync_playwright() as p:
     # ---- the parent's tabs and dashboard
     pg.goto(APP + "/")
     expect(pg.get_by_text("Grace", exact=False).first).to_be_visible(timeout=40000)
-    for t in ("Dashboard", "Children", "Goals", "Messages", "Menu"):
+    for t in ("Dashboard", "Children", "Progress", "Messages", "Profile"):
         expect(pg.get_by_role("tab", name=t)).to_be_visible()
     expect(pg.get_by_role("tab", name="Courses")).to_have_count(0)
     expect(pg.get_by_text("Here is how Amina is doing.", exact=False)).to_be_visible(timeout=20000)
-    expect(pg.get_by_text("1", exact=True).first).to_be_visible()
+    expect(pg.get_by_test_id(f"kid-{cid}")).to_contain_text("Quiz streak")  # the child card at the top
     for q in ("Set a goal", "Give rewards", "Progress", "Manage learner"):
         expect(pg.get_by_test_id(f"quick-{q}")).to_be_visible()
     expect(pg.get_by_text("Module 5 passed").first).to_be_visible()
@@ -92,9 +100,11 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
 
     # ---- Menu: the old parent sidebar
-    pg.get_by_role("tab", name="Menu").click()
+    menu(pg)
     for label in ("My children", "Link a child", "Learner progress", "Manage learner", "Goals & rewards", "Help & Support"):
         expect(pg.get_by_role("button", name=label, exact=False).first).to_be_visible(timeout=10000)
+    pg.get_by_test_id("menu-close").click()
+    pg.wait_for_timeout(500)
 
     # ---- My children: Manage access, and paying for a plan
     pg.get_by_role("tab", name="Children").click()
@@ -122,7 +132,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
 
     # ---- Goals: set one, change the reward, remove it
-    pg.get_by_role("tab", name="Goals").click()
+    pg.get_by_role("tab", name="Dashboard").click()
+    menu(pg)
+    pg.get_by_test_id("menu-goals").click()   # Goals & rewards is in the side menu
     expect(pg.get_by_text("Suggested goals for Amina")).to_be_visible(timeout=20000)
     expect(pg.get_by_text("Pass 3 Grade 10 English module tests")).to_be_visible(timeout=20000)
     pg.get_by_test_id("goals-new").click()
@@ -166,10 +178,10 @@ with sync_playwright() as p:
     expect(pg.get_by_text("Average 87% · best 100%")).to_be_visible(timeout=10000)
     pg.get_by_role("tab", name="Achievements").click()
     expect(pg.get_by_text("unlocked", exact=False).first).to_be_visible(timeout=10000)
-    pg.get_by_role("button", name="Back").click()
+    pg.get_by_role("tab", name="Dashboard").click()
 
     # ---- Link a child: find the second learner by name, link with the code they read out
-    pg.get_by_role("tab", name="Menu").click()
+    menu(pg)
     pg.get_by_test_id("menu-parent-link").click()
     expect(pg.get_by_text("Add a child")).to_be_visible(timeout=20000)
     pg.get_by_label("Find your child").fill(f"Zawadi Kamau{word}")

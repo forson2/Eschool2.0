@@ -40,6 +40,14 @@ with psycopg.connect(DB, autocommit=True) as db:
     db.execute("INSERT INTO teacher_ratings (teacher_id, reviewer_id, stars, comment) VALUES (%s, %s, 5, %s)",
                (tid, mum["user"]["id"], "Amina finally understands fractions. Thank you!"))
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
@@ -50,10 +58,13 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda x: errs.append(str(x)))
 
     # ---- Rankings, from Menu
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    menu(pg)
     expect(pg.get_by_test_id("menu-teacher-rankings")).to_be_visible(timeout=40000)
-    for k in ("teacher-rankings", "teacher-profile"):
+    for k in ("teacher-rankings",):
+        menu(pg)
         expect(pg.get_by_test_id(f"menu-{k}")).not_to_contain_text("Soon")
+    menu(pg)
     pg.get_by_test_id("menu-teacher-rankings").click()
     r = requests.get(API + "/api/teacher/rankings", headers=th).json()
     me = r["me"]

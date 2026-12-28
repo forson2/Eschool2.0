@@ -1,5 +1,6 @@
 import { forwardToOldApp } from "@/lib/legacy";
 import * as Courses from "@/legacy/shell/Courses";
+import { kitPage } from "@/legacy/shell/kitPage";
 import { learnerPage } from "@/legacy/shell/learner";
 
 type Ctx = {
@@ -8,11 +9,14 @@ type Ctx = {
 };
 
 /**
- * The courses page: the old page (templates/Learner/courses.html on body.html), unchanged.
+ * The courses page: the learner design's Courses, course, lesson, test and quiz screens. At ?old=1, the old page
+ * (templates/Learner/courses.html on body.html), unchanged.
  * The old /courses route runs on the API and says which case it is (courses ready, choose a country,
  * no courses yet, coming soon) and with which values; the page is that case's old HTML.
  */
 export async function GET(request: Request) {
+  // the learner design's Courses screens (drawn in the browser, see legacy/shell/kitPage.ts); the old page at ?old=1
+  if (new URL(request.url).searchParams.get("old") !== "1") return kitPage("courses", "/courses", "Courses");
   const r = await forwardToOldApp(request, "/courses");
   if (!r.headers.get("x-eschool-template")) return r;   // signed out, or a redirect: as the old app answered
   const { context: c } = (await r.json()) as { context: Ctx };

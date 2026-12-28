@@ -82,7 +82,7 @@ const go = (key: string) => { tap('light'); const to = pageByKey(key)?.to ?? '/'
  * time against the period before, highlights, the learners you teach, when you teach, who pays you, where learners are and
  * their grades, live classes, reviews and payments. "Export" shares the numbers as CSV, as the old page downloaded them.
  */
-export default function TeacherProgress() {
+export default function TeacherProgress({ tab: asTab }: { tab?: boolean } = {}) {
   const { api } = useSession();
   const [range, setRange] = useState<Range>('30');
   const [metric, setMetric] = useState<Metric>('earnings');
@@ -126,7 +126,7 @@ export default function TeacherProgress() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
-      <ScreenHeader title="Progress & earnings" />
+      <ScreenHeader title="Progress & earnings" back={!asTab} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}

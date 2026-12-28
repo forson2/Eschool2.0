@@ -1,0 +1,19 @@
+/* The learner design's look (Web-Welcome-1..3) on the welcome steps: Figtree, the flat page colour, the design's
+   cards, choice tiles and buttons. The steps and their script are unchanged. */
+@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(/legacy/kit/fonts/Figtree.woff2) format('woff2')}
+body{background:#F7F8FB!important;font-family:Figtree,system-ui,sans-serif!important}
+.wl,.wl *{font-family:Figtree,system-ui,sans-serif!important}
+.wl{background:#F7F8FB!important;background-image:none!important}
+.wl::before,.wl::after{display:none!important}
+.wl-body,.wl>div:not(.wl-top){border-radius:14px!important;border:1px solid #E8EBF2!important;box-shadow:none!important}
+.wl-brand{color:#191E33!important;-webkit-text-fill-color:#191E33!important;background:none!important;font-weight:650!important}
+.wl-kick{color:#5A6278!important;letter-spacing:0!important;text-transform:none!important;font-weight:500!important}
+.wl h1,.wl h2,#wlTitle{color:#191E33!important;font-weight:650!important;letter-spacing:-.015em!important}
+.wl-grades button,.wl-opt,.wl-careers button,.wl-list button{border:1px solid #DCE0EA!important;border-radius:11px!important;background:#fff!important;color:#191E33!important;box-shadow:none!important}
+.wl-grades button:hover,.wl-careers button:hover{border-color:#A9B5E8!important}
+.wl-grades button.on,.wl-grades button[aria-pressed=true],.wl-careers button.on,.wl-careers button[aria-pressed=true],.wl-opt.on{border:2px solid #4361EE!important;background:#EEF2FE!important;color:#2F49C9!important}
+.wl-btn.p{background:#4361EE!important;border-radius:9px!important;box-shadow:none!important}
+.wl-btn.p:disabled{background:#A9B5F5!important}
+.wl-steps span,.wl-steps i{background:#E6E9F0!important}
+.wl-steps .on,.wl-steps span.on,.wl-steps i.on{background:#4361EE!important}
+.wl-skip{color:#5A6278!important}

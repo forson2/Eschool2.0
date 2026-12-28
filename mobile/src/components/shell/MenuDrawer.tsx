@@ -11,13 +11,15 @@ import { Avatar } from '@/components/home/parts';
 import { Icon, type IconName } from '@/components/Icon';
 import { useConfirm } from '@/components/settings/kit';
 import { font, palette } from '@/constants/theme';
+import type { Badges } from '@/lib/admin';
+import { ADMIN_SIDEBAR, PARENT_SIDEBAR, TEACHER_SIDEBAR, type Page } from '@/lib/pages';
 import { useSession } from '@/lib/session';
 import { Reveal, Turn, dragSpring } from '@/components/motion';
 import { bgc } from '@/lib/appearance';
 
 type Ctx = { open: () => void; close: () => void };
 const MenuCtx = createContext<Ctx>({ open: () => {}, close: () => {} });
-/** Opens the learner's side menu from any screen (the badge picture on the Dashboard, the menu button on Profile). */
+/** Opens the side menu (learners, parents and teachers) from any screen (the badge picture on the Dashboard, the menu button on Profile). */
 export const useMenuDrawer = () => useContext(MenuCtx);
 
 /** The menu's own three lines, as in a classic sidebar: long, shorter (right-aligned), long. */
@@ -48,10 +50,14 @@ export function MenuButton({ testID = 'open-menu', bare }: { testID?: string; ba
   );
 }
 
-const TABS = ['/', '/courses', '/progress', '/messages', '/menu'];
+const TABS = ['/', '/courses', '/progress', '/messages', '/menu', '/children', '/goals', '/requests', '/people', '/library'];
 const EASE = Easing.bezier(0.23, 1, 0.32, 1);
 
-type Item = { key: string; label: string; icon: IconName; to: string; children?: { key: string; label: string; to: string }[] };
+type Item = {
+  key: string; label: string; icon: IconName; to: string; children?: { key: string; label: string; to: string }[];
+  /** an admin's sidebar group heading, and the number waiting beside the page */
+  group?: string; badge?: Page['badge'];
+};
 /** The learner's pages, in the old sidebar's order. Progress opens to the pages that go with it. */
 const ITEMS: Item[] = [
   { key: 'dashboard', label: 'Dashboard', icon: 'grid', to: '/' },
@@ -78,6 +84,20 @@ const FOOT: Item[] = [
   { key: 'support', label: 'Help & Support', icon: 'headphones', to: '/help' },
 ];
 
+/** A parent's or teacher's side menu: their old sidebar in its order, with Settings and Help at the foot. */
+const FOOT_KEYS = ['parent-settings', 'parent-support', 'teacher-settings', 'teacher-support', 'admin-settings'];
+const asItem = (p: Page): Item => ({ key: p.key, label: p.label, icon: p.key === 'dashboard' ? 'grid' : p.icon, to: p.to, group: p.group, badge: p.badge });
+function itemsFor(role?: string): { items: Item[]; foot: Item[] } {
+  const side = role === 'parent' ? PARENT_SIDEBAR : role === 'teacher' ? TEACHER_SIDEBAR : role === 'admin' ? ADMIN_SIDEBAR : null;
+  if (!side) return { items: ITEMS, foot: FOOT };
+  const notes: Item = { key: 'notifications', label: 'Notifications', icon: 'bell', to: '/notifications' };
+  return {
+    // their profile is the last tab, so it isn't listed twice
+    items: [...side.filter((p) => !FOOT_KEYS.includes(p.key) && p.key !== 'teacher-profile').map(asItem), notes],
+    foot: side.filter((p) => FOOT_KEYS.includes(p.key)).map(asItem).map((i) => (i.key.endsWith('support') ? { ...i, icon: 'headphones' as IconName } : i)),
+  };
+}
+
 const startsWith = (path: string, to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(to + '/'));
 
 /**
@@ -96,8 +116,11 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState(false);
   const [shell, setShell] = useState<LearnerShell | null>(null);
   const [unread, setUnread] = useState(0);
+  const [badges, setBadges] = useState<Badges | null>(null);
+  const [rewards, setRewards] = useState(0);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const panel = Math.min(Math.round(width * 0.84), 340);
+  const { items, foot } = useMemo(() => itemsFor(user?.role), [user?.role]);
   const t = useSharedValue(0); // 0 closed, 1 open
   const drag = useSharedValue(0); // how far a swipe has pulled it left
 
@@ -105,14 +128,19 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
     tap('light');
     drag.set(0);
     // the group you're inside starts open
-    setOpenGroup(ITEMS.find((i) => i.children?.some((c) => startsWith(path, c.to)))?.key ?? null);
+    setOpenGroup(items.find((i) => i.children?.some((c) => startsWith(path, c.to)))?.key ?? null);
     setShown(true);
     t.set(withTiming(1, { duration: reduce ? 150 : 320, easing: EASE }));
     api.learnerShell().then(setShell).catch(() => {});
+    // an admin's pages show how many things wait for the team (the old sidebar's numbers)
+    if (user?.role === 'admin') api.old<Badges>('/api/admin/badges').then(setBadges).catch(() => {});
+    // a parent: goals reached whose reward hasn't been given yet
+    if (user?.role === 'parent')
+      api.old<{ goals?: { status: string }[] }>('/api/parent/goals').then((r) => setRewards((r?.goals ?? []).filter((g) => g.status === 'achieved').length)).catch(() => {});
     api.old<{ read?: boolean }[]>('/api/notifications')
       .then((n) => setUnread(Array.isArray(n) ? n.filter((x) => !x.read).length : 0))
       .catch(() => {});
-  }, [api, drag, path, reduce, t]);
+  }, [api, drag, items, path, reduce, t, user?.role]);
 
   const close = useCallback(
     (then?: () => void) => {
@@ -180,8 +208,12 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
     const expanded = openGroup === it.key;
     const active = group ? it.children!.some((c) => startsWith(path, c.to)) : startsWith(path, it.to);
     const tint = active ? palette.blue : palette.inkMuted;
+    const n = it.badge && badges ? Number(badges[it.badge]) || 0 : it.key === 'goals' && user?.role === 'parent' ? rewards : 0;
+    const i = items.indexOf(it);
+    const heading = it.group && i > 0 && items[i - 1].group !== it.group ? it.group : null;
     return (
       <View key={it.key}>
+        {heading ? <Text style={styles.group} accessibilityRole="header">{heading}</Text> : null}
         <Pressable
           testID={`menu-${it.key}`}
           onPress={() => {
@@ -191,7 +223,7 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
           }}
           accessibilityRole="button"
           accessibilityState={group ? { expanded } : { selected: active }}
-          accessibilityLabel={it.key === 'notifications' && unread ? `${it.label}, ${unread} unread` : it.label}
+          accessibilityLabel={it.key === 'notifications' && unread ? `${it.label}, ${unread} unread` : n ? `${it.label}, ${n} ${it.key === 'goals' ? 'rewards to give' : 'waiting'}` : it.label}
           style={({ pressed }) => [styles.row, active && !group && styles.rowOn, pressed && !active && styles.rowPressed]}
         >
           <View>
@@ -199,6 +231,11 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
             {it.key === 'notifications' && unread ? <View style={styles.dot} /> : null}
           </View>
           <Text style={[styles.label, active && styles.labelOn]} numberOfLines={1}>{it.label}</Text>
+          {n ? (
+            <View style={styles.count}>
+              <Text style={styles.countText}>{n > 99 ? '99+' : n}</Text>
+            </View>
+          ) : null}
           {group ? (
             <Turn deg={expanded ? -90 : 90}>
               <Icon name="chevronRight" size={15} color={active ? palette.blue : palette.inkFaint} stroke={2.4} />
@@ -248,12 +285,12 @@ export function MenuDrawerProvider({ children }: { children: ReactNode }) {
             </View>
 
             <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-              {ITEMS.map(row)}
+              {items.map(row)}
             </ScrollView>
 
             <View style={styles.foot}>
               <View style={styles.rule} />
-              {FOOT.map(row)}
+              {foot.map(row)}
               <Pressable testID="menu-logout" onPress={logout} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
                 <Icon name="logout" size={20} color={palette.inkMuted} stroke={1.9} />
                 <Text style={styles.label}>Log out</Text>
@@ -304,6 +341,9 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontFamily: font.textMedium, fontSize: 16, color: palette.ink },
   labelOn: { color: palette.ink, fontFamily: font.textSemi },
   dot: { position: 'absolute', top: -2, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: palette.danger, borderWidth: 1.5, borderColor: '#fff' },
+  group: { fontFamily: font.textSemi, fontSize: 13, color: palette.inkSoft, marginTop: 16, marginBottom: 4, marginLeft: 12 },
+  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: palette.danger, alignItems: 'center', justifyContent: 'center' },
+  countText: { fontFamily: font.textSemi, fontSize: 12, color: '#FFFFFF' },
   sub: { marginLeft: 23, paddingLeft: 12, borderLeftWidth: 1.5, borderColor: palette.line, marginVertical: 2 },
   subRow: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, marginVertical: 1 },
   subLabel: { fontFamily: font.textMedium, fontSize: 14.5, color: palette.inkSoft },

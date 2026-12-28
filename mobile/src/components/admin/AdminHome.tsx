@@ -9,7 +9,9 @@ import Svg, { Rect } from 'react-native-svg';
 import { Chips, Head, Kpi, KpiGrid, Loading, Problem, Row, Tag, s as a } from '@/components/admin/parts';
 import { tap } from '@/components/auth/Buttons';
 import { useEntrance } from '@/components/auth/useEntrance';
+import { Wordmark } from '@/components/brand/Logo';
 import { Avatar, Bar } from '@/components/home/parts';
+import { MenuButton } from '@/components/shell/MenuDrawer';
 import { Icon } from '@/components/Icon';
 import { font, palette, radii, statusBar, type } from '@/constants/theme';
 import {
@@ -23,7 +25,7 @@ type Newest = { users: { id: number; name: string; email: string; role: Role; co
 
 const go = (to: string) => {
   tap('light');
-  if (['/', '/people', '/messages', '/menu'].includes(to.split('?')[0])) router.navigate(to as never);
+  if (['/', '/people', '/library', '/messages', '/menu'].includes(to.split('?')[0])) router.navigate(to as never);
   else router.push(to as never);
 };
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
@@ -74,9 +76,8 @@ export function AdminHome() {
       >
         <Animated.View style={[st.hero, { paddingTop: insets.top + 12 }, hero]}>
           <View style={st.topRow}>
-            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your account and menu">
-              <Avatar initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={46} />
-            </Pressable>
+            <MenuButton bare />
+            <Wordmark size={22} color={palette.ink} style={{ marginLeft: 2, flex: 1 }} />
             <Pressable
               onPress={() => go('/notifications')}
               hitSlop={8}
@@ -90,6 +91,9 @@ export function AdminHome() {
                   <Text style={st.badgeText}>{unread > 9 ? '9+' : unread}</Text>
                 </View>
               ) : null}
+            </Pressable>
+            <Pressable onPress={() => go('/menu')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Your profile">
+              <Avatar initials={`${user?.firstname?.[0] ?? ''}${user?.lastname?.[0] ?? ''}`} id={user?.id} size={36} />
             </Pressable>
           </View>
           <Text style={st.kicker}>Administrator</Text>
@@ -284,7 +288,7 @@ export function AdminHome() {
                 ) : null}
                 {d.resources ? (
                   <>
-                    <Kpi label="Resources" value={num(d.resources.count)} sub={bytes(d.resources.storage)} onPress={() => go('/admin/resources')} />
+                    <Kpi label="Resources" value={num(d.resources.count)} sub={bytes(d.resources.storage)} onPress={() => go('/library')} />
                     <Kpi label="New viewers" value={num(d.resources.new_viewers)} sub={d.resources.attention ? `${num(d.resources.attention)} need attention` : 'Nothing needs attention'} tone={d.resources.attention ? 'amber' : undefined} />
                   </>
                 ) : null}
@@ -386,8 +390,8 @@ function Bars({ values, color, label }: { values: number[]; color: string; label
 
 const st = StyleSheet.create({
   hero: { paddingHorizontal: 24, paddingBottom: 4 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bell: { width: 46, height: 46, borderRadius: 23, backgroundColor: palette.surface, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  bell: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute', top: 6, right: 5, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: '#FF5A4E',
     borderWidth: 2, borderColor: palette.surface, alignItems: 'center', justifyContent: 'center',

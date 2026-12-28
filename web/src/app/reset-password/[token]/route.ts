@@ -1,4 +1,5 @@
-import { oldPage } from "@/legacy/pages/render";
+import { resetPage } from "@/legacy/shell/authPage";
 
-/** The old /reset-password/<token> page (templates/Home), unchanged. See legacy/pages/render.ts. */
-export const { GET, POST } = oldPage;
+/** Choose a new password from the emailed link, drawn in the learner design (see legacy/shell/authPage.ts); the old route does the work. */
+export const GET = resetPage;
+export const POST = resetPage;

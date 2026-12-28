@@ -77,11 +77,14 @@ with sync_playwright() as p:
     expect(pg.get_by_text("Needs your action")).to_be_visible(timeout=40000)
     expect(pg.get_by_test_id("act-payments")).to_contain_text("waiting to be confirmed", timeout=15000)
     pg.screenshot(path="shots/ad_01_overview.png")
-    pg.get_by_role("tab", name="Menu").click()
+    pg.locator('[data-testid^="open-menu"]:visible').first.click()   # the side menu, top left
     for g in ("People", "Money", "Content", "Help desk", "Account"):
         expect(pg.get_by_text(g, exact=True).last).to_be_visible(timeout=15000)
     expect(pg.get_by_text("Soon", exact=True)).to_have_count(0)
     expect(pg.get_by_test_id("menu-admin-support")).to_have_accessible_name(re.compile(r"Support, \d+ waiting"))
+    pg.get_by_test_id("menu-close").click()
+    pg.wait_for_timeout(500)
+    expect(pg.get_by_role("tab", name="Profile")).to_be_visible()
     print("overview and menu: ok")
 
     # ---- Users: find the learner, suspend, they can't sign in, lift it, give a plan
@@ -149,7 +152,12 @@ with sync_playwright() as p:
     pg.get_by_test_id("ann-send").click()
     pg.get_by_test_id("ask-confirm").click()
     expect(pg.get_by_text(f"Exams week {word}").last).to_be_visible(timeout=20000)
-    notes = requests.get(API + "/api/notifications", headers=H(login(kid_email).json())).json()
+    kh2 = H(login(kid_email).json())
+    for _ in range(10):   # the learner's list can take a moment to show it
+        notes = requests.get(API + "/api/notifications", headers=kh2).json()
+        if any(n["title"] == f"Exams week {word}" for n in notes):
+            break
+        time.sleep(1.5)
     assert any(n["title"] == f"Exams week {word}" for n in notes), notes[:3]
     print("announcements: ok")
 
@@ -193,7 +201,8 @@ with sync_playwright() as p:
     print("planner: ok")
 
     # ---- Resources: add a file from the phone
-    pg.goto(APP + "/admin/resources")
+    pg.goto(APP + "/")
+    pg.get_by_role("tab", name="Resources").click()   # Resources is a bottom tab for admins
     expect(pg.get_by_test_id("res-upload")).to_be_visible(timeout=25000)
     f = f"/tmp/fractions-{word}.pdf"
     open(f, "wb").write(b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")

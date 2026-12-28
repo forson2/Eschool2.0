@@ -1,7 +1,6 @@
-import * as Dashboard from "@/legacy/shell/Dashboard";
-import { learnerPage } from "@/legacy/shell/learner";
+import { kitPage } from "@/legacy/shell/kitPage";
 
-/** The learner dashboard: the old page (templates/Learner/dashboard.html on body.html), unchanged. */
+/** The learner dashboard, as the learner design's "Dashboard (website)" screen draws it (see legacy/shell/kitPage.ts). */
 export async function GET() {
-  return learnerPage(Dashboard, "/dashboard");
+  return kitPage("dashboard", "/dashboard", "Dashboard");
 }

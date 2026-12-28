@@ -52,6 +52,14 @@ requests.post(API + "/api/recording/consent", headers=H(learner))
 ARGS = ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
         "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns"]
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=ARGS)
     tctx = signed_in(br, teacher, permissions=["camera", "microphone"])
@@ -60,12 +68,15 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda x: errs.append(str(x)))
 
     # ---- Menu: nothing "Soon" any more
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    menu(pg)
     expect(pg.get_by_test_id("menu-teacher-live")).to_be_visible(timeout=40000)
     expect(pg.get_by_text("Soon", exact=True)).to_have_count(0)
 
     # ---- Progress
-    pg.get_by_test_id("menu-teacher-progress").click()
+    pg.get_by_test_id("menu-close").click()
+    pg.wait_for_timeout(500)
+    pg.get_by_role("tab", name="Progress").click()   # Progress is a bottom tab for teachers
     expect(pg.get_by_text("Earnings over time")).to_be_visible(timeout=20000)
     expect(pg.get_by_text("Learners you teach")).to_be_attached()
     pg.screenshot(path="shots/tw_01_progress.png")

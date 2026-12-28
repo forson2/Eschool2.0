@@ -1,10 +1,14 @@
 import { learnerPage } from "@/legacy/shell/learner";
 import * as Progres from "@/legacy/shell/Progres";
+import { kitPage } from "@/legacy/shell/kitPage";
 
 /**
- * The progress page: the old page (templates/Learner/progres.html on body.html), unchanged. Its numbers come
- * from the learner's saved course progress (/api/storage) and the EP endpoints, as on the old site.
+ * Progress: the learner design's "Progress (website)" screen (drawn in the browser, see legacy/shell/kitPage.ts).
+ * The original page is still at /progres?old=1.
  */
-export async function GET() {
-  return learnerPage(Progres, "/progres", { othersToTheirHome: false });
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get("old") === "1") {
+    return learnerPage(Progres, "/progres", { othersToTheirHome: false });
+  }
+  return kitPage("progres", "/progres", "Progress");
 }

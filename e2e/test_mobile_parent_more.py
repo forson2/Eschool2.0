@@ -43,6 +43,14 @@ def close_sheet(pg):
     pg.wait_for_timeout(500)
 
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
@@ -52,11 +60,13 @@ with sync_playwright() as p:
     errs = []
     pg.on("pageerror", lambda x: errs.append(str(x)))
 
-    pg.goto(APP + "/menu")
+    pg.goto(APP + "/")
+    menu(pg)
     expect(pg.get_by_test_id("menu-parent-settings")).to_be_visible(timeout=40000)
     expect(pg.get_by_text("Soon", exact=True)).to_have_count(0)
 
     # ---- Settings
+    menu(pg)
     pg.get_by_test_id("menu-parent-settings").click()
     expect(pg.get_by_text("Profile complete")).to_be_visible(timeout=20000)
     expect(pg.get_by_text("1 child linked")).to_be_visible()
@@ -78,7 +88,7 @@ with sync_playwright() as p:
     pg.screenshot(path="shots/pb_02_privacy.png")
     pg.get_by_role("button", name="Back").first.click()
     pg.get_by_test_id("row-family").click()
-    expect(pg.get_by_text(f"Amina Otieno{word}")).to_be_visible(timeout=15000)
+    expect(pg.get_by_text(f"Amina Otieno{word}").last).to_be_visible(timeout=15000)
     expect(pg.get_by_text("Shares 5 of 6 with you")).to_be_visible()
     pg.get_by_role("button", name="Back").first.click()
     pg.get_by_test_id("row-policies").click()
@@ -89,6 +99,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Back").first.click()
 
     # ---- Help & Support
+    menu(pg)
     pg.get_by_test_id("menu-parent-support").click()
     expect(pg.get_by_text("Need a person?", exact=False)).to_be_visible(timeout=20000)
     pg.get_by_role("tab", name="Questions").click()
@@ -107,6 +118,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Back").first.click()
 
     # ---- Manage learner
+    menu(pg)
     pg.get_by_test_id("menu-parent-controls").click()
     expect(pg.get_by_text("Rules in place")).to_be_visible(timeout=20000)
     pg.get_by_role("tab", name="Features").click()
@@ -140,6 +152,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Back").first.click()
 
     # ---- Teachers: find, request, the teacher accepts, pay opens, withdraw
+    menu(pg)
     pg.get_by_test_id("menu-parent-teachers").click()
     expect(pg.get_by_text("Finding teachers for")).to_be_visible(timeout=20000)
     pg.get_by_label("Search teachers").fill(tname)

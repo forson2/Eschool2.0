@@ -52,5 +52,15 @@ export async function learnerPage(
     headers: { "Content-Type": "text/html; charset=utf-8", ...(sticky ? { Cookie: `es_sticky=${sticky.value}` } : {}) },
   });
   if (!done.ok) throw new Error(`API answered ${done.status}`);
-  return new Response(await done.text(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(withKit(await done.text()), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+/**
+ * The Eschool design kit (the learner design's website row): its stylesheet and small layout script go last in
+ * <body>, after every style the original page has, so the page looks like the design and still works as before.
+ */
+const KIT = '<link rel="stylesheet" href="/legacy/kit/learner-kit.css?v=4">\n<script src="/legacy/kit/learner-kit.js?v=4" defer></script>\n';
+export function withKit(html: string): string {
+  const at = html.lastIndexOf("</body>");
+  return at < 0 ? html + KIT : html.slice(0, at) + KIT + html.slice(at);
 }

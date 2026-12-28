@@ -1,0 +1,190 @@
+/*
+ * Eschool design kit for the learner website (the learner design, section 14 "Design kit", website row).
+ * Loaded last on every learner page, so it re-dresses the original pages without changing what they do:
+ * Gabarito headings and Open Sans text, the kit's colours, flat white cards (16px corners, no shadow),
+ * a white top bar and a plain sidebar with a soft blue pill on the open page, 12px buttons and fields.
+ */
+@font-face { font-family: "Gabarito"; src: url("/legacy/kit/fonts/Gabarito_500Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Gabarito"; src: url("/legacy/kit/fonts/Gabarito_600SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Gabarito"; src: url("/legacy/kit/fonts/Gabarito_700Bold.ttf") format("truetype"); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: "Kit Sans"; src: url("/legacy/kit/fonts/OpenSans_400Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Kit Sans"; src: url("/legacy/kit/fonts/OpenSans_500Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Kit Sans"; src: url("/legacy/kit/fonts/OpenSans_600SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Kit Sans"; src: url("/legacy/kit/fonts/OpenSans_700Bold.ttf") format("truetype"); font-weight: 700 800; font-display: swap; }
+
+:root {
+  --kit-page: #F1F4FC; --kit-card: #FFFFFF; --kit-ink: #14193B; --kit-soft: #555C7D; --kit-blue: #4361EE; --kit-link: #3451D9;
+  --kit-tint: #E4EAFD; --kit-line: #DDE2F0; --kit-fill: #EDF0F9; --kit-amber: #F9B233; --kit-navy: #14193B;
+  --kit-good: #14713A; --kit-good-bg: #DDF5E5; --kit-bad: #C42B2B; --kit-bad-bg: #FDE5E5; --kit-warn: #7A4B00; --kit-warn-bg: #FFF1D2;
+  --kit-display: "Gabarito", "Kit Sans", system-ui, sans-serif; --kit-text: "Kit Sans", "Open Sans", system-ui, sans-serif;
+  /* the original pages read these */
+  --primary-color: #4361EE; --secondary-color: #3451D9; --primary-dark: #3451D9; --primary-light: #E4EAFD;
+  --dark-color: #14193B; --gray-color: #555C7D; --light-color: #F1F4FC;
+  --card-shadow: none; --border-radius: 16px; --card-bg: #FFFFFF;
+}
+body.dark-mode {
+  --kit-page: #0E1122; --kit-card: #1A1F38; --kit-ink: #EDF0FB; --kit-soft: #A9B1D3; --kit-line: #2E3557; --kit-fill: #232945;
+  --kit-tint: #26306A; --kit-navy: #232B52; --kit-link: #8FA4FF;
+  --dark-color: #EDF0FB; --gray-color: #A9B1D3; --card-bg: #1A1F38; --primary-light: #26306A;
+}
+
+/* ---- type and page */
+body { font-family: var(--kit-text) !important; color: var(--kit-ink); background: var(--kit-page) !important; }
+h1, h2, h3, h4, .card-title, .academic-title, .page-title, .section-title, .logo-text, .stat-number {
+  font-family: var(--kit-display) !important; letter-spacing: 0; color: inherit;
+}
+h1 { font-weight: 700; }
+h2, h3, .card-title { font-weight: 600; }
+
+/* ---- top bar: white, a thin line under it, no shadow */
+.dashboard-header { background: var(--kit-card) !important; box-shadow: none !important; border-bottom: 1px solid var(--kit-line); }
+.header-container { max-width: none !important; padding: 10px 32px !important; min-height: 72px; }
+.logo-text { font-size: 1.6rem !important; font-weight: 700 !important; color: var(--kit-ink) !important; }
+.logo-text span { color: var(--kit-ink) !important; }
+.logo-icon { color: var(--kit-blue) !important; font-size: 1.5rem !important; }
+.search-bar { width: 520px !important; max-width: 40vw; }
+.search-bar input { border: 1.5px solid var(--kit-line) !important; border-radius: 12px !important; height: 48px; background: var(--kit-card) !important; color: var(--kit-ink) !important; font-family: var(--kit-text) !important; }
+.search-bar input:focus { border-color: var(--kit-blue) !important; box-shadow: 0 0 0 3px var(--kit-tint) !important; }
+.user-name { font-family: var(--kit-text) !important; font-weight: 600 !important; color: var(--kit-ink) !important; }
+.user-role { color: var(--kit-soft) !important; }
+
+/* ---- layout: the sidebar runs down a white column on the left, the page sits on the soft blue */
+.dashboard-layout { max-width: none !important; padding: 0 !important; gap: 0 !important; grid-template-columns: 232px minmax(0, 1fr) !important; min-height: calc(100vh - 72px) !important; }
+.sidebar {
+  border-radius: 0 !important; box-shadow: none !important; background: var(--kit-card) !important; border-right: 1px solid var(--kit-line);
+  padding: 24px 12px !important; top: 72px !important; height: calc(100vh - 72px) !important; max-height: none !important;
+}
+.sidebar .nav-item {
+  border-left: 0 !important; border-radius: 12px; min-height: 48px; padding: 0 12px !important; margin: 0 0 2px;
+  font-size: 15px !important; font-weight: 500; color: var(--kit-ink) !important;
+}
+.sidebar .nav-item i { color: var(--kit-soft); font-size: 17px !important; width: 22px !important; }
+.sidebar .nav-item:hover { background: var(--kit-fill) !important; color: var(--kit-ink) !important; }
+.sidebar .nav-item.active { background: var(--kit-tint) !important; color: var(--kit-ink) !important; font-weight: 600 !important; }
+.sidebar .nav-item.active i { color: var(--kit-link); }
+.sidebar .nav-divider { background: var(--kit-line) !important; margin: 12px 12px !important; }
+.dashboard-wrapper { padding: 40px 40px 64px !important; max-width: none !important; min-width: 0; }
+.dashboard-wrapper .dashboard-content { padding: 0 !important; max-width: 1360px; }
+/* the sidebar's white column runs the full height of the page */
+.dashboard-layout { background: linear-gradient(to right, var(--kit-card) 232px, var(--kit-page) 232px) !important; }
+
+/* ---- cards: flat, white, 16px corners, 16-24px inside */
+.dashboard-card, .academic-strength-card, .gs-card, .card, .panel, .content-card, .settings-card, .stat-card {
+  background: var(--kit-card) !important; border: 0 !important; border-radius: 16px !important; box-shadow: none !important;
+}
+.dashboard-card { padding: 24px !important; }
+.card-title { font-size: 22px !important; line-height: 28px; color: var(--kit-ink) !important; }
+.card-link, a.card-link { color: var(--kit-link) !important; font-weight: 600; }
+.card-link i { display: none; }
+
+/* ---- buttons and fields */
+.btn, button.btn, a.btn { border-radius: 12px !important; font-family: var(--kit-text) !important; font-weight: 600 !important; }
+.btn-primary, button.btn-primary, a.btn-primary { background: var(--kit-blue) !important; border-color: var(--kit-blue) !important; color: #FFFFFF !important; min-height: 44px; }
+.btn-primary:hover { background: var(--kit-link) !important; }
+.btn-secondary, .btn-outline, .btn-light { background: var(--kit-fill) !important; color: var(--kit-ink) !important; border: 0 !important; }
+input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="password"], input[type="date"], input[type="time"], select, textarea {
+  border-radius: 12px; font-family: var(--kit-text);
+}
+
+/* ---- quick action tiles: white tiles with a blue line icon */
+.action-btn { background: var(--kit-card) !important; border: 1.5px solid var(--kit-line) !important; border-radius: 16px !important; color: var(--kit-ink) !important; }
+.action-btn:hover { border-color: var(--kit-blue) !important; background: var(--kit-card) !important; transform: none !important; }
+.action-btn i { color: var(--kit-link) !important; }
+.action-label { font-weight: 600 !important; color: var(--kit-ink) !important; }
+
+.quick-actions { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+.action-btn { min-height: 88px; justify-content: center; padding: 16px 8px !important; }
+
+/* ---- Notes button: a navy pill */
+.nt-fab { background: var(--kit-navy) !important; box-shadow: none !important; }
+
+/* ================================================================ Dashboard */
+/* greeting on the page itself (no blue banner): the big hello and quote on the left, three numbers on the right */
+.welcome-section { background: transparent !important; color: var(--kit-ink) !important; box-shadow: none !important; padding: 0 !important; margin-bottom: 32px; }
+.welcome-section h1 { font-size: 44px !important; line-height: 52px; color: var(--kit-ink) !important; }
+.welcome-section .quote-wrapper { color: var(--kit-soft) !important; font-size: 17px; }
+.welcome-section .quote-icon { display: none; }
+.welcome-section .quote-author { color: var(--kit-soft) !important; font-style: normal !important; opacity: 1 !important; }
+.welcome-stats .stat-box { background: transparent !important; text-align: left !important; }
+.welcome-stats .stat-number { font-size: 24px !important; color: var(--kit-ink) !important; }
+.welcome-stats .stat-label { font-size: 13px !important; color: var(--kit-soft) !important; opacity: 1 !important; }
+.welcome-stats .stat-hint { color: var(--kit-soft) !important; }
+.gs-bar i { background: var(--kit-amber) !important; }
+.gs-count b { color: var(--kit-ink) !important; }
+.gs-step { border: 1.5px solid var(--kit-line) !important; border-radius: 12px !important; }
+
+/* two columns, as the design has them: the learning on the left, strength, calendar and friends on the right */
+.dashboard-grid.kit-columns { display: grid !important; grid-template-columns: minmax(0, 1fr) 448px !important; gap: 32px !important; align-items: start; }
+.kit-col { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+@media (max-width: 1180px) { .dashboard-grid.kit-columns { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* the navy "pick up where you left off" card */
+.kit-resume { background: var(--kit-navy); color: #FFFFFF; border-radius: 16px; padding: 24px 20px 20px; position: relative; overflow: hidden; }
+.kit-resume::after { content: ""; position: absolute; right: -30px; top: -26px; width: 170px; height: 70px; background: #3D55E8; transform: skewY(22deg); opacity: .9; }
+.kit-resume small { display: block; font-size: 14px; color: #C3CAEB; }
+.kit-resume h3 { font-size: 22px !important; line-height: 28px; margin: 4px 0 16px; color: #FFFFFF !important; position: relative; z-index: 1; }
+.kit-resume .kit-meta { font-size: 14px; color: #C3CAEB; margin-bottom: 12px; }
+.kit-thread { display: flex; align-items: center; gap: 0; margin-bottom: 20px; }
+.kit-thread i { flex: 1; height: 2px; background: #FFFFFF; opacity: .9; }
+.kit-thread b { width: 10px; height: 10px; border-radius: 50%; background: #FFFFFF; flex-shrink: 0; }
+.kit-thread b.on { background: var(--kit-amber); }
+.kit-thread i.on { background: var(--kit-amber); opacity: 1; }
+.kit-resume a { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; background: var(--kit-amber); color: #14193B; font-weight: 600; font-size: 16px; text-decoration: none; }
+.kit-resume a:hover { filter: brightness(1.04); }
+
+/* academic strength: one calm card */
+.academic-strength-card .academic-stat-item { background: var(--kit-fill) !important; border: 0 !important; border-radius: 12px !important; }
+.academic-strength-card .academic-title { color: var(--kit-ink) !important; font-size: 22px !important; }
+.academic-strength-card .academic-title i { display: none; }
+
+/* calendar: today filled blue */
+.calendar-day.today { background: var(--kit-blue) !important; color: #FFFFFF !important; border-radius: 12px !important; }
+
+/* ---- dark mode keeps the same shapes */
+body.dark-mode .dashboard-card, body.dark-mode .academic-strength-card, body.dark-mode .gs-card, body.dark-mode .sidebar, body.dark-mode .dashboard-header { background: var(--kit-card) !important; }
+body.dark-mode .action-btn { background: var(--kit-card) !important; border-color: var(--kit-line) !important; }
+
+/* ================================================================ every page */
+/* the page's own content area (most pages): the same 40px edges as the Dashboard */
+.dashboard-layout > .dashboard-content-area { padding: 40px 40px 64px !important; max-width: 1440px; box-sizing: border-box; }
+
+/* page titles sit on the page, as in the design: no blue banner, a big navy title and a soft line under it */
+.page-header, .cg-hero, .lv-hero, .ms-hero, .pg-hero, .rs-hero, .sh-hero, .sc-hero {
+  background: transparent !important; color: var(--kit-ink) !important; box-shadow: none !important; border: 0 !important;
+  padding: 0 !important; margin-bottom: 24px !important;
+}
+.page-header::before, .page-header::after, .cg-hero::before, .cg-hero::after, .lv-hero::before, .lv-hero::after, .ms-hero::before, .ms-hero::after,
+.pg-hero::before, .pg-hero::after, .rs-hero::before, .rs-hero::after, .sh-hero::before, .sh-hero::after, .sc-hero::before, .sc-hero::after { display: none !important; }
+.page-header h1, .page-title, .cg-hero h1, .lv-hero h1, .ms-hero h1, .pg-hero h1, .rs-hero h1, .sh-hero h1, .sc-hero h1,
+.cg-hero h2, .lv-hero h2, .ms-hero h2, .pg-hero h2, .rs-hero h2, .sh-hero h2, .sc-hero h2 {
+  font-family: var(--kit-display) !important; font-size: 36px !important; line-height: 44px !important; font-weight: 700 !important; color: var(--kit-ink) !important;
+}
+.page-header p, .cg-hero p, .lv-hero p, .ms-hero p, .pg-hero p, .rs-hero p, .sh-hero p, .sc-hero p, .header-content p { color: var(--kit-soft) !important; opacity: 1 !important; font-size: 16px; }
+.page-header a, .sc-hero p a, .pg-hero p a { color: var(--kit-link) !important; }
+.page-icon, .pg-hero-icon, .cg-hero-icon, .lv-hero-icon, .ms-hero-icon, .rs-hero-icon, .sh-hero-icon, .sc-hero-icon {
+  background: var(--kit-tint) !important; color: var(--kit-link) !important; border-radius: 12px !important; box-shadow: none !important; border: 0 !important;
+}
+.page-icon i, .pg-hero-icon i, [class$="-hero-icon"] i { color: var(--kit-link) !important; }
+/* the little number boxes some titles carry */
+.page-header .stat, .page-header [class*="stat"], .sc-hero [class*="stat"], .pg-hero [class*="stat"] {
+  background: var(--kit-card) !important; color: var(--kit-ink) !important; border: 0 !important; border-radius: 12px !important; box-shadow: none !important;
+}
+.page-header [class*="stat"] *, .sc-hero [class*="stat"] * { color: inherit !important; }
+.sc-hero .btn, .sc-hero button, .pg-hero .btn, .pg-hero button, .page-header .btn, .page-header button {
+  background: var(--kit-blue) !important; color: #FFFFFF !important; border: 0 !important; border-radius: 12px !important; box-shadow: none !important;
+}
+
+/* showcase cards (points balance, the leaderboard, badges, your week, career, help): navy, as in the app */
+.pt-hero, .lb-hero, .ac-hero, .mc-hero, .hs-hero, .wk-hero {
+  background: var(--kit-navy) !important; color: #FFFFFF !important; box-shadow: none !important; border: 0 !important; border-radius: 16px !important;
+}
+.pt-hero::before, .lb-hero::before, .ac-hero::before, .mc-hero::before, .hs-hero::before { display: none !important; }
+.pt-hero h1, .pt-hero h2, .lb-hero h1, .lb-hero h2, .ac-hero h1, .ac-hero h2, .mc-hero h1, .mc-hero h2, .hs-hero h1, .hs-hero h2, .wk-hero h2, .wk-hero h3 {
+  font-family: var(--kit-display) !important; color: #FFFFFF !important;
+}
+.wk-hero [class*="bar"] i, .wk-hero [class*="fill"], .pt-hero [class*="fill"] { background: var(--kit-amber) !important; }
+
+/* tabs used across the pages: a navy pill for the open one */
+.tab-btn.active, .tabs .active, [role="tab"][aria-selected="true"].tab-btn, .pg-tab.active, .st-tab.active, .settings-tab.active {
+  background: var(--kit-navy) !important; color: #FFFFFF !important; border-color: var(--kit-navy) !important; box-shadow: none !important;
+}

@@ -47,9 +47,9 @@ def main():
             pg.on("pageerror", lambda e: errs.append(str(e)))
 
         mp.goto(WEB + "/parent-dashboard", wait_until="networkidle")
-        kp.goto(WEB + f"/messages?user={mum_id}", wait_until="networkidle")
-        expect(kp.locator("#videoCallBtn")).to_be_enabled(timeout=20000)
-        kp.locator("#videoCallBtn").click()
+        kp.goto(WEB + f"/messages?u={mum_id}", wait_until="networkidle")
+        expect(kp.get_by_role("button", name="Video call")).to_be_enabled(timeout=20000)
+        kp.get_by_role("button", name="Video call").click()
 
         # the parent, on the dashboard, gets the ringing bar and answers
         expect(mp.locator(".esc-bar.show")).to_be_visible(timeout=20000)

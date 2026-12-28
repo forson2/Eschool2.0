@@ -84,6 +84,9 @@ with sync_playwright() as p:
     pg.get_by_role("checkbox", name="Every day").click()
     pg.get_by_role("button", name="Add to my schedule").click()
     expect(pg.get_by_test_id("event").filter(has_text="Chemistry class")).to_be_visible(timeout=15000)
+    # on a Sunday, tomorrow is in next week's strip
+    if not pg.get_by_test_id(f"day-{tomorrow}").count():
+        pg.get_by_role("button", name="Next week").click()
     pg.get_by_test_id(f"day-{tomorrow}").click()
     pg.get_by_test_id("event").filter(has_text="Chemistry class").click()
     pg.get_by_role("button", name="Remove this day").first.click()
@@ -103,6 +106,8 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Make the plan").click()
     expect(pg.get_by_role("checkbox", name="Exam prep")).to_be_visible(timeout=10000)
     pg.get_by_role("checkbox", name="Exam prep").click()
+    if not pg.get_by_test_id(f"day-{today}").count():
+        pg.get_by_role("button", name="Last week").click()
     pg.get_by_test_id(f"day-{today}").click()
     expect(pg.get_by_text("Nothing planned yet", exact=False)).to_be_visible(timeout=10000)   # nothing is in the plan yet
     pg.get_by_role("checkbox", name="Everything").click()
@@ -110,8 +115,7 @@ with sync_playwright() as p:
     shot(pg, "05_month")
 
     # the Dashboard calendar shows today's events
-    pg.get_by_role("button", name="Back", exact=True).last.click()
-    pg.reload()
+    pg.goto(APP + "/")
     pg.wait_for_timeout(6000)
     expect(pg.get_by_label(f"{datetime.now(NAI).strftime('%B')} {int(today[8:])}, today, 2 events", exact=False)).to_be_attached(timeout=20000)
     print("page errors:", errs)

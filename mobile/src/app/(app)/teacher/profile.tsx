@@ -50,7 +50,7 @@ const go = (to: string) => {
  * the numbers, badges, profile strength, About with editing, private lessons, latest reviews), Badges (the Teacher
  * Legends and every badge), Rankings (overall and by subject) and Reviews (with an answer to each).
  */
-export default function TeacherProfile() {
+export default function TeacherProfile({ tab: asTab }: { tab?: boolean } = {}) {
   const { api, user } = useSession();
   const params = useLocalSearchParams<{ tab?: string }>();
   const uid = user?.id ?? 0;
@@ -94,7 +94,7 @@ export default function TeacherProfile() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.paper }}>
       <StatusBar style={statusBar} />
-      <ScreenHeader title="Profile" />
+      <ScreenHeader title="Profile" back={!asTab} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}

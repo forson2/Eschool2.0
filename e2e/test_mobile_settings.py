@@ -54,8 +54,8 @@ with sync_playwright() as p:
     pg.goto(APP + "/")
     pg.wait_for_timeout(5000)
 
-    # the tab bar: Dashboard, Courses, Progress, Messages and Profile; the bell opens notifications
-    for name in ("Dashboard", "Courses", "Progress", "Messages", "Profile"):
+    # the tab bar: Home, Courses, Progress, Messages and Profile; the bell opens notifications
+    for name in ("Home", "Courses", "Progress", "Messages", "Profile"):
         expect(pg.get_by_role("tab", name=name, exact=True).last).to_be_visible(timeout=20000)
     assert pg.get_by_role("tab", name=re.compile("^(Notifications|Menu|Friends)")).count() == 0
     pg.get_by_role("button", name=re.compile("^Notifications")).first.click()

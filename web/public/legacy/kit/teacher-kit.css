@@ -1,0 +1,89 @@
+/*
+ * Eschool design kit, teacher pages (the teacher design's website row and section 13, "Teacher design kit").
+ * Loaded after learner-kit.css, which already dresses the top bar, sidebar, cards and buttons.
+ */
+body .td {
+  --td-accent: #4361EE; --td-accent-2: #3451D9; --td-accent-soft: #E4EAFD;
+  --td-surface: #FFFFFF; --td-surface-2: #F1F4FC; --td-hover: #EDF0F9; --td-border: transparent; --td-line: #DDE2F0;
+  --td-text: #14193B; --td-text-2: #555C7D; --td-text-3: #555C7D; --td-shadow: none;
+  --td-ok: #14713A; --td-ok-soft: #DDF5E5; --td-bad: #C42B2B; --td-bad-soft: #FDE5E5;
+  font-family: var(--kit-text);
+}
+body.dark-mode .td {
+  --td-surface: #1A1F38; --td-surface-2: #0E1122; --td-hover: #232945; --td-line: #2E3557; --td-accent-soft: #26306A;
+  --td-text: #EDF0FB; --td-text-2: #A9B1D3; --td-text-3: #A9B1D3;
+}
+
+/* greeting: date small, then "Hello, Grace" big, like the app */
+.td-top h1, .td-top h2 { font-family: var(--kit-display) !important; font-size: 36px !important; line-height: 44px; font-weight: 700 !important; }
+.td-date { letter-spacing: 0 !important; text-transform: none !important; font-size: 14px !important; font-weight: 500 !important; }
+
+/* quick buttons: white tiles with a blue icon; Create live stays blue */
+.td-quick .td-btn { height: 48px; border-radius: 12px !important; font-weight: 600 !important; }
+.td-btn { border-radius: 12px !important; font-family: var(--kit-text) !important; }
+.td-btn.primary { background: var(--kit-blue) !important; border-color: var(--kit-blue) !important; color: #FFFFFF !important; }
+.td-btn.ghost { background: var(--kit-fill) !important; border-color: transparent !important; color: var(--kit-ink) !important; }
+.td-btn.danger, .td-btn.bad { background: var(--kit-fill) !important; border-color: transparent !important; color: var(--kit-ink) !important; }
+
+/* number cards: no coloured icon tiles, one blue sparkline */
+.td-kpi { border: 0 !important; box-shadow: none !important; border-radius: 16px !important; }
+.td-kpi-h { font-size: 14px !important; color: var(--kit-soft) !important; }
+.td-kpi-h .td-ic, .td-kpi-h i { display: none !important; }
+.td-kpi .td-big, .td-big { font-family: var(--kit-display) !important; }
+.td-spark path, .td-spark polyline { stroke: var(--kit-blue) !important; }
+.td-spark polygon, .td-spark path[fill]:not([fill="none"]) { fill: var(--kit-blue) !important; fill-opacity: .1; }
+
+/* cards */
+.td-card { border: 0 !important; box-shadow: none !important; border-radius: 16px !important; padding: 24px !important; }
+.td-head h2, .td-head h3 { font-family: var(--kit-display) !important; font-size: 22px !important; line-height: 28px; font-weight: 600 !important; }
+.td-link { color: var(--kit-link) !important; }
+.td-link i { display: none; }
+
+/* your week: day boxes on the soft fill, today blue */
+.td-day { border: 0 !important; background: var(--kit-fill) !important; }
+.td-day.today, .td-day.on { background: var(--kit-tint) !important; outline: 1.5px solid var(--kit-blue); }
+.td-next { background: var(--kit-navy) !important; }
+
+/* lesson outcome and payment labels from the teacher kit */
+.td-pill { border-radius: 8px !important; font-weight: 600 !important; }
+.td-pill.ok, .td-pill.good, .td-pill.taught, .td-pill.confirmed { background: var(--kit-good-bg) !important; color: var(--kit-good) !important; }
+.td-pill.warn, .td-pill.pending, .td-pill.review { background: var(--kit-warn-bg) !important; color: var(--kit-warn) !important; }
+.td-pill.bad, .td-pill.missed, .td-pill.rejected { background: var(--kit-bad-bg) !important; color: var(--kit-bad) !important; }
+.td-due { border-radius: 8px !important; }
+
+/* Eschool score: a navy card with amber bars */
+#tdScoreCard { background: var(--kit-navy) !important; color: #FFFFFF; }
+#tdScoreCard h2, #tdScoreCard h3, #tdScoreCard .td-head * { color: #FFFFFF !important; }
+#tdScoreCard .td-link { color: #F9D27A !important; }
+#tdScoreCard .td-part, #tdScoreCard .td-muted, #tdScoreCard p, #tdScoreCard .td-sub { color: #C3CAEB !important; }
+#tdScoreCard .td-part b, #tdScoreCard .td-part strong, #tdScoreCard .td-part > span:last-child { color: #FFFFFF !important; }
+#tdScoreCard .td-bar { background: rgba(255, 255, 255, .14) !important; }
+#tdScoreCard .td-bar i, #tdScoreCard .td-bar span, #tdScoreCard .td-bar > * { background: var(--kit-amber) !important; }
+#tdScoreCard .td-ring circle:first-child { stroke: rgba(255, 255, 255, .14) !important; }
+#tdScoreCard .td-ring circle + circle, #tdScoreCard .td-ring path { stroke: var(--kit-amber) !important; }
+#tdScoreCard .td-ring, #tdScoreCard .td-ring * { color: #FFFFFF !important; }
+#tdScoreCard strong, #tdScoreCard b { color: #FFFFFF; }
+
+/* earnings bars: soft blue, this month blue */
+.td-ebar, .td-bars i, .td-bars span { background: var(--kit-tint); border-radius: 8px; }
+.td-bars .now, .td-bars .cur, .td-ebar.now { background: var(--kit-blue) !important; }
+
+/* fields */
+.td-input, .td-select, .td-textarea { border-radius: 12px !important; border: 1.5px solid var(--kit-line) !important; font-family: var(--kit-text) !important; }
+.td-input:focus, .td-select:focus, .td-textarea:focus { border-color: var(--kit-blue) !important; box-shadow: 0 0 0 3px var(--kit-tint) !important; outline: 0; }
+
+/* the Log out button in the top bar: quiet */
+.logout-btn, .header-logout, .btn-logout { background: var(--kit-fill) !important; color: var(--kit-ink) !important; border: 0 !important; border-radius: 12px !important; }
+
+/* the score ring's middle takes the navy card's colour */
+#tdScoreCard .td-ring div { background: var(--kit-navy) !important; }
+#tdScoreCard .td-ring b { color: #FFFFFF !important; font-family: var(--kit-display) !important; }
+#tdScoreCard .td-ring small { color: #C3CAEB !important; }
+
+/* the lesson requests page's buttons: Accept blue, Decline quiet (it asks for a second tap) */
+.tt-btn { border-radius: 12px !important; font-family: var(--kit-text) !important; font-weight: 600 !important; box-shadow: none !important; }
+.tt-btn.ok, .tt-btn.primary { background: var(--kit-blue) !important; border-color: var(--kit-blue) !important; color: #FFFFFF !important; }
+.tt-btn.danger { background: var(--kit-fill) !important; border-color: transparent !important; color: var(--kit-ink) !important; }
+.tt-btn.ghost, .tt-btn:not(.ok):not(.danger):not(.primary) { background: var(--kit-fill) !important; border-color: transparent !important; color: var(--kit-ink) !important; }
+.header-logout-btn { background: var(--kit-fill) !important; color: var(--kit-ink) !important; border: 0 !important; border-radius: 12px !important; }
+.header-logout-btn i { color: var(--kit-soft) !important; }

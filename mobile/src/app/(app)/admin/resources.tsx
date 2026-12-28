@@ -35,7 +35,7 @@ const KIND_ICON: Record<string, IconName> = { video: 'video', audio: 'headphones
  * description, subject, grade, public or private), see its numbers, delete it; choose several to make public or
  * private, delete, or tell learners about; and add a new one from the phone.
  */
-export default function AdminResources() {
+export default function AdminResources({ tab: asTab }: { tab?: boolean } = {}) {
   const { freshToken } = useSession();
   const ov = useAdmin<Overview>('/api/admin/resources/overview?days=30');
   const [q, setQ] = useState('');
@@ -157,7 +157,7 @@ export default function AdminResources() {
   };
 
   return (
-    <SettingsPage title="Resources" refreshing={ov.refreshing || list.refreshing} onRefresh={() => { void ov.refresh(); void list.refresh(); }}>
+    <SettingsPage title="Resources" back={!asTab} refreshing={ov.refreshing || list.refreshing} onRefresh={() => { void ov.refresh(); void list.refresh(); }}>
       {t ? (
         <KpiGrid>
           <Kpi label="Resources" value={num(t.resources)} sub={`${num(t.public)} for learners · ${num(t.private)} only admins`} />

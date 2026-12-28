@@ -59,6 +59,14 @@ def eng(eid):
 
 first = ask("Mathematics")
 
+
+def menu(pg):
+    """Open the side menu (the button at the top left), as the learner app has it."""
+    if not pg.get_by_test_id("menu-drawer").is_visible():
+        pg.locator('[data-testid^="open-menu"]:visible').first.click()
+        pg.wait_for_timeout(600)
+
+
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--no-sandbox"])
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, timezone_id="Africa/Nairobi")
@@ -71,7 +79,7 @@ with sync_playwright() as p:
     # ---- the dashboard
     pg.goto(APP + "/")
     expect(pg.get_by_text("Your week")).to_be_visible(timeout=40000)
-    for t in ("Earned this month", "Lessons this month", "Active learners", "To do · 1 from Eschool", "Eschool score", "My learners", "Recent activity", "Earnings", "Ratings"):
+    for t in ("Earned this month", "Lessons this month", "Active learners", "Needs your attention", "My tasks", "Eschool score", "My learners", "Recent activity", "Earnings", "Ratings"):
         expect(pg.get_by_text(t, exact=True).first).to_be_attached()
     expect(pg.get_by_text("Grade 7 maths").first).to_be_visible()
     expect(pg.get_by_text(f"Lesson request: Mathematics for Amina Otieno{word}")).to_be_visible()
@@ -90,9 +98,10 @@ with sync_playwright() as p:
 
     # accept the request from the dashboard with a fee
     pg.get_by_test_id(f"job-req-{first['id']}-Accept…").click()
-    expect(pg.get_by_text("Accept and set your fee")).to_be_visible(timeout=8000)
-    pg.get_by_label("Fee per lesson (KES)").fill("650")
-    pg.get_by_label("Message to the parent (optional)").fill("Happy to help Amina!")
+    expect(pg.get_by_text("Accept request")).to_be_visible(timeout=8000)
+    pg.get_by_label("Fee per lesson, KES").fill("650")
+    expect(pg.get_by_test_id("fee-split")).to_contain_text("KES 552")  # 650 less Eschool's 15%
+    pg.get_by_label("Note to the family (optional)").fill("Happy to help Amina!")
     pg.screenshot(path="shots/tt_02_accept.png")
     pg.get_by_test_id("form-go").click()
     expect(pg.get_by_text("Accepted.", exact=False).first).to_be_visible(timeout=10000)
@@ -103,12 +112,14 @@ with sync_playwright() as p:
     # ---- Lesson requests: decline another, switch "taking new learners"
     second = ask("Science")
     pg.locator("text=Requests").last.click()
-    expect(pg.get_by_text("Parent requests")).to_be_visible(timeout=15000)
+    expect(pg.get_by_text("Lesson requests").first).to_be_visible(timeout=15000)
     expect(pg.get_by_test_id(f"req-{second['id']}")).to_be_visible(timeout=15000)
     expect(pg.get_by_text("Accepted, waiting for the parent to pay")).to_be_visible()
     pg.screenshot(path="shots/tt_03_requests.png")
     pg.get_by_test_id(f"decline-{second['id']}").click()
-    pg.get_by_label("Reason (the parent sees it)").fill("My Science slots are full this term.")
+    pg.get_by_label("Reason (optional)").fill("My Science slots are full this term.")
+    pg.get_by_test_id("form-go").click()
+    expect(pg.get_by_text("Tap again to decline")).to_be_visible(timeout=5000)  # a second tap, no pop-up
     pg.get_by_test_id("form-go").click()
     expect(pg.get_by_text("Declined.", exact=False).first).to_be_visible(timeout=10000)
     assert eng(second["id"])["status"] == "declined"
@@ -133,7 +144,8 @@ with sync_playwright() as p:
     pg.get_by_test_id("tab-learners").click()
     expect(pg.get_by_test_id(f"learner-{first['id']}")).to_contain_text("4 paid lessons left to book", timeout=15000)
     pg.get_by_test_id(f"book-{first['id']}").click()
-    expect(pg.get_by_text("Book a lesson with Amina")).to_be_visible(timeout=8000)
+    expect(pg.get_by_text("Book a lesson").first).to_be_visible(timeout=8000)
+    expect(pg.get_by_text("Online link", exact=False)).to_have_count(0)  # lessons only in Eschool calls
     pg.get_by_label("Topic (optional)").fill("Fractions")
     pg.get_by_text("18:00", exact=True).click()
     pg.get_by_test_id("form-go").click()
@@ -171,21 +183,28 @@ with sync_playwright() as p:
     expect(pg.get_by_text("KES 2,600").first).to_be_visible(timeout=10000)
     pg.get_by_test_id("tab-learners").click()
     pg.get_by_test_id(f"end-{first['id']}").click()
-    pg.get_by_label("Reason (the parent sees it)").fill("I'm moving to a full-time job.")
+    pg.get_by_test_id("form-go").click()
+    pg.get_by_test_id("form-go").click()
+    expect(pg.get_by_text("Tell the parent why, in a sentence.")).to_be_visible(timeout=5000)  # a reason is needed
+    pg.get_by_label("Reason (needed, the parent sees it)").fill("I'm moving to a full-time job.")
+    pg.get_by_test_id("form-go").click()
+    expect(pg.get_by_text("Tap again to stop teaching")).to_be_visible(timeout=5000)
     pg.get_by_test_id("form-go").click()
     expect(pg.get_by_text("have ended", exact=False).first).to_be_visible(timeout=10000)
     assert eng(first["id"])["status"] == "ended"
     print("payments and stopping teaching: ok")
 
     # ---- Menu: the old teacher sidebar, in its order
-    pg.locator("text=Menu").last.click()
+    menu(pg)
     expect(pg.get_by_test_id("menu-teacher-rankings")).to_be_visible(timeout=15000)
     labels = pg.locator('[data-testid^="menu-"]').evaluate_all("els => els.map(e => e.getAttribute('data-testid'))")
-    assert labels[1:-1] == ["menu-dashboard", "menu-teacher-rankings", "menu-teacher-profile", "menu-teacher-requests", "menu-teacher-schedule",
-                      "menu-teacher-live", "menu-messages", "menu-teacher-progress", "menu-teacher-settings", "menu-teacher-support"], labels
+    want = ["menu-dashboard", "menu-teacher-rankings", "menu-teacher-requests", "menu-teacher-schedule", "menu-teacher-live",
+            "menu-messages", "menu-teacher-progress", "menu-notifications", "menu-teacher-settings", "menu-teacher-support"]
+    assert [x for x in labels if x in want] == want, labels  # the side menu, in the old sidebar's order (Profile is the last tab)
     pg.screenshot(path="shots/tt_06_menu.png")
+    menu(pg)
     pg.get_by_test_id("menu-teacher-requests").click()
-    expect(pg.get_by_text("Parent requests")).to_be_visible(timeout=15000)
+    expect(pg.get_by_text("Lesson requests").first).to_be_visible(timeout=15000)
     print("menu: ok")
 
     assert not errs, errs
